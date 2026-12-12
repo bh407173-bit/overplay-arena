@@ -1,0 +1,42 @@
+# Both services reference the existing Singapore PostgreSQL instance.
+services:
+  - type: web
+    name: overplay-arena-player
+    region: singapore
+    branch: overplay-arena-deploy
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SURFACE
+        value: player
+      - key: DATABASE_URL
+        fromDatabase:
+          name: overplay-arena-db
+          property: connectionString
+  - type: web
+    name: overplay-arena-admin
+    region: singapore
+    branch: overplay-arena-deploy
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SURFACE
+        value: admin
+      - key: ADMIN_USERNAME
+        value: arena_admin
+      - key: ADMIN_PASSWORD
+        generateValue: true
+      - key: DATABASE_URL
+        fromDatabase:
+          name: overplay-arena-db
+          property: connectionString

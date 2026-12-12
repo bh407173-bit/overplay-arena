@@ -1,0 +1,24 @@
+{
+  "name": "overplay-arena",
+  "version": "1.0.0",
+  "description": "Virtual-points arcade and cricket platform",
+  "main": "server.cjs",
+  "scripts": {
+    "test": "node test/integration.cjs",
+    "test:smoke": "node test/smoke.cjs",
+    "start": "node server.cjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "bcryptjs": "^3.0.3",
+    "chess.js": "^1.4.0",
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "socket.io": "^4.8.4"
+  },
+  "private": true
+}

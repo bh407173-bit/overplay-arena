@@ -1,0 +1,62 @@
+.arena-exchange .game-area.pack-game{background:#091e26;padding:12px;align-content:start}
+.pack-game .stage{min-width:0}
+.playfield{isolation:isolate;position:relative;border-radius:13px;overflow:hidden;display:flex;flex-flow:column;align-items:center;justify-content:center;gap:9px;width:100%;min-height:310px;padding:14px 9px 56px;box-shadow:inset 0 0 0 1px #ffffff26;color:white}
+.field-label{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);width:max-content;max-width:94%;background:#030913b8;padding:8px 16px;border-radius:22px;font-size:.95rem;font-weight:750;font-variant-numeric:tabular-nums}
+.pack-game .choices button{min-height:44px}
+.arena-exchange .pack-game .choices button:hover,.pack-game .floor button{background:#ffca39;color:#17231d;border-color:#ffe58e}
+.pack-game strong,.pack-game b{color:inherit}
+.felt{background:radial-gradient(ellipse,#18775b,#042f32 88%)}
+.duel{background:linear-gradient(115deg,#9a2136,#411726 49%,#163b63 50%,#18528c)}
+.fan,.duel-row,.reel-box,.cubes,.globe,.shoal{display:flex;justify-content:center;align-items:center;gap:5px;max-width:100%}
+.duel-row{gap:1rem;font-weight:750}
+.fan{flex-wrap:wrap;margin:5px 0}
+.poker{display:flex;flex-direction:column;justify-content:space-between;background:linear-gradient(120deg,white,#dcedec);padding:5px;border-radius:6px;color:#0c1d28;box-shadow:0 5px 9px #0005;width:clamp(36px,12vw,61px);aspect-ratio:.7;font-size:1.18rem;text-align:left;font-weight:850;animation:deal .38s both}
+.poker b{text-align:right}
+.poker.heart{color:#b6163e}
+.poker.back{border:2px solid white;background:repeating-linear-gradient(45deg,#7b1fa2,#7b1fa2 6px,#4a148c 6px,#4a148c 12px);color:#ffde72;text-align:center;justify-content:center}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:.88rem}
+.seat .poker{width:clamp(30px,8.6vw,45px);font-size:1rem}
+.seat.winner{color:#ffda85}
+.reel-game,.coinfield{background:radial-gradient(#b14165,#4b144c 65%,#281133)}
+.reel-box{background:#fbbd55;padding:7px;border-radius:15px;box-shadow:0 0 0 5px #d45c22,0 14px 24px #0006}
+.reel-box span{padding:20px 4px;border-radius:7px;font-size:clamp(37px,12vw,74px);background:linear-gradient(#bb9f87,white 35%,white 70%,#bb9f87);animation:roll .65s both}
+.mascot{font-size:5rem;animation:deal .5s}
+.medallion{border:9px double #fff19e;border-radius:50%;background:linear-gradient(125deg,#ffefac,#f79900);width:155px;aspect-ratio:1;display:grid;place-items:center;box-shadow:0 8px #a45900,0 20px 26px #1305208c;animation:flipCoin .76s}
+.sky,.towerfield,.cavern{background:radial-gradient(ellipse at 50% 100%,#5b258e,#17183e 70%)}
+.rings{width:220px;aspect-ratio:1;border-radius:50%;background:repeating-conic-gradient(#38efd8 0 3deg,#5640f0 6deg 15deg);animation:spin 5s linear infinite;box-shadow:0 0 35px #8953ff}
+.core{position:absolute;top:43%;transform:translateY(-50%);border-radius:50%;width:169px;line-height:169px;background:#110e31;font-size:2.2rem;font-weight:900;animation:none}
+.rocket{animation:lift .95s both}
+.floor{display:flex;width:min(100%,340px);gap:6px}
+.floor>*{flex:1;background:#ffffff1f;border-radius:7px;padding:6px;font-weight:750;font-size:.88rem}
+.floor button{min-height:44px}
+.towerfield{gap:5px}
+.road{background:#303945}
+.crossing{display:grid;grid-template-columns:repeat(5,1fr);width:100%;max-width:450px;font-size:clamp(24px,7vw,39px);gap:3px}
+.crossing span{padding:18px 0;border-left:2px dashed #c1ccd7;background:#141b24}
+.crossing .chicken{background:#faa816}
+.crossing .safe{background:#007c61}
+.sunset{background:radial-gradient(circle at 8% 0%,#ffd54f,#ff7b00 26%,#d90429 58%,#6d0218 100%)}
+.daylight{background:linear-gradient(#1377c7,#75dcff)}
+.aircraft{position:absolute;width:44%;max-width:220px;animation:lift .65s both;filter:drop-shadow(0 7px 6px #0004)}
+.sunset:before,.daylight:before{content:'☁';position:absolute;top:3%;right:13%;opacity:.6;font-size:6rem}
+.cubes span,.globe span{display:grid;place-items:center;aspect-ratio:1;border-radius:18%;font-size:clamp(42px,14vw,76px);width:clamp(58px,19vw,100px);font-weight:800;box-shadow:inset 0 -5px 0 #0003,0 7px 8px #0004;background:#b51d36;animation:deal .4s both}
+.cubes span:first-child{color:#17282c;background:white}
+.globe span{border-radius:50%;font-size:clamp(20px,5vw,28px);width:clamp(35px,12vw,63px);background:radial-gradient(circle at 32% 25%,#ef8396,#c80c45 58%)}
+.globe span:nth-child(2),.cubes span:last-child{background:#178545}
+.globe span:nth-child(3){background:#8a43b2}
+.globe span:nth-child(4){background:#e2680e}
+.globe span:nth-child(5){background:#1975c1}
+.pitch{background:linear-gradient(90deg,transparent 38%,#cfaf71 38% 62%,transparent 62%),repeating-linear-gradient(#218450 0 44px,#1b7747 44px 88px)}
+.delivery{position:absolute;left:75%;top:44%;width:20px;aspect-ratio:1;background:#ca1236;border:2px solid white;border-radius:100%;animation:bowl .74s both}
+.ocean{background:linear-gradient(#23bdd1,#055885,#092749)}
+.shoal{width:100%;justify-content:space-around;font-size:clamp(36px,10vw,67px)}
+.shoal span{animation:drift 2.6s ease-in-out infinite alternate}
+.shoal span:nth-child(2){animation-delay:-1.5s}
+.demo .playfield :is(.aircraft,.mascot:not(.core),.cubes span,.globe span,.poker,.reel-box span,.chicken,.delivery,.floor:nth-child(8),.plinko,.tiles){animation:drift 2.3s ease-in-out infinite alternate}
+@keyframes drift{to{transform:translateY(-9px) rotate(-4deg)}}
+@keyframes deal{from{transform:rotateY(90deg) scale(.75);opacity:.4}}
+@keyframes flipCoin{from{transform:rotateY(900deg)}}
+@keyframes lift{from{transform:translate(-35px,50px) rotate(12deg)}}
+@keyframes roll{from{transform:translateY(-30px);filter:blur(6px)}}
+@keyframes bowl{from{transform:translateX(80px)}50%{transform:translateX(-80px)}to{transform:translateY(-86px)}}
+@media(prefers-reduced-motion:reduce){.playfield *{animation:none!important}}

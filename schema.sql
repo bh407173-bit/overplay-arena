@@ -1,0 +1,25 @@
+CREATE TABLE IF NOT EXISTS players(id uuid PRIMARY KEY, username text NOT NULL UNIQUE, hash text NOT NULL, role text NOT NULL CHECK(role IN ('player','operator','admin')), pts integer NOT NULL DEFAULT 0 CHECK(pts>=0), suspended boolean NOT NULL DEFAULT false, avatar text NOT NULL DEFAULT '⚡');
+CREATE TABLE IF NOT EXISTS sessions(token text PRIMARY KEY, player uuid REFERENCES players ON DELETE CASCADE, surface text NOT NULL, expires timestamptz NOT NULL DEFAULT now()+interval '7 days');
+CREATE TABLE IF NOT EXISTS login_history(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, player uuid REFERENCES players, surface text, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS ledger(id uuid PRIMARY KEY, player uuid REFERENCES players, delta integer NOT NULL, balance integer NOT NULL CHECK(balance>=0), reason text NOT NULL, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS rounds(id uuid PRIMARY KEY, player uuid REFERENCES players, game text NOT NULL, template text NOT NULL, stake integer NOT NULL, state jsonb NOT NULL, events jsonb NOT NULL DEFAULT '[]', version integer NOT NULL DEFAULT 0, done boolean NOT NULL DEFAULT false, won boolean, reward integer NOT NULL DEFAULT 0, at timestamptz DEFAULT now());
+CREATE UNIQUE INDEX IF NOT EXISTS active_round ON rounds(player, game) WHERE NOT done;
+CREATE TABLE IF NOT EXISTS favorites(player uuid REFERENCES players, game text NOT NULL, PRIMARY KEY(player,game));
+CREATE TABLE IF NOT EXISTS catalog(id text PRIMARY KEY, template text NOT NULL, name text NOT NULL, art text, enabled boolean NOT NULL DEFAULT true, position integer NOT NULL, starts timestamptz, ends timestamptz);
+CREATE TABLE IF NOT EXISTS settings(key text PRIMARY KEY, value jsonb NOT NULL);
+CREATE TABLE IF NOT EXISTS activity(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, actor uuid REFERENCES players, action text NOT NULL, detail jsonb NOT NULL, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS matches(id uuid PRIMARY KEY, home text NOT NULL, away text NOT NULL, home_logo text, away_logo text, format text NOT NULL, starts timestamptz NOT NULL, overs integer NOT NULL CHECK(overs BETWEEN 1 AND 50), status text NOT NULL DEFAULT 'scheduled', winner text);
+CREATE TABLE IF NOT EXISTS balls(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, match uuid REFERENCES matches ON DELETE CASCADE, innings integer NOT NULL CHECK(innings IN (1,2)), runs integer NOT NULL CHECK(runs BETWEEN 0 AND 6), wicket boolean NOT NULL, commentary text NOT NULL, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS predictions(id uuid PRIMARY KEY, match uuid REFERENCES matches, player uuid REFERENCES players, side text NOT NULL, stake integer NOT NULL, UNIQUE(match,player));
+CREATE TABLE IF NOT EXISTS media(id uuid PRIMARY KEY, mime text NOT NULL, data bytea NOT NULL);
+
+ALTER TABLE catalog ADD COLUMN IF NOT EXISTS duration_seconds integer CHECK(duration_seconds BETWEEN 10 AND 86400);
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS expires_at timestamptz;
+CREATE TABLE IF NOT EXISTS result_overrides(id uuid PRIMARY KEY, round uuid NOT NULL REFERENCES rounds ON DELETE CASCADE, actor uuid NOT NULL REFERENCES players, before_state jsonb NOT NULL, after_state jsonb NOT NULL, reason text NOT NULL, at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS game_templates(id text PRIMARY KEY, title text NOT NULL, version integer NOT NULL DEFAULT 1, config jsonb NOT NULL DEFAULT '{}', enabled boolean NOT NULL DEFAULT true, updated_at timestamptz DEFAULT now());
+CREATE INDEX IF NOT EXISTS rounds_game_at ON rounds(game,at DESC);
+CREATE INDEX IF NOT EXISTS activity_action_at ON activity(action,at DESC);
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS corrected boolean NOT NULL DEFAULT false;
+CREATE INDEX IF NOT EXISTS override_round_at ON result_overrides(round,at DESC);
+CREATE INDEX IF NOT EXISTS round_history ON rounds(player,at DESC);
+CREATE INDEX IF NOT EXISTS ledger_history ON ledger(player,at DESC);

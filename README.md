@@ -1,0 +1,31 @@
+# OverPlay Arena
+
+An arcade and cricket lobby for virtual points. Player and admin applications run on separate listeners and use separate session cookies. Production can run them as two standalone web services backed by one PostgreSQL database.
+
+## Local run
+
+Install Node.js 22 or newer. Run `npm ci`, then start both applications with environment variables:
+
+```sh
+ADMIN_USERNAME=your_admin ADMIN_PASSWORD='choose-a-unique-password' npm start
+```
+
+The player listens on port 3000 and the administration site on port 3001. Use the admin panel to create a player and grant virtual points. The default local database is a persistent PGlite directory at `.data`. Set `DATABASE_URL` to use a standalone PostgreSQL server. Set `LOCAL_DB` to choose a different local data directory.
+
+Run `npm test` to start both surfaces on loopback with temporary accounts and an in-memory database. Set `TEST_DATABASE_URL` to an empty disposable PostgreSQL database named `overplay_test_<suffix>` for the separate-process and restart tests. Use a lowercase alphanumeric suffix. With Playwright and Chromium available, set `BROWSER_TEST=1` and `CHROMIUM_PATH` for mobile and desktop coverage. The tests create records and are intended for isolated databases only.
+
+## Production configuration
+
+The Render Blueprint uses the existing `overplay-arena-db` Postgres instance in Singapore. Deploy the `overplay-arena-deploy` branch, keeping the player and admin services in that region and workspace. Render supplies the internal connection string to both processes and generates an admin password only on the admin surface. See [the release notes](DEPLOYMENT_REPORT.md).
+
+For individual deployment, set `NODE_ENV=production`, `SURFACE=player` or `SURFACE=admin`, and `DATABASE_URL`. Use the service-provided `PORT`. Set `PLAYER_ORIGIN` or `ADMIN_ORIGIN` to the exact external HTTPS origin if the host does not provide `RENDER_EXTERNAL_URL` or if you use a custom domain. HTTPS enables the production Secure cookies. Keep the database URL and bootstrap password in the hosting provider’s secret settings.
+
+The idempotent SQL in `schema.sql` initializes the schema and adds optional round expiry columns. The PostgreSQL startup path uses an advisory lock to serialize schema initialization. Notifications travel via PostgreSQL LISTEN/NOTIFY between deployed processes and Socket.IO to connected browsers. Use a standard PostgreSQL connection with session support for LISTEN.
+
+## Games and data
+
+The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Cricket is scored by an administrator or operator, with one prediction per player per scheduled match.
+
+The build uses five selected game thumbnails from the supplied ZIP. Gameplay and authentication are new implementations. Win Go and Big/Small are excluded. No payment, deposit or withdrawal routes exist. Virtual PTS have no monetary value.
+
+The data model starts fresh. It contains no production user, point or history import.

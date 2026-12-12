@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b2529">
+  <title>OverPlay Arena</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/exchange.css?v=1">
+  <link rel="stylesheet" href="/pack.css">
+</head>
+<body class="arena-exchange">
+  <header>
+    <div class="bar">
+      <a class="brand" href="#home"><span class="mark" aria-hidden="true">O</span><span>OVERPLAY <small>ARENA</small></span></a>
+      <a class="balance" id="balance" href="#points"><span>PTS</span></a>
+      <button id="account" class="gold">Log in</button>
+    </div>
+    <nav class="exchange-nav" aria-label="Arena">
+      <a href="#home"><span aria-hidden="true">⌂</span> Lobby</a>
+      <a href="#cricket"><span aria-hidden="true">🏏</span> Cricket</a>
+      <a href="#games"><span aria-hidden="true">◈</span> All games</a>
+      <a href="#games/Arcade"><span aria-hidden="true">✦</span> Arcade</a>
+      <a href="#games/Board%20Games"><span aria-hidden="true">♟</span> Board games</a>
+      <a href="#games/Card%20Games"><span aria-hidden="true">♠</span> Cards</a>
+    </nav>
+  </header>
+  <main id="main" aria-live="polite">
+    <div class="skeleton"></div>
+    <div class="skeleton short"></div>
+  </main>
+  <footer><div>OverPlay Arena</div><small>Virtual PTS have no monetary value.</small></footer>
+  <nav class="bottom" aria-label="Your arena">
+    <a href="#home"><b aria-hidden="true">⌂</b>Home</a>
+    <a href="#games"><b aria-hidden="true">◈</b>Games</a>
+    <a href="#history"><b aria-hidden="true">◷</b>History</a>
+    <a href="#points"><b aria-hidden="true">◎</b>Points</a>
+    <a href="#profile"><b aria-hidden="true">♙</b>Profile</a>
+  </nav>
+  <dialog id="login">
+    <form id="login-form">
+      <button type="button" class="close" aria-label="Close">×</button>
+      <h2>Log in</h2>
+      <label>Username<input name="username" autocomplete="username" required></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="gold">Log in</button>
+      <p class="form-error" role="alert"></p>
+    </form>
+  </dialog>
+  <div id="toast" role="status"></div>
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/pack.js" defer></script>
+  <script src="/player.js" defer></script>
+</body>
+</html>
