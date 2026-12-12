@@ -72,3 +72,27 @@
  .market-row strong{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.delivery{animation:none}}
+
+.arena-exchange #login{border:0;border-radius:20px;box-shadow:0 24px 100px #001d25aa;overflow:auto}
+#login form{border:0;padding:24px}
+.signin-cover,.cricket-title{background:repeating-radial-gradient(ellipse at 120% 145%,transparent 0 15px,#b4fbed20 16px 17px,transparent 18px 27px),linear-gradient(110deg,#082932,#096c67);color:white}
+.signin-cover{margin:-24px -24px 22px;padding:28px 24px}
+.signin-cover b,.cricket-title small{font-weight:850;letter-spacing:.16em;font-size:11px;color:#91f5dc}
+#login .signin-cover h2,.arena-exchange .cricket-title h1{font-size:29px;letter-spacing:-.04em;margin:12px 0 4px;color:white}
+.signin-cover span,.cricket-title span{font-size:14px;color:#c9ebe5}
+#login .close{color:white;background:#ffffff15;border:0;border-radius:50%;width:34px;height:34px;display:grid;place-content:center}
+#login label{font-weight:650;font-size:14px;gap:8px;margin-top:16px;color:#193c43}
+#login input{padding:14px;background:#f5faf9;border:1px solid #bed6d2;border-radius:10px}
+#login #reveal{display:block;margin:-5px 0 10px auto;border:0;color:#04675e;padding:7px 0;font-size:13px;font-weight:700}
+#login .gold,#pick-slip .gold{background:#006c61;color:white;border-radius:10px;border:0}
+.cricket-title{border-radius:12px;padding:18px;margin:3px 0 12px}
+.arena-exchange .cricket-title h1{margin-top:5px}
+.cricket-title button{background:#ffffff18;color:white;border-color:#ffffff55}
+.cricket-title button:hover{color:#06453c}
+.arena-exchange .fixture-score,.arena-exchange .answers button:first-child{background:#a9dbff;color:#123559}
+.arena-exchange .fixture-score.away{background:#ffc9d7;color:#652139}
+.arena-exchange .answers .correct:first-child{background:#96edcc}
+.market h2{background:linear-gradient(112deg,#09555a 0%,#0c7770 58%,#095e5f 58%)}
+.market-tabs{background:#fff;box-shadow:inset 0 -1px #d4dfde}
+.market-tabs button[aria-pressed=true]{background:#def5ef}
+.pitch{background:repeating-linear-gradient(116deg,#ffffff03 0 24px,transparent 24px 48px),linear-gradient(112deg,#092830,#106b64)}

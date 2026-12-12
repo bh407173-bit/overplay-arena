@@ -62,3 +62,33 @@ input:focus-visible,select:focus-visible{outline:2px solid #cca25d}
  input[type=datetime-local]{max-width:100%;min-width:0;appearance:none}
  .desk-score strong{font-size:15px}
 }
+
+/* Staff workspace */
+:root{color-scheme:light;--bg:#f3f6fb;--panel:#fff;--text:#192944;--edge:#dce4ef;--dim:#526784;--gold:#354ec9}
+body{background:var(--bg)}
+header{background:#132445;color:#fff;border:0}
+header .mark{color:#092943;background:#85e7d9}
+header .brand small{color:#94f0de}
+#admin .panel,#admin .admin-login .panel{background:white;box-shadow:0 5px 16px #18355d08}
+#admin .admin-nav{background:#fff;border-color:var(--edge);box-shadow:0 3px 8px #13244508}
+#admin .admin-nav a[aria-current],#admin .chips [aria-pressed=true],#admin .gold{background:#304aca;color:white;border-color:#304aca}
+#admin .gold:hover{background:#2037ac}
+input,select,button{background:#f8faff;border-color:#cfdaeb;color:#203655}
+button:hover{background:#e7edff}
+input:focus-visible,select:focus-visible{outline-color:#455cf0}
+.role-help,.preview{background:#eff4ff;color:#374e77}
+.role-help b,.managed button[data-action=void]{color:#324ab2}
+.desk-match,.wallet{background:radial-gradient(circle at 97% -40%,#427acc,transparent 60%),linear-gradient(125deg,#132446,#213b82);color:white}
+.wallet{border-radius:16px;padding:20px;margin:16px 0;font-size:14px}
+.wallet strong{display:block;font-size:32px;margin:4px 0}
+.desk-match select{color:white;background:#1b315c}
+#admin .desk-match small{color:#e1efff}
+#admin .form-error{color:#ab2544}
+#admin .responsive-table th{background:#eff4fd;color:#445c80;font-size:13px}
+#admin .admin-login{padding-top:15px}
+#admin .admin-login .panel{border-radius:20px;box-shadow:0 16px 54px #263e7917}
+#admin .admin-actions a:after{color:#354ec9}
+#admin .stats strong{color:#233fa7}
+#admin .admin-actions a:hover{background:#f5f8ff}
+#toast{color:white;background:#182e55}
+@media(min-width:960px){#admin:has(.admin-nav){padding-left:232px;position:relative}#admin .admin-nav{position:absolute;left:24px;top:25px;width:184px;display:grid;padding:10px}#admin .admin-nav a{text-align:left;padding:13px 16px}}

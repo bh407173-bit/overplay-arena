@@ -60,3 +60,7 @@ INSERT INTO challenges(id,match,kind,cutoff,locked,result)
 INSERT INTO cricket_picks(id,challenge,player,side,stake,reward,at)
  SELECT p.id,p.match,p.player,p.side,p.stake,CASE WHEN m.winner='tie' THEN p.stake WHEN p.side=m.winner THEN p.stake*2 ELSE 0 END,coalesce(l.at,m.starts)
  FROM predictions p JOIN matches m ON m.id=p.match LEFT JOIN ledger l ON p.id=l.id ON CONFLICT DO NOTHING;
+
+ALTER TABLE players ADD COLUMN IF NOT EXISTS creator uuid REFERENCES players;
+UPDATE players p SET creator=a.actor FROM activity a WHERE p.creator IS NULL AND p.role='player' AND a.action='account.create' AND a.detail->>'name'=p.username;
+CREATE TABLE IF NOT EXISTS allocations(id uuid PRIMARY KEY REFERENCES ledger,sender uuid REFERENCES players,recipient uuid REFERENCES players,amount int CHECK(amount>0),at timestamptz DEFAULT now());

@@ -20,6 +20,7 @@
     <nav class="exchange-nav" aria-label="Arena">
       <a href="#home"><span aria-hidden="true">⌂</span> Lobby</a>
       <a href="#cricket"><span aria-hidden="true">🏏</span> Cricket</a>
+      <a href="/card-studio/index.html"><span aria-hidden="true">♠</span> Card Studio</a>
       <a href="#games"><span aria-hidden="true">◈</span> All games</a>
       <a href="#games/Arcade"><span aria-hidden="true">✦</span> Arcade</a>
       <a href="#games/Board%20Games"><span aria-hidden="true">♟</span> Board games</a>
@@ -42,9 +43,10 @@
   <dialog id="login">
     <form id="login-form">
       <button type="button" class="close" aria-label="Close">×</button>
-      <h2>Log in</h2>
+      <div class="signin-cover"><b>O &nbsp; OVERPLAY ARENA</b><h2>Welcome back</h2><span>Sign in to play and track your points.</span></div>
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="button" id="reveal">Show password</button>
       <button class="gold">Log in</button>
       <p class="form-error" role="alert"></p>
     </form>

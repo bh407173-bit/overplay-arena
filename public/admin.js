@@ -29,7 +29,7 @@ let selectedMatch,deskTab='questions',kind='over'
 const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${attr(value)}">`
 const fieldPair=(...fields)=>`<div class="pair">${fields.join('')}</div>`
 const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="${attr(value)}" aria-pressed="${active}">${esc(label)}</button>`
-const roleLabel=r=>({admin:'Owner',operator:'Account creator',game_change:'Game Change',player:'Player'})[r]
+const roleLabel=r=>({admin:'Owner',operator:'Sub-admin',game_change:'Game Change',player:'Player'})[r]
 const menu={over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match'}
 function schedule(){
  return form('Schedule a match','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
@@ -99,6 +99,7 @@ function desk(){
  <div class="desk-columns">${deskTab==='questions'?(m.winner?'':maker(m))+published(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
+ if(e.target.form)delete e.target.form.dataset.request
  if(e.target.closest('form')?.dataset.endpoint==='/challenge')preview()
 }
 app.onchange=e=>{
@@ -132,6 +133,9 @@ app.onclick=async e=>{
  }catch(err){toast(err.message)}
 }
 
+function wallet(d){
+ return d.user.role==='operator'?`<section class="wallet"><span>Available to distribute</span><strong>${d.user.pts} PTS</strong>${d.players.length} players · ${d.players.reduce((n,p)=>n+Number(p.received),0)} PTS sent</section>`:''
+}
 function paint(){
  logout.hidden=false
  const d=dashboard,owner=d.user.role==='admin',manager=d.user.role==='game_change'
@@ -140,8 +144,16 @@ function paint(){
  const tab=tabs.some(x=>x.toLowerCase()===desired)?desired:'dashboard'
  let content=''
  if(tab==='accounts'){
-  const role=owner?select('Account type','role',[['player','Player'],['operator','Sub-admin · Create players only'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can only create players.<br><b>Game Change</b> manages games, cricket and result corrections. Only the owner can grant points or manage staff.</p>`:hidden('role','player')
-  content=`<h1>Accounts</h1><div class="forms">${form('Create account','/account',role+input('Username','username')+input('Password · 10+ characters','password','password'),'Create')}${owner?form('Grant virtual points','/points',input('Player username','username')+input('Points','amount','number'),'Grant')+form('Account status','/account/status',input('Username','username')+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',input('Username','username')+input('New password','password','password')):''}</div>${owner?'<section class="panel">'+table(['Username','Role','Points','Status'],d.players.map(p=>[p.username,roleLabel(p.role),p.pts,p.suspended?'Suspended':'Active']))+'</section>':''}`
+  const role=owner?select('Account type','role',[['player','Player'],['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their players and distribute their available PTS.<br><b>Game Change</b> manages games, cricket and result corrections. Only the owner can fund sub-admins.</p>`:hidden('role','player')
+  const users=d.players.filter(p=>p.role!=='admin')
+  const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
+  const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
+  content=`<h1>Accounts</h1>${wallet(d)}<div class="forms">
+  ${form('Create account','/account',role+input('Username','username')+input('Password · 10+ characters','password','password'),'Create')}
+  ${active.length?form(owner?'Grant virtual points':'Send PTS','/points',chooseUser(active)+input('Virtual PTS','amount','number'),'Send PTS'):''}
+  ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
+  <section class="panel"><h2>Directory</h2>${table(['Username','Role','Balance','Allocated','Status','Created by'],users.map(p=>[p.username,roleLabel(p.role),p.pts,p.received,p.suspended?'Suspended':'Active',p.creator]))}</section>
+  <section class="panel"><h2>Recent transfers</h2>${table(['Time','From','To','PTS'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount]))}</section>`
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
@@ -160,9 +172,9 @@ function paint(){
   content=`<h1>Audit and history</h1><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username,x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
  }else{
   const shortcuts=[]
-  if(!manager)shortcuts.push(['Accounts',owner?'Manage accounts':'Create a player',owner?'Create staff accounts and grant PTS':'Set up a player account'])
+  if(!manager)shortcuts.push(['Accounts',owner?'Manage accounts':'Players & transfers',owner?'Create staff accounts and grant PTS':'Set up a player account'])
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Correct a round with a reason'])
-  content=`<h1>Overview</h1><p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
+  content=`<h1>Overview</h1>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
   ${d.totals?`<div class="stats">${Object.entries(d.totals).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
   <details class="admin-security panel"><summary>Change my password</summary>
@@ -219,7 +231,10 @@ app.onsubmit=async e=>{
   }
   for(const key of ['amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
-  if(endpoint==='/points')b.request=f.dataset.request||=request()
+  if(endpoint==='/points'){
+   if(!confirm('Send '+b.amount+' virtual PTS to '+b.username+'?'))return
+   b.request=f.dataset.request||=request()
+  }
   if(endpoint==='/account/status')b.suspended=b.status==='suspended'
   if(endpoint==='/ball'){
    b.wicket=b.wicket==='on'
@@ -248,6 +263,7 @@ load().catch(e=>app.innerHTML=`<p class="error">${esc(e.message)}</p>`)
 
 const updates=io()
 updates.on('refresh',type=>{
+ if(type==='points'&&dashboard?.user.role==='operator')api('/dashboard').then(d=>{if(dashboard?.user.id===d.user.id){dashboard=d;const el=document.querySelector('.wallet');if(el)el.outerHTML=wallet(d)}}).catch(()=>{})
  const fresh=document.getElementById('fresh')
  if(type==='matches'&&fresh){
   if(app.querySelector('form:focus-within')||app.querySelector('form[data-dirty]'))fresh.hidden=false

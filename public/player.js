@@ -26,13 +26,18 @@ async function identity(){
  document.querySelector('#balance span').textContent=me?me.pts.toLocaleString()+' PTS':'PTS'
 }
 function signIn(after){refreshAfterLogin=after;dialog.querySelector('.form-error').textContent='';dialog.showModal()}
+document.getElementById('reveal').onclick=e=>{
+ const field=dialog.querySelector('[name=password]')
+ field.type=field.type==='password'?'text':'password'
+ e.target.textContent=field.type==='password'?'Show password':'Hide password'
+}
 account.onclick=()=>me?location.hash='profile':signIn()
 dialog.querySelector('.close').onclick=()=>dialog.close()
 document.querySelector('#login-form').onsubmit=async e=>{
  e.preventDefault()
  try{
   await api('/login',Object.fromEntries(new FormData(e.target)))
-  e.target.reset();dialog.close();await identity()
+  e.target.reset();dialog.querySelector('[name=password]').type='password';document.getElementById('reveal').textContent='Show password';dialog.close();await identity()
   if(refreshAfterLogin)await refreshAfterLogin();else await render()
  }catch(err){dialog.querySelector('.form-error').textContent=err.message}
 }
@@ -239,9 +244,9 @@ function choose(id,side){
 }
 function cricket(){
  const featured=fixtures.filter(m=>m.status!=='completed').slice(0,6)
- return `<div class="cricket-title"><h1>Cricket match centre</h1>${button('Refresh','data-refresh')}</div>
+ return `<div class="cricket-title"><div><small>OVERPLAY &nbsp; / &nbsp; CRICKET</small><h1>Match centre</h1><span>${fixtures.filter(x=>x.status==='live').length} live · ${fixtures.filter(x=>x.status==='scheduled').length} upcoming</span></div>${button('Refresh','data-refresh')}</div>
  ${featured.length?`<div class="match-rail">${featured.map(m=>`<a href="#match/${m.id}">${scoreboardCard(m)}</a>`).join('')}</div>`:''}
- ${fixtureBoard(100)}<section><div class="section-heading"><h2>Cricket challenges</h2></div>${cards(lobby.games.filter(g=>g.category==='Cricket'))}</section>`
+ ${fixtureBoard(100)}<section><div class="section-heading"><h2>Cricket arcade</h2></div>${cards(lobby.games.filter(g=>g.category==='Cricket'))}</section>`
 }
 async function loadFixtures(version){
  try{

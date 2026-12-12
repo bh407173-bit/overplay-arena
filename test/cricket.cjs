@@ -7,11 +7,23 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  assert.equal((await client(p)('/login',{username,password})).status,401)
  const name='new_'+randomUUID().slice(0,8)
  await ok(operator,'/account',{username:name,password})
- assert.deepEqual(Object.keys(await ok(operator,'/dashboard')),['user'])
+ const wallet=()=>ok(operator,'/dashboard')
+ assert.deepEqual((await wallet()).players.map(x=>x.username),[name])
+ const own='staff_'+randomUUID().slice(0,8)
+ await ok(operator,'/account',{username:own,password})
+ await ok(admin,'/points',{username:(await wallet()).user.username,amount:50,request:randomUUID()})
+ const send={username:own,amount:35,request:randomUUID()}
+ await Promise.all([ok(operator,'/points',send),ok(operator,'/points',send)])
+ assert.equal((await wallet()).user.pts,15)
+ assert.equal((await operator('/points',{...send,request:randomUUID()})).status,409)
+ assert.equal((await wallet()).players.find(p=>p.username===own).pts,35)
+ await ok(operator,'/account/reset',{username:own,password})
+ await ok(operator,'/account/status',{username:own,suspended:true})
+ assert.equal((await wallet()).transfers.length,2)
  assert.equal((await operator('/matches')).status,403)
  assert.equal((await operator('/account',{role:'game_change',username:'forbidden',password})).status,403)
  for(const path of ['match','ball','challenge','challenge/status','toss','results','media','catalog','points','account/status','account/reset','settings']){
-  assert.equal((await operator('/'+path,{})).status,403,path)
+  assert.equal((await operator('/'+path,{username:'unrelated'})).status,403,path)
  }
  for(const path of ['account','points','account/status','account/reset','settings']){
   assert.equal((await manager('/'+path,{})).status,403,path)

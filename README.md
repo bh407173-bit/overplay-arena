@@ -24,8 +24,16 @@ The idempotent SQL in `schema.sql` initializes the schema and adds optional roun
 
 ## Games and data
 
-The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Cricket is scored by an administrator or operator, with one prediction per player per scheduled match.
+The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Owners and Game Change staff score cricket. A player can switch sides before lock for free. Each challenge costs 5 virtual PTS and a correct pick returns 10 PTS.
 
 The build uses five selected game thumbnails from the supplied ZIP. Gameplay and authentication are new implementations. Win Go and Big/Small are excluded. No payment, deposit or withdrawal routes exist. Virtual PTS have no monetary value.
 
 The data model starts fresh. It contains no production user, point or history import.
+
+## Staff accounts
+
+Use Accounts to create a sub-admin. Grant virtual points to that username. Sub-admins can fund, suspend, reactivate and reset passwords for players they created. The server records both sides of each transfer in one transaction. The directory shows cumulative allocations since this update, and recent transfers lists the latest 200. Existing players are linked via account creation logs. Unattributed accounts remain owner-managed.
+
+## Recorded card studio
+
+Open Card Studio from the player navigation, or visit `/card-studio/index.html`. The bundled 540 x 960 H.264 clip is a recorded, silent, looping demonstration, not a live call. It does not interact with games, accounts, points, cricket, or results. The page uses external local CSS and JavaScript compatible with the existing content security policy. Source footage: https://www.pexels.com/video/a-dealer-shuffling-cards-7608623/ (Pavel Danilyuk); confirm license before publishing.
