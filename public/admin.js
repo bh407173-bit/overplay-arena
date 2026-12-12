@@ -21,7 +21,9 @@ const request=()=>crypto.randomUUID()
 function login(){
  dashboard=null
  logout.hidden=true
- app.innerHTML=`<div class="forms">${form('Admin sign in','/login',input('Username','username')+input('Password','password','password'),'Sign in')}</div>`
+ app.innerHTML=`<div class="admin-login"><div class="eyebrow">OverPlay Arena</div>${form('Admin sign in','/login',input('Username','username')+input('Password','password','password'),'Sign in')}<p class="muted">For administrators and operators only.</p></div>`
+ app.querySelector('[name=username]').autocomplete='username'
+ app.querySelector('[name=password]').autocomplete='current-password'
 }
 function paint(){
  logout.hidden=false
@@ -48,9 +50,22 @@ function paint(){
  }else if(tab==='logs'&&owner){
   content=`<h1>Audit and history</h1><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username,x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
  }else{
-  content=`<h1>Overview</h1><p class="muted">Signed in as ${esc(d.user.username)}</p><div class="stats">${Object.entries(d.totals).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`
+  const shortcuts=[['Accounts','Create a player',owner?'Grant PTS and manage access':'Set up a player account'],['Cricket','Match centre','Schedule fixtures and record scores']]
+  if(owner)shortcuts.push(['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Correct a completed round with a reason'])
+  content=`<h1>Overview</h1><p class="muted">Signed in as ${esc(d.user.username)}</p>
+  <div class="stats">${Object.entries(d.totals).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>
+  <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
+  <details class="admin-security panel"><summary>Change my password</summary>
+   <form data-endpoint="/password">
+    <label>Current password<input type="password" name="old" autocomplete="current-password" required></label>
+    <label>New password<input type="password" name="password" autocomplete="new-password" minlength="10" required></label>
+    <label>Confirm new password<input type="password" name="confirm" autocomplete="new-password" required></label>
+    <p class="muted">Use at least 10 characters. Changing your password signs you out on all devices.</p>
+    <button class="gold">Save and sign out</button><p class="form-error" role="alert"></p>
+   </form>
+  </details>`
  }
- app.innerHTML=`<nav class="admin-nav">${tabs.map(x=>`<a class="pill" href="#${x.toLowerCase()}">${esc(x)}</a>`).join('')}</nav>${content}`
+ app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(x)}</a>`).join('')}</nav>${content}`
 }
 const range=n=>Array.from({length:n},(_,i)=>i)
 async function load(){
@@ -75,6 +90,14 @@ app.onsubmit=async e=>{
  const submit=f.querySelector('button');submit.disabled=true
  try{
   const b=Object.fromEntries(new FormData(f))
+  if(endpoint==='/password'){
+   if(b.confirm!==b.password)throw Error('New passwords do not match.')
+   if(b.old===b.password)throw Error('Choose a different password.')
+   await api(endpoint,{old:b.old,password:b.password})
+   login()
+   toast('Password changed. Sign in again.')
+   return
+  }
   if(endpoint==='/results'){
    const row=dashboard.rounds.find(x=>x.id===b.round)
    const reward=b.result==='refund'?row.stake:b.result==='win'?Number(b.reward):0
@@ -97,7 +120,8 @@ app.onsubmit=async e=>{
   }
   await api(endpoint,b)
   await load()
-  if(endpoint!=='/login')toast('Saved.')
+  if(endpoint==='/login')document.getElementById('toast').textContent=''
+  else toast('Saved.')
  }catch(err){error.textContent=err.message;if(err.status===401&&endpoint!=='/login')login()}
  finally{submit.disabled=false}
 }

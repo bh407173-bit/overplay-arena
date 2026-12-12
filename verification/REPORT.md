@@ -27,4 +27,10 @@ Open these fragments on the player origin.
 
 Additional API coverage included TRX, Rummy, Ludo, Snakes and Ladders, Chess, Rock Paper Scissors, Super Over, Penalty Shootout, Fruit Matching, Memory, Number Puzzle and Wheel Challenge.
 
-The tests do not cover every possible outcome, a full round of every multi-turn game, physical iOS or Android devices, or a hosted deployment. Production database connectivity, existing account migration and public URLs still require verification.
+## December 12, 2026 deployment
+
+Both Render services went live with PostgreSQL. On the initial release both health queries returned HTTP 200. At 390 × 844 in Chromium all 30 public demo pages opened with instructions, the guest Memory Play button opened the login dialog, and Socket.IO connected. The admin sign-in page loaded. An anonymous admin dashboard request returned 401. The player service returned 404 for the admin dashboard and admin script, and the admin service returned 404 for the player script and lobby.
+
+The guest motion update was tested on an isolated database using Chromium. Eleven scripted demos were checked for changing board contents. Password confirmation, password change, session invalidation and signing in with the new admin password passed locally. These checks use disposable accounts. No production password or user data is included.
+
+Tests do not cover every outcome, complete rounds for every multi-turn game, physical iOS or Android devices, or authenticated actions on the production services. No accounts from the previous host were migrated.
