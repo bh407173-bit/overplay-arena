@@ -1,0 +1,74 @@
+.cricket-layout{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:12px;margin:9px 0}
+.cricket-title,.pitch-meta,.pitch-side,.strip,.market h2{display:flex;align-items:center}
+.cricket-title,.market h2{justify-content:space-between}
+.cricket-title h1{font-size:clamp(19px,4vw,28px);letter-spacing:-.035em}
+.cricket-title button{font-size:13px;padding:7px 10px}
+.match-rail{display:flex;gap:10px;overflow:auto;padding-bottom:8px;scroll-snap-type:x mandatory}
+.match-rail a{flex:0 0 min(88%,365px);scroll-snap-align:start}
+.pitch{
+ position:relative;isolation:isolate;overflow:hidden;border-radius:10px;padding:14px 16px;
+ background:radial-gradient(ellipse at 84% -50%,#258884,transparent 70%),linear-gradient(115deg,#0b3036,#11534e);
+ color:#fff;box-shadow:0 3px 8px #0c393c14
+}
+.pitch:before,.pitch:after{position:absolute;content:'';inset:auto -17% -215px 40%;height:330px;transform:rotate(-35deg);border:1px solid #baffef2b;border-radius:50%;z-index:-1;box-shadow:0 0 0 35px #baffef09,0 0 0 70px #baffef06}
+.pitch:after{inset:-150px 70% 0 -50%;opacity:.5}
+.pitch-meta{gap:9px;margin-bottom:7px;letter-spacing:.09em;text-transform:uppercase;color:#cef2e7;font-size:11px;font-weight:700}
+.pitch-meta span{border-radius:4px;padding:4px 7px;background:#184749;color:#e4fffd;border:1px solid #539493}
+.pitch-meta .live{color:#fff;background:#ac2741;border-color:#c43251}
+.pitch-meta .live:before{content:'●';margin-right:5px}
+.pitch-side{gap:9px;padding:5px 0;font-variant-numeric:tabular-nums}
+.pitch-side strong{flex:1;font-size:16px;overflow-wrap:anywhere}
+.pitch-side b{font-size:20px;letter-spacing:-.03em}
+.pitch-side small{width:45px;font-size:12px;color:#cce4e3;text-align:right}
+.crest{flex:none;display:grid;place-items:center;width:30px;height:31px;overflow:hidden;background:#bfe4ff;color:#103e6b;clip-path:polygon(50% 0,98% 12%,91% 73%,50% 100%,9% 73%,2% 12%);font-size:11px;font-weight:900}
+.crest img{width:100%;height:100%;object-fit:contain}
+.pitch-side+.pitch-side .crest{background:#ffced8;color:#802436}
+.pitch-status{color:#ffdf90;border-top:1px solid #c6fff027;padding-top:9px;margin-top:7px;font-weight:650;font-size:13px;overflow-wrap:anywhere}
+.strip{gap:5px;margin-top:11px;flex-wrap:wrap}
+.strip small{margin-right:3px;color:#d4f2eb}
+.delivery{width:29px;height:29px;display:inline-grid;place-items:center;font-size:12px;border-radius:50%;background:#e5f0f0;color:#16363a;font-weight:750;animation:delivery .28s ease both}
+.delivery.big{background:#68e4bc;color:#0c392e}
+.delivery.out{background:#bd3550;color:#fff}
+@keyframes delivery{from{transform:scale(.8);opacity:.2}}
+.pick-help{padding:10px 12px;background:#fff;border:1px solid var(--edge);border-radius:7px;font-size:13px;line-height:1.5;margin-top:9px}
+.pick-help summary{cursor:pointer;color:#12615b;font-weight:680}
+.pick-help p:last-child{margin-bottom:0}
+.market-tabs{display:flex;overflow:auto;scrollbar-width:none;border-bottom:1px solid #c8d5d4;background:#dce5e4;border-radius:7px 7px 0 0}
+.market-tabs button,.market-tabs button:hover{color:#48585b;background:transparent;border:0;border-radius:0;border-bottom:3px solid transparent;white-space:nowrap;padding:11px 14px;font-size:14px;font-weight:680}
+.market-tabs button[aria-pressed=true]{background:#fff;color:#005d59;border-bottom-color:#00796c}
+.market{background:#fff;margin-bottom:10px;border:1px solid #c8d6d4;border-radius:0 0 6px 6px;overflow:hidden}
+.market h2{background:linear-gradient(108deg,#0a484e,#0d7e78);font-size:14px;letter-spacing:.015em;color:white;padding:8px 11px;margin:0}
+.market h2 small{color:#cef7f0;font-size:12px;font-weight:620}
+.market-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(128px,43%);gap:8px;align-items:center;padding:9px 9px 9px 11px;border-bottom:1px solid #dfe8e8}
+.market-row:last-child{border:0}
+.question,.pick-history .scoreline>div{overflow-wrap:anywhere;min-width:0}
+.question strong,.question small,.comment small,.pick-history small{display:block;line-height:1.35}
+.question strong{font-size:14px;padding:2px 0}
+.question small,.comment small,.pick-history small{color:#557073;font-size:12px}
+.question small.my-pick,.question small.settled{color:#00665d;font-weight:700}
+.question small.suspended,.question small.refunded{color:#9e2540}
+.answers{display:grid;position:relative;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.answers button,.answers button:hover{background:#a6dbff;border:1px solid #95cbee;color:#0d3656;border-radius:5px;font-size:14px;padding:5px 2px;min-height:46px;overflow-wrap:anywhere;font-weight:800;line-height:1.25}
+.answers button+button,.answers button+button:hover{background:#ffc6d3;color:#641d38;border-color:#f2b1c1}
+.answers button[aria-pressed=true]{outline:2px solid #126357;outline-offset:-2px}
+.answers button[aria-pressed=true]:before{content:'✓ '}
+.answers button:disabled{opacity:.64;cursor:default}
+.answers button.correct{background:#96edcc;border-color:#6bc9ac;opacity:1;color:#104831}
+.answers.suspended b{position:absolute;display:grid;place-items:center;inset:0;color:#ffbbbf;letter-spacing:.05em;background:#102228e8;text-transform:uppercase;font-size:11px;border-radius:5px}
+.comment{display:grid;align-items:center;grid-template-columns:30px 30px 1fr;gap:9px;padding:11px;border-bottom:1px solid #deebe7;font-size:14px;overflow-wrap:anywhere}
+.pick-history b{white-space:nowrap;text-align:right}
+.slip-choice{background:#d7f0ea;color:#06514d;padding:12px 15px;font-weight:800;border-radius:7px;overflow-wrap:anywhere}
+#pick-slip .gold,#login .gold{width:100%;font-weight:750;min-height:46px}
+#login form,#pick-slip form{border-top:5px solid #147c74}
+#pick-slip form>small{display:block;margin-right:30px;overflow-wrap:anywhere;color:var(--dim)}
+#pick-slip h2,#login h2{font-size:21px;color:#0a4140}
+#login input{font-size:16px}
+.arena-exchange .bottom{background:linear-gradient(105deg,#0a4449,#0c615e)}
+.arena-exchange .bottom .current{color:#fff1ae}
+@media(min-width:800px){
+ .cricket-layout{grid-template-columns:minmax(295px,2fr) minmax(0,3fr);gap:18px}
+ .cricket-layout>div:first-child{position:sticky;top:126px}
+ .market-row{padding:10px 14px}
+ .market-row strong{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.delivery{animation:none}}

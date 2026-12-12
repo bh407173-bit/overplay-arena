@@ -23,3 +23,40 @@ ALTER TABLE rounds ADD COLUMN IF NOT EXISTS corrected boolean NOT NULL DEFAULT f
 CREATE INDEX IF NOT EXISTS override_round_at ON result_overrides(round,at DESC);
 CREATE INDEX IF NOT EXISTS round_history ON rounds(player,at DESC);
 CREATE INDEX IF NOT EXISTS ledger_history ON ledger(player,at DESC);
+
+-- Cricket desk v2. Preserve all existing account IDs, ledger entries and match picks.
+DO $roles$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='players'::regclass AND conname='arena_roles') THEN
+  ALTER TABLE players DROP CONSTRAINT IF EXISTS players_role_check;
+  ALTER TABLE players ADD CONSTRAINT arena_roles CHECK(role IN ('player','operator','admin','game_change'));
+ END IF;
+END $roles$;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS toss text CHECK(toss IN ('home','away'));
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS decision text CHECK(decision IN ('bat','field'));
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 0;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS extra text NOT NULL DEFAULT 'legal' CHECK(extra IN ('legal','wide','no-ball'));
+CREATE INDEX IF NOT EXISTS deliveries_order ON balls(match,id);
+CREATE TABLE IF NOT EXISTS challenges(
+ id uuid PRIMARY KEY, match uuid NOT NULL REFERENCES matches,
+ kind text NOT NULL CHECK(kind IN ('winner','toss','tie','over','total','odd','boundaries','ball','fall')),
+ innings integer NOT NULL DEFAULT 0, over_no integer NOT NULL DEFAULT 0,
+ ball_no integer NOT NULL DEFAULT 0, target integer NOT NULL DEFAULT 0,
+ cutoff timestamptz, paused boolean NOT NULL DEFAULT false, locked boolean NOT NULL DEFAULT false,
+ result text CHECK(result IN ('yes','no','home','away','refund')),
+ cancelled boolean NOT NULL DEFAULT false, note text, at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(match,kind,innings,over_no,ball_no,target)
+);
+CREATE TABLE IF NOT EXISTS cricket_picks(
+ id uuid PRIMARY KEY, challenge uuid NOT NULL REFERENCES challenges, player uuid NOT NULL REFERENCES players,
+ side text NOT NULL CHECK(side IN ('yes','no','home','away')), stake integer NOT NULL CHECK(stake>0),
+ reward integer NOT NULL DEFAULT 0 CHECK(reward>=0), version integer NOT NULL DEFAULT 1, at timestamptz NOT NULL DEFAULT now(),
+ UNIQUE(challenge,player)
+);
+CREATE INDEX IF NOT EXISTS picks_history ON cricket_picks(player,at DESC);
+INSERT INTO challenges(id,match,kind,cutoff,locked,result)
+ SELECT id,id,'winner',starts,status<>'scheduled',CASE WHEN winner='tie' THEN 'refund' ELSE winner END FROM matches
+ ON CONFLICT DO NOTHING;
+INSERT INTO cricket_picks(id,challenge,player,side,stake,reward,at)
+ SELECT p.id,p.match,p.player,p.side,p.stake,CASE WHEN m.winner='tie' THEN p.stake WHEN p.side=m.winner THEN p.stake*2 ELSE 0 END,coalesce(l.at,m.starts)
+ FROM predictions p JOIN matches m ON m.id=p.match LEFT JOIN ledger l ON p.id=l.id ON CONFLICT DO NOTHING;

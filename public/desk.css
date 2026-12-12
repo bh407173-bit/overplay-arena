@@ -1,0 +1,64 @@
+:root{--bg:#0a1017;--panel:#131d28;--text:#eef4fa;--edge:#2b3947;--dim:#adbfce;--gold:#ffd17b}
+body{background:radial-gradient(800px 410px at 5% 0,#1a2e3b,transparent),var(--bg)}
+header{background:#0c131cf7;border-color:var(--edge)}
+header .mark{background:var(--gold);color:#322009;border-radius:10px}
+#admin{padding-bottom:52px}
+#admin h1{font-size:clamp(24px,4vw,32px);letter-spacing:-.045em;line-height:1.15}
+#admin h2{font-size:18px;margin:0 0 15px}
+#admin .panel{background:var(--panel);border:1px solid var(--edge);border-radius:14px;padding:18px;min-width:0}
+#admin .admin-nav{padding:5px;background:#0a1119;border-radius:13px;gap:3px;border:1px solid #273845}
+#admin .admin-nav a{background:transparent;color:var(--dim);border:0;border-radius:9px;font-weight:650}
+#admin .admin-nav a[aria-current],#admin .chips [aria-pressed=true]{background:var(--gold);border-color:var(--gold);color:#231709}
+#admin .gold{background:var(--gold);border:0;width:100%;padding-block:13px;color:#241808;font-weight:750;margin-top:12px}
+button,select,input{background:#0c151f;border:1px solid #344455;color:var(--text);border-radius:9px}
+button:hover{background:#203240}
+label{font-size:13px;font-weight:600;min-width:0;grid-template-columns:minmax(0,1fr)}
+select,input{width:100%;font-size:16px;padding:11px 9px;font-weight:500}
+input[type=checkbox]{width:auto}
+input:focus-visible,select:focus-visible{outline:2px solid #cca25d}
+#admin .admin-login .panel{border-top:2px solid var(--gold);padding:26px}
+#admin .admin-login{max-width:390px}
+#admin .admin-login .eyebrow{font-size:12px;margin-bottom:15px;letter-spacing:.25em}
+.admin-actions,.forms,.desk-columns{align-items:start}
+#admin small,.role-help{display:block;font-size:13px;line-height:1.55;color:var(--dim);overflow-wrap:anywhere}
+.role-help{padding:12px;background:#1c2b3a;border-radius:9px}
+.role-help b{color:#ffdc9e}
+.desk-header,.desk-score{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#admin .schedule{margin:0 0 12px;padding:12px 16px}
+#admin summary{color:var(--gold);cursor:pointer;font-weight:650;font-size:15px}
+#admin details .panel{box-shadow:none;background:none;border:0;padding:16px 0 0;margin:0}
+#admin details small{margin-top:10px}
+#admin .schedule form{max-width:600px;margin-inline:auto}
+#admin .schedule h2{display:none}
+.desk-match{background:linear-gradient(112deg,#133d41,#182632);padding:12px 17px 17px;border-radius:14px;border:1px solid #335256}
+.desk-match label{margin:0 0 14px;color:#dcece9}
+.desk-match select{background:#10252b;border-color:#426469;text-overflow:ellipsis}
+.desk-match .eyebrow{font-size:11px;color:#76ead1}
+.desk-score{padding-block:5px;font-size:16px}
+.desk-score strong{flex:1;overflow-wrap:anywhere}
+.desk-score b{font-variant-numeric:tabular-nums;font-size:20px}
+.desk-score span{font-size:13px;min-width:52px;text-align:right}
+.desk-columns,.pair{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair label:only-child{grid-column:1/-1}
+.desk-columns>*,.pair>*{min-width:0}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chips button,.managed button{flex:auto;padding:9px;font-size:13px;font-weight:650}
+.desk-tabs{margin:14px 0 0}
+.desk-tabs button{font-size:15px;min-height:43px}
+.managed{display:grid;gap:7px;padding-block:13px;border-top:1px solid var(--edge);overflow-wrap:anywhere}
+.managed button{margin-right:6px}
+.managed button[data-action=void]{color:#fdaea8}
+.state{display:inline-block;text-transform:uppercase;font-size:11px;letter-spacing:.07em;font-weight:800;color:#cbdeff;background:#293a55;border-radius:5px;padding:4px 7px}
+.state.open{color:#7ff1cc;background:#133d38}
+.state.suspended,.state.refunded{background:#472c35;color:#ffbeba}
+.preview,#fresh{padding:13px;border-radius:8px;background:#193b3c;color:#9ff2df;font-weight:680;margin:10px 0}
+#fresh{background:#583a1d;color:#ffdfad}
+@media(max-width:720px){
+ .desk-columns{grid-template-columns:minmax(0,1fr);gap:0}
+ #admin .panel{padding:14px;margin-block:10px}
+ #admin{padding-inline:12px}
+ #admin .admin-nav a{min-width:22%;padding-inline:4px}
+ .pair{gap:8px}
+ input[type=datetime-local]{max-width:100%;min-width:0;appearance:none}
+ .desk-score strong{font-size:15px}
+}

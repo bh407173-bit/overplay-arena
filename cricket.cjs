@@ -1,0 +1,224 @@
+const {randomUUID}=require('node:crypto')
+const opposite=s=>s==='away'?'home':'away'
+const teamKinds=['toss','winner']
+const plus=b=>Number(b.extra!=='legal')+b.runs
+function scoreboard(m,balls){
+ const first=m.toss&&m.decision==='field'?opposite(m.toss):m.toss||'home'
+ const scores=[first,opposite(first)].map(team=>({team,runs:0,wickets:0,legal:0,overs:'0.0',ended:false}))
+ for(const b of balls){
+  const s=scores[b.innings-1]
+  b.over=Math.floor(s.legal/6)+1
+  b.ball=s.legal%6+1
+  b.total=plus(b)
+  s.runs+=b.total
+  s.wickets+=Number(b.wicket)
+  s.legal+=Number(b.extra==='legal')
+  b.score=s.runs
+  b.wickets=s.wickets
+  s.overs=Math.floor(s.legal/6)+'.'+s.legal%6
+  s.ended=s.legal>=m.overs*6||s.wickets>=10||b.innings===2&&s.runs>scores[0].runs
+ }
+ const [a,b]=scores
+ return {scores,innings:a.ended?2:1,winner:!b.ended?null:a.runs===b.runs?'tie':a.runs>b.runs?a.team:b.team}
+}
+
+function title(q){
+ const {kind:k,over_no:n,ball_no:b,target:t,innings:i}=q
+ const name={
+  toss:'Who wins the toss?',winner:'Who wins the match?',tie:'Will the match end in a tie?',
+  over:`Over ${n} only · ${t}+ runs?`,total:`${t}+ runs by ${n} overs?`,odd:`Over ${n} · odd total?`,
+  boundaries:`Over ${n} · ${t}+ boundaries?`,ball:`Ball ${n-1}.${b} · ${t}+ runs?`,
+  fall:`${t}+ runs at wicket ${b}?`
+ }[k]
+ return i?`Innings ${i} · ${name}`:name
+}
+// A ball market covers the next legal ball AND extras at that ball number.
+// Over and session totals include extras. An unfinished interval is refunded.
+function evaluate(q,m){
+ const {kind:k,over_no:n,ball_no:b,target:t,innings:i}=q
+ const lock=q.locked||Boolean(q.cutoff&&+new Date(q.cutoff)<=Date.now())
+ const finish=(closed,result=null)=>({closed:!!(lock||closed||result),result})
+ const yes=truth=>truth?'yes':'no'
+ if(q.cancelled)return finish(true,'refund')
+ if(k==='toss')return finish(!!m.balls.length,m.toss||(m.balls.length?'refund':null))
+ if(k==='winner')return finish(!!m.balls.length,m.winner==='tie'?'refund':m.winner)
+ if(k==='tie')return finish(!!m.balls.length,m.winner?yes(m.winner==='tie'):null)
+ const s=m.scores[i-1]
+ const innings=m.balls.filter(x=>x.innings===i)
+ if(k==='fall'){
+  const fall=innings.find(x=>x.wicket&&x.wickets===b)
+  return finish(innings.length>0&&(b===1||s.wickets>=b-1)||s.runs>=t,fall?yes(fall.score>=t):s.ended?'refund':null)
+ }
+ const balls=innings.filter(x=>k==='total'?x.over<=n:x.over===n&&(k!=='ball'||x.ball===b))
+ const runs=balls.reduce((v,x)=>v+x.total,0)
+ const closed=balls.length>0
+ const full=s.legal>=(n-1)*6+(k==='ball'?b:6)
+ if(!full)return finish(closed,s.ended?'refund':null)
+ if(k==='odd')return finish(true,yes(runs%2===1))
+ if(k==='boundaries')return finish(true,yes(balls.filter(x=>x.extra!=='wide'&&[4,6].includes(x.runs)).length>=t))
+ return finish(true,yes(runs>=t))
+}
+const state=(q,m)=>q.result==='refund'?'refunded':q.result?'settled':evaluate(q,m).closed?'locked':q.paused?'suspended':'open'
+const earned=(p,result)=>result==='refund'?p.stake:p.side===result?p.stake*2:0
+async function history(c,id){
+ const rows=(await c.query(`SELECT p.side,p.stake,p.reward,p.at,q.*,p.at AS picked_at,m.home,m.away
+  FROM cricket_picks p JOIN challenges q ON q.id=p.challenge JOIN matches m ON m.id=q.match
+  WHERE p.player=$1 ORDER BY p.at DESC LIMIT 100`,[id])).rows
+ return rows.map(x=>({match:x.match,home:x.home,away:x.away,title:title(x),at:x.picked_at,
+  side:x.side,result:x.result,reward:x.reward,stake:x.stake,note:x.note}))
+}
+function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change}){
+ const admin=surface==='admin'
+ const getMatch=async(c,id)=>{
+  const m=await one(c,'SELECT * FROM matches WHERE id=$1 FOR UPDATE',[uuid(id)])
+  if(!m)fail('Match not found.',404)
+  m.balls=(await c.query('SELECT * FROM balls WHERE match=$1 ORDER BY id',[id])).rows
+  return Object.assign(m,scoreboard(m,m.balls))
+ }
+ route('get','/matches',async(c,req,res,u)=>{
+  // A single read snapshot prevents a score from racing its corresponding results.
+  const id=req.query.id?uuid(req.query.id):null
+  const rows=(await c.query(`SELECT m.*,
+   COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls,
+   COALESCE((SELECT json_agg(row_to_json(y) ORDER BY y.at,y.id) FROM (
+    SELECT q.*,CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version) END mine
+    FROM challenges q LEFT JOIN cricket_picks p ON p.challenge=q.id AND p.player=$1
+    WHERE q.match=m.id) y),'[]') challenges
+   FROM matches m WHERE ($2::uuid IS NULL OR m.id=$2)
+   ORDER BY (status='live') DESC,(status='scheduled') DESC,CASE WHEN status='scheduled' THEN starts END,starts DESC LIMIT 100`,[u?.id||null,id])).rows
+  for(const m of rows){
+   Object.assign(m,scoreboard(m,m.balls))
+   for(const q of m.challenges)Object.assign(q,{title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
+  }
+  return rows
+ },admin?'games':false)
+ if(!admin){
+  route('post','/predict',async(c,req,res,u)=>transaction(c,async()=>{
+   const b=req.body,m=await getMatch(c,b.match)
+   const q=await one(c,'SELECT * FROM challenges WHERE match=$1 AND id=$2',[m.id,uuid(b.challenge||m.id)])
+   if(!q)fail('Challenge unavailable.',404)
+   if(!(teamKinds.includes(q.kind)?['home','away']:['yes','no']).includes(b.side))fail('Choose one of the two options.')
+   const id=uuid(b.request)
+   const prior=await one(c,'SELECT * FROM cricket_picks WHERE challenge=$1 AND player=$2',[q.id,u.id])
+   if(prior?.id===id||prior?.side===b.side)return prior
+   if((await one(c,"SELECT value FROM settings WHERE key='maintenance'"))?.value)fail('Maintenance in progress.',409)
+   if(state(q,m)!=='open')fail('Predictions are closed.',409)
+   if(prior){
+    if(prior.version!==b.version)fail('Your pick changed. Refresh and try again.',409)
+    await audit(c,u,'cricket.switch',{challenge:q.id,from:prior.side,to:b.side})
+    return one(c,'UPDATE cricket_picks SET side=$2,version=version+1,at=now() WHERE id=$1 RETURNING *',[prior.id,b.side])
+   }
+   if(b.stake!==5)fail('Predictions cost 5 PTS.')
+   if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request ID already used.',409)
+   await change(c,id,u.id,-5,'Cricket · '+title(q))
+   return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake) VALUES($1,$2,$3,$4,5) RETURNING *',[id,q.id,u.id,b.side])
+  }),true)
+  return
+ }
+ const write=(path,fn)=>route('post',path,async(c,req,res,u)=>transaction(c,async()=>{
+  const b=req.body
+  const m=path==='/match'?null:await getMatch(c,b.match)
+  const response=await fn(c,b,u,m)
+  await publish(c,'matches')
+  return response
+ }),'games')
+ write('/match',async(c,b,u)=>{
+  const home=label(b.home,70),away=label(b.away,70),starts=iso(b.starts)
+  if(home.toLowerCase()===away.toLowerCase())fail('Choose two different teams.')
+  for(const url of [b.homeLogo,b.awayLogo])if(url&&!/^(https:\/\/|\/media\/)/.test(url))fail('Use a secure logo URL.')
+  const id=randomUUID()
+  await c.query('INSERT INTO matches(id,home,away,home_logo,away_logo,format,starts,overs) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,home,away,b.homeLogo||null,b.awayLogo||null,label(b.format,30),starts,amount(b.overs,50)])
+  await c.query("INSERT INTO challenges(id,match,kind,cutoff) VALUES($1,$1,'winner',$2)",[id,starts])
+  await audit(c,u,'cricket.create',{id,home,away,starts,overs:b.overs})
+  return {id}
+ })
+ write('/challenge',async(c,b,u,m)=>{
+  const {kind}=b
+  const global=kind==='toss'||kind==='tie'
+  if(!global&&!['over','total','odd','boundaries','ball','fall'].includes(kind))fail('Invalid challenge type.')
+  const q={id:randomUUID(),match:m.id,kind,innings:global?0:amount(b.innings,2),
+   over_no:global||kind==='fall'?0:amount(b.over,m.overs),
+   ball_no:kind==='ball'||kind==='fall'?amount(b.ball,kind==='ball'?6:10):0,
+   target:global||kind==='odd'?0:amount(b.target,5000),
+   cutoff:b.cutoff?iso(b.cutoff):global?m.starts:null}
+  if(kind==='toss'&&+new Date(q.cutoff)>+new Date(m.starts))fail('Close toss predictions by match start.')
+  if(m.winner||evaluate(q,m).closed)fail('This interval has started or the cutoff has passed. Choose a future interval.',409)
+  const created=await one(c,`INSERT INTO challenges(id,match,kind,innings,over_no,ball_no,target,cutoff)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,Object.values(q))
+  if(!created)fail('That question already exists.',409)
+  await audit(c,u,'cricket.challenge',q)
+  return created
+ })
+ // Serialize all changes on the match, then lock affected players in ID order.
+ // A correction either adjusts all affected balances or rolls back the whole edit.
+ async function settle(c,u,m,reason=null){
+  Object.assign(m,scoreboard(m,m.balls))
+  const status=m.winner?'completed':m.balls.length?'live':'scheduled'
+  await c.query('UPDATE matches SET status=$2,winner=$3,toss=$4,decision=$5,revision=revision+1 WHERE id=$1',[m.id,status,m.winner,m.toss,m.decision])
+  const questions=(await c.query('SELECT * FROM challenges WHERE match=$1 ORDER BY id',[m.id])).rows
+  const changes=[]
+  for(const q of questions){
+   const {closed,result}=evaluate(q,m)
+   if(closed===q.locked&&result===q.result)continue
+   await c.query('UPDATE challenges SET locked=$2,result=$3,note=coalesce($4,note) WHERE id=$1',[q.id,closed,result,result!==q.result?reason:null])
+   if(q.result!==result)changes.push({id:q.id,before:q.result,result,title:title(q)})
+  }
+  if(!changes.length)return
+  const picks=(await c.query('SELECT * FROM cricket_picks WHERE challenge=ANY($1::uuid[]) ORDER BY player,challenge',[changes.map(x=>x.id)])).rows
+  const index=new Map(changes.map(x=>[x.id,x]))
+  const transfers=picks.map(p=>{
+   const q=index.get(p.challenge),reward=earned(p,q.result)
+   return {p,q,reward,delta:reward-p.reward}
+  }).filter(x=>x.delta)
+  // Credit positive adjustments before debits within each player's settlement.
+  transfers.sort((a,b)=>a.p.player.localeCompare(b.p.player)||b.delta-a.delta)
+  for(const {p,q,reward,delta} of transfers){
+   await change(c,randomUUID(),p.player,delta,(q.before?'Correction':q.result==='refund'?'Refund':'Reward')+' · '+q.title)
+   await c.query('UPDATE cricket_picks SET reward=$2 WHERE id=$1',[p.id,reward])
+  }
+  await audit(c,u,'cricket.settle',{match:m.id,changes,reason,adjustments:transfers.length})
+  if(transfers.length)await publish(c,'points')
+ }
+ write('/challenge/status',async(c,b,u,m)=>{
+  const q=await one(c,'SELECT * FROM challenges WHERE match=$1 AND id=$2',[m.id,uuid(b.challenge)])
+  if(!q||q.result)fail('Question is already closed.',409)
+  const action=b.action
+  const status=state(q,m)
+  if(action==='void'){
+   const reason=label(b.reason,250)
+   await c.query('UPDATE challenges SET cancelled=true,note=$2 WHERE id=$1',[q.id,reason])
+   await settle(c,u,m)
+  }else if(action==='pause'&&status==='open'||action==='resume'&&status==='suspended'){
+   await c.query('UPDATE challenges SET paused=$2 WHERE id=$1',[q.id,action==='pause'])
+  }else fail('Cannot change that question now.',409)
+  await audit(c,u,'cricket.'+action,{match:m.id,challenge:q.id,reason:action==='void'?b.reason:null})
+ })
+ write('/toss',async(c,b,u,m)=>{
+  if(m.balls.length||b.revision!==m.revision)fail('The score has changed or play has begun.',409)
+  if(!['home','away'].includes(b.side)||!['bat','field'].includes(b.decision))fail('Select the toss winner and decision.')
+  const reason=m.toss?label(b.reason,250):null
+  await audit(c,u,'cricket.toss',{match:m.id,before:[m.toss,m.decision],after:[b.side,b.decision],reason})
+  m.toss=b.side
+  m.decision=b.decision
+  await settle(c,u,m,reason)
+ })
+ write('/ball',async(c,b,u,m)=>{
+  const correct=b.correct===true
+  if((m.winner&&!correct)||new Date(m.starts)>new Date())fail('Match unavailable. Check the start time.')
+  if(b.expected!==m.balls.length||b.revision!==m.revision)fail('Score changed. Refresh before adding the ball.',409)
+  if(!m.toss&&await one(c,"SELECT id FROM challenges WHERE match=$1 AND kind='toss' AND NOT cancelled",[m.id]))fail('Record the toss first.')
+  const extra=b.extra??'legal',wicket=b.wicket===true
+  if(!['legal','no-ball','wide'].includes(extra)||!Number.isInteger(b.runs)||b.runs<0||b.runs>6)fail('Invalid delivery.')
+  const reason=correct?label(b.reason,250):null
+  const before=correct?m.balls.pop():null
+  if(correct&&!before)fail('No ball to correct.')
+  const delivery={match:m.id,innings:before?.innings||m.innings,runs:b.runs,wicket,commentary:label(b.commentary,500),extra}
+  const params=Object.values(delivery)
+  if(correct)await c.query('UPDATE balls SET runs=$3,wicket=$4,commentary=$5,extra=$6 WHERE match=$1 AND innings=$2 AND id=$7',[...params,before.id])
+  else await c.query('INSERT INTO balls(match,innings,runs,wicket,commentary,extra) VALUES($1,$2,$3,$4,$5,$6)',params)
+  m.balls.push(delivery)
+  await audit(c,u,correct?'cricket.correct':'cricket.ball',{before,delivery,reason})
+  await settle(c,u,m,reason)
+ })
+}
+module.exports={register,history,scoreboard,evaluate}

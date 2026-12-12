@@ -89,7 +89,8 @@ async function run(){
  await ok(player,'/avatar',{avatar:'🐉'})
  await ok(admin,'/match',{home:'Falcons',away:'Tigers',format:'Custom',starts:new Date(Date.now()-1000).toISOString(),overs:1})
  const m=(await ok(guest,'/matches')).find(x=>x.home==='Falcons')
- await ok(operator,'/ball',{match:m.id,expected:0,runs:4,wicket:false,commentary:'Driven to the boundary.'})
+ assert.equal((await operator('/ball',{})).status,403)
+ await ok(admin,'/ball',{match:m.id,revision:0,expected:0,runs:4,wicket:false,commentary:'Driven to the boundary.'})
  const scored=(await ok(guest,'/matches')).find(x=>x.id===m.id)
  assert.equal(scored.balls[0].runs,4)
  assert.equal(scored.status,'live')
@@ -98,6 +99,7 @@ async function run(){
  await ok(admin,'/account/status',{username:testUser,suspended:false})
  await ok(player,'/login',{username:testUser,password})
  assert.equal((await ok(player,'/profile')).user.pts,corrected.user.pts)
+ await require('./cricket.cjs')({admin,operator,guest,player,second,client,a,p,ok,password})
  console.log('PASS access control, concurrent players, replay protection, ledger reconciliation, favourite, avatar, scoreboard and session revocation')
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

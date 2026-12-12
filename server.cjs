@@ -7,6 +7,7 @@ const {randomUUID,randomBytes,createHash}=require('node:crypto')
 const {readFileSync}=require('node:fs')
 const {Server}=require('socket.io')
 const {games,init,view,step}=require('./games.cjs')
+const cricket=require('./cricket.cjs')
 const production=process.env.NODE_ENV==='production'
 if(production&&!process.env.DATABASE_URL)throw new Error('DATABASE_URL is required in production.')
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL}):null
@@ -90,6 +91,7 @@ function appFor(surface,port){
      const user=cookie? await one(c,'SELECT p.id,p.username,p.role,p.pts,p.avatar FROM players p JOIN sessions s ON s.player=p.id WHERE s.token=$1 AND s.surface=$2 AND s.expires>now() AND NOT p.suspended',[digest(cookie),surface]):null
      if(role&&!user)fail('Sign in to continue.',401)
      if(role==='admin'&&user.role!=='admin')fail('Administrator permission required.',403)
+     if(role==='games'&&!['admin','game_change'].includes(user.role))fail('Game management permission required.',403)
      return fn(c,req,res,user,cookie)
     })
     res.json(result??{ok:true})
@@ -187,6 +189,7 @@ function appFor(surface,port){
   },true)
   route('get','/profile',async(c,q,r,u)=>({
    user:u,
+   cricket:await cricket.history(c,u.id),
    history:(await c.query('SELECT id,game,stake,reward,won,done,at,corrected FROM rounds WHERE player=$1 ORDER BY at DESC LIMIT 100',[u.id])).rows,
    ledger:(await c.query('SELECT delta,balance,reason,at FROM ledger WHERE player=$1 ORDER BY at DESC LIMIT 100',[u.id])).rows,
    stats:await one(c,'SELECT count(*) FILTER(WHERE won)::int wins,count(*) FILTER(WHERE won=false)::int losses FROM rounds WHERE player=$1',[u.id]),
@@ -201,32 +204,17 @@ function appFor(surface,port){
    if(!await one(c,'SELECT id FROM catalog WHERE id=$1',[game]))fail('Game not found.',404)
    await c.query(on?'INSERT INTO favorites VALUES($1,$2) ON CONFLICT DO NOTHING':'DELETE FROM favorites WHERE player=$1 AND game=$2',[u.id,game])
   },true)
-  route('post','/predict',async(c,q,r,u)=>transaction(c,async()=>{
-   const match=await one(c,'SELECT * FROM matches WHERE id=$1 FOR UPDATE',[uuid(q.body.match)])
-   if(!match||match.status!=='scheduled'||new Date(match.starts)<=new Date())fail('Predictions are closed.')
-   if(!['home','away'].includes(q.body.side))fail('Choose a team.')
-   const stake=amount(q.body.stake,100)
-   const id=uuid(q.body.request)
-   const prior=await one(c,'SELECT * FROM predictions WHERE match=$1 AND player=$2',[match.id,u.id])
-   if(prior){if(prior.id===id&&prior.side===q.body.side&&prior.stake===stake)return prior;fail('Prediction already submitted.',409)}
-   await change(c,id,u.id,-stake,'Cricket prediction')
-   return one(c,'INSERT INTO predictions VALUES($1,$2,$3,$4,$5) RETURNING *',[id,match.id,u.id,q.body.side,stake])
-  }),true)
  }
- route('get','/matches',async c=>{
-  const matches=(await c.query('SELECT * FROM matches ORDER BY starts DESC LIMIT 50')).rows
-  const balls=(await c.query('SELECT * FROM balls WHERE match IN (SELECT id FROM matches ORDER BY starts DESC LIMIT 50) ORDER BY id')).rows
-  return matches.map(match=>({...match,balls:balls.filter(b=>b.match===match.id)}))
- })
+ cricket.register({surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change})
  if(surface==='admin'){
-  route('get','/dashboard',async(c,q,r,u)=>({
-   user:u, players:(await c.query("SELECT id,username,role,pts,suspended FROM players WHERE role='player' OR $1='admin' ORDER BY username",[u.role])).rows,
+  route('get','/dashboard',async(c,q,r,u)=>u.role==='operator'?{user:u}:({
+   user:u, players:u.role==='admin'?(await c.query('SELECT id,username,role,pts,suspended FROM players ORDER BY username')).rows:[],
    games:(await c.query('SELECT * FROM catalog ORDER BY position,id')).rows,
    totals:await one(c,'SELECT (SELECT count(*) FROM players WHERE role=\'player\') players,(SELECT count(*) FROM rounds WHERE done) rounds,(SELECT coalesce(sum(pts),0) FROM players) points'),
    settings:Object.fromEntries((await c.query('SELECT * FROM settings')).rows.map(x=>[x.key,x.value])),
    logs:u.role==='admin'?(await c.query('SELECT a.*,p.username FROM activity a JOIN players p ON p.id=a.actor ORDER BY a.id DESC LIMIT 70')).rows:[],
    loginHistory:u.role==='admin'?(await c.query('SELECT l.at,l.surface,p.username FROM login_history l JOIN players p ON p.id=l.player ORDER BY l.id DESC LIMIT 70')).rows:[],
-   rounds:u.role==='admin'?(await c.query('SELECT r.id,r.at,r.game,r.done,r.won,r.stake,r.reward,r.corrected,r.version,p.username FROM rounds r JOIN players p ON p.id=r.player ORDER BY r.at DESC LIMIT 70')).rows:[]
+   rounds:(await c.query('SELECT r.id,r.at,r.game,r.done,r.won,r.stake,r.reward,r.corrected,r.version,p.username FROM rounds r JOIN players p ON p.id=r.player ORDER BY r.at DESC LIMIT 70')).rows
   }),true)
   route('post','/results',async(c,q,r,u)=>transaction(c,async()=>{
    const id=uuid(q.body.round),request=uuid(q.body.request),reason=label(q.body.reason,300)
@@ -253,10 +241,11 @@ function appFor(surface,port){
    await c.query('UPDATE rounds SET won=$2,reward=$3,version=version+1,corrected=true WHERE id=$1',[id,after.won,after.reward])
    await audit(c,u,'round.correct',{round:id,before,after,reason,delta})
    await publish(c,'points')
-  }),'admin')
+  }) ,'games')
   route('post','/account',async(c,q,r,u)=>transaction(c,async()=>{
-   const name=username(q.body.username),role=q.body.role||'player'
-   if(!['player','operator'].includes(role)||(role==='operator'&&u.role!=='admin'))fail('Permission denied.',403)
+   const role=q.body.role||'player'
+   if(!['player','operator','game_change'].includes(role)||!(u.role==='admin'||(u.role==='operator'&&role==='player')))fail('Permission denied.',403)
+   const name=username(q.body.username)
    const created=await one(c,'INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),name,await bcrypt.hash(password(q.body.password),12),role])
    if(!created)fail('Username already exists.',409)
    await audit(c,u,'account.create',{name,role})
@@ -295,7 +284,7 @@ function appFor(surface,port){
    const id=randomUUID()
    await c.query('INSERT INTO media VALUES($1,$2,$3)',[id,m[1],data])
    return {url:'/media/'+id}
-  },'admin')
+  } ,'games')
   route('post','/catalog',async(c,q,r,u)=>transaction(c,async()=>{
    const {id,template,enabled,position,starts,ends,art,duration}=q.body
    if(typeof id!=='string'||!/^[a-z0-9-]{1,40}$/.test(id)||!Object.hasOwn(games,template)||!Number.isInteger(position))fail('Invalid game configuration.')
@@ -309,7 +298,7 @@ function appFor(surface,port){
    await c.query('INSERT INTO catalog(id,template,name,art,enabled,position,starts,ends,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE SET name=excluded.name,art=excluded.art,enabled=excluded.enabled,position=excluded.position,starts=excluded.starts,ends=excluded.ends,duration_seconds=excluded.duration_seconds',[id,template,label(q.body.name),art||null,enabled===true,position,start,end,seconds])
    await audit(c,u,'catalog.save',{id})
    await publish(c,'lobby')
-  }),'admin')
+  }) ,'games')
   route('post','/settings',async(c,q,r,u)=>transaction(c,async()=>{
    const {maintenance,announcement,banners}=q.body
    if(typeof announcement!=='string'||announcement.length>500||!Array.isArray(banners)||banners.length>6)fail('Invalid lobby settings.')
@@ -321,41 +310,6 @@ function appFor(surface,port){
    await audit(c,u,'settings.save',{})
    await publish(c,'lobby')
   }),'admin')
-  route('post','/match',async(c,q,r,u)=>transaction(c,async()=>{
-   const b=q.body,home=label(b.home,70),away=label(b.away,70)
-   if(home.toLowerCase()===away.toLowerCase())fail('Choose two different teams.')
-   for(const url of [b.homeLogo,b.awayLogo])if(url&&!/^(https:\/\/|\/media\/)/.test(url))fail('Use a secure logo URL.')
-   const id=randomUUID()
-   await c.query('INSERT INTO matches(id,home,away,home_logo,away_logo,format,starts,overs) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,home,away,b.homeLogo||null,b.awayLogo||null,label(b.format,30),iso(b.starts),amount(b.overs,50)])
-   await audit(c,u,'cricket.create',{id})
-   await publish(c,'matches')
-  }),true)
-  route('post','/ball',async(c,q,r,u)=>transaction(c,async()=>{
-   const b=q.body
-   const m=await one(c,'SELECT * FROM matches WHERE id=$1 FOR UPDATE',[uuid(b.match)])
-   if(!m||m.status==='completed'||new Date(m.starts)>new Date())fail('Match unavailable.')
-   if(!Number.isInteger(b.runs)||b.runs<0||b.runs>6)fail('Invalid runs.')
-   const balls=(await c.query('SELECT * FROM balls WHERE match=$1 ORDER BY id',[m.id])).rows
-   const score=i=>balls.filter(x=>x.innings===i).reduce((s,x)=>({runs:s.runs+x.runs,w:s.w+Number(x.wicket),b:s.b+1}),{runs:0,w:0,b:0})
-   const capped=s=>s.w>=10||s.b>=m.overs*6
-   const first=score(1)
-   const innings=capped(first)?2:1
-   const expected=b.expected
-   if(expected!==balls.length)fail('Score changed. Reload before adding the ball.',409)
-   const wicket=b.wicket===true
-   await c.query('INSERT INTO balls(match,innings,runs,wicket,commentary) VALUES($1,$2,$3,$4,$5)',[m.id,innings,b.runs,wicket,label(b.commentary,500)])
-   balls.push({innings,runs:b.runs,wicket})
-   const last=score(2)
-   const complete=innings===2&&(last.runs>first.runs||capped(last))
-   const winner=complete?(last.runs>first.runs?'away':last.runs<first.runs?'home':'tie'):null
-   await c.query('UPDATE matches SET status=$2,winner=$3 WHERE id=$1',[m.id,complete?'completed':'live',winner])
-   if(complete){
-    const predictions=(await c.query('SELECT * FROM predictions WHERE match=$1 AND (side=$2 OR $2=\'tie\') ORDER BY player',[m.id,winner])).rows
-    for(const p of predictions)await change(c,randomUUID(),p.player,p.stake*(winner==='tie'?1:2),'Cricket prediction result')
-   }
-   await audit(c,u,'cricket.ball',{match:m.id,innings})
-   await publish(c,'matches')
-  }),true)
  }
  app.get('/health',async(_,res)=>{
   try{
