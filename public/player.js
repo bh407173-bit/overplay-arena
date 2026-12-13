@@ -13,8 +13,68 @@ let fixtures=[], fixtureStatus, fixtureUnavailable=false
 const categories=['Popular Games','Cricket','Arcade','Card Games','Board Games','Virtual Sports','Fishing Games','Number Puzzles','Skill Games','New Games','Recently Played','Favourite Games']
 const fixtureTabs={live:'Live',scheduled:'Upcoming',completed:'Results'}
 function toast(text){const el=document.querySelector('#toast');el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3500)}
-async function api(path,body){
- const r=await fetch('/api'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+let practice=null
+document.getElementById('demo-login').onclick=()=>safely(async()=>{
+ practice={user:{id:'demo',username:'Demo',pts:100},history:[],ledger:[],favorites:[],cricket:[],rounds:new Map(),picks:new Map()}
+ dialog.close();dialog.querySelector('form').reset()
+ await identity()
+ if(refreshAfterLogin)await refreshAfterLogin();else await render()
+})
+async function demoRequest(d,path,b){
+ const update=(delta,reason)=>{
+  d.user.pts+=delta
+  d.ledger.unshift({delta,reason,balance:d.user.pts,at:new Date()})
+  if(d===practice)document.querySelector('#balance span').textContent=d.user.pts+' PTS'
+ }
+ if(path==='/me')return d.user
+ if(path==='/profile')return d
+ if(path==='/logout'){practice=null;return {}}
+ if(path.endsWith('/start')){
+  if(d.user.pts<100)throw Error('Not enough demo PTS. Refresh to exit.')
+  const game=path.split('/')[2]
+  const round=await requestAPI('/practice',{game})
+  d.rounds.set(game,round);d.history.unshift({...round,at:new Date()});update(-100,'Practice · '+game)
+  return round
+ }
+ if(path.startsWith('/round/')){
+  const id=path.split('/')[2]
+  const round=await requestAPI('/practice',{...b,id})
+  const entry=d.history.find(x=>x.id===id)
+  if(!entry.done&&round.reward)update(round.reward,'Practice reward')
+  Object.assign(entry,round);d.rounds.set(round.game,round)
+  return round
+ }
+ if(path==='/predict'){
+  const [m]=await requestAPI('/matches?id='+b.match)
+  const q=m?.challenges.find(x=>x.id===b.challenge)
+  if(q?.status!=='open'||q.gate!==b.marketGate||m.gate!==b.gate)throw Error('Market changed.')
+  const entry=d.picks.get(q.id)
+  if(entry){entry.side=b.side;return entry}
+  if(b.stake<100||b.stake>d.user.pts)throw Error('Not enough demo PTS.')
+  const pick={...b,home:m.home,away:m.away,title:q.title,at:new Date(),reward:0}
+  d.picks.set(q.id,pick);d.cricket.unshift(pick);update(-b.stake,'Practice · '+q.title)
+  return pick
+ }
+ if(b)throw Error('Unavailable in practice mode.')
+ const data=await requestAPI(path)
+ if(path.startsWith('/game/')){
+  const round=d.rounds.get(data.game.id)
+  data.round=round&&!round.done?round:null
+ }
+ if(path.startsWith('/matches'))for(const m of data)for(const q of m.challenges){
+  const p=d.picks.get(q.id)
+  if(!p)continue
+  q.mine=p
+  if(q.result&&!p.result){
+   p.result=q.result;p.reward=q.result==='refund'?p.stake:q.result===p.side?Math.floor(p.stake*p.rate10/10):0
+   if(p.reward)update(p.reward,'Practice · '+p.title)
+  }
+ }
+ return data
+}
+function api(path,body){return practice?demoRequest(practice,path,body):requestAPI(path,body)}
+async function requestAPI(path,body){
+ const r=await fetch('/api'+path,body===undefined?{credentials:practice?'omit':'same-origin'}:{credentials:practice?'omit':'same-origin',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  const value=await r.json()
  if(!r.ok)throw Object.assign(new Error(value.error),{status:r.status})
  return value
@@ -22,7 +82,7 @@ async function api(path,body){
 async function identity(){
  const u=await api('/me')
  me=u.id?u:null
- account.textContent=me?'Profile':'Log in'
+ account.textContent=practice?'Demo':me?'Profile':'Log in'
  document.querySelector('#balance span').textContent=me?me.pts.toLocaleString()+' PTS':'PTS'
 }
 function signIn(after){refreshAfterLogin=after;dialog.querySelector('.form-error').textContent='';dialog.showModal()}
@@ -152,9 +212,10 @@ function gamePage(){
  const active=round&&!round.done
  const special=packBoard(game.template,state,active)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 5 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
+ if(practice&&id==='profile')return '<section class="panel"><h1>Demo · '+me.pts+' PTS</h1><p>Practice only. Refresh clears your session.</p>'+button('Exit demo','data-logout','gold')+'</section>'
  if(!me)return `<section class="panel"><h1>${esc(id[0].toUpperCase()+id.slice(1))}</h1><p>Log in to view your account.</p>${button('Log in','data-login','gold')}</section>`
  if(id==='history')return `<h1>Game history</h1>${pickHistory()}<div class="panel">${profile.history.map(x=>`<div class="scoreline"><div><a href="#game/${esc(x.game)}">${esc(lobby.games.find(g=>g.id===x.game)?.name||x.game)}</a><br><small class="muted">${esc(date(x.at))}</small></div><span>${x.done?(outcome(x)):'In progress'}</span></div>`).join('')||'No rounds played yet.'}</div>`
  if(id==='points')return `<h1>Points</h1><div class="stats"><div class="panel"><strong>${me.pts} PTS</strong>Available balance</div></div><div class="panel"><h2>Transactions</h2>${profile.ledger.map(x=>`<div class="scoreline"><div>${esc(x.reason)}<br><small class="muted">${esc(date(x.at))}</small></div><div>${x.delta>0?'+':''}${x.delta} PTS<br><small>Balance ${x.balance}</small></div></div>`).join('')||'No point transactions yet.'}</div>`
@@ -198,18 +259,22 @@ function pickRow(m,q){
   const summary=q.result?'Result · '+sideName(m,q.result):q.cutoff?'Closes '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Choose a team'
   return `<div data-market="${q.kind}" class="team-lines"><div class="line-caption"><strong>${esc(summary)}</strong><span>Pick</span><span>Return</span></div>
   ${sides.map(side=>`<div class="team-line"><strong>${esc(m[side])}${q.mine?.side===side?'<small class="my-pick">Your pick · '+q.mine.stake+' PTS</small>':''}</strong>
-  <div class="answers ${q.status}"><button type="button" data-predict="${q.id}" data-side="${side}" aria-label="Pick ${esc(m[side])}" aria-pressed="${q.mine?.side===side}" ${q.status==='open'?'':'disabled'}>${q.result===side?'Won':q.mine?.side===side?'Picked':'Select'}</button><span>2×</span>${overlay}</div></div>`).join('')}
+  <div class="answers ${q.status}"><button type="button" data-predict="${q.id}" data-side="${side}" aria-label="Pick ${esc(m[side])}" aria-pressed="${q.mine?.side===side}" ${q.status==='open'?'':'disabled'}>${q.result===side?'Won':q.mine?.side===side?'Picked':'Select'}</button><span>${((q.mine?.rate10??q.rate10)/10).toFixed(1)}×</span>${overlay}</div></div>`).join('')}
   ${q.note?'<small>'+esc(q.note)+'</small>':''}</div>`
  }
  const label=({over:'Only '+q.over_no+' Over Runs',total:q.over_no+' Over Runs',fall:'Fall of Wicket '+q.ball_no+' Runs',odd:'Over '+q.over_no+' · Odd Runs',runs:q.batter+' Runs',fours:q.batter+' Boundaries',pair:'Partnership '+q.ball_no+' Boundaries',caught:'Caught Out',boundaries:'Over '+q.over_no+' Boundaries'})[q.kind]||q.title.replace(/^Innings [12] · /,'')
  const context=q.innings?`${m.toss||m.balls.length?esc(m[m.scores[q.innings-1].team].slice(0,3).toUpperCase())+' ':''}(${q.innings})`:''
+ const tracked=['over','total'].includes(q.kind)
+ const deliveries=tracked?m.balls.filter(b=>b.innings===q.innings&&(q.kind==='over'?b.over===q.over_no:b.over<=q.over_no)):[]
+ const runs=deliveries.reduce((sum,b)=>sum+b.total,0)
+ const progress=deliveries.length?`<small class="run-progress">${runs} runs · ${q.result||q.status==='refunded'?'Final':runs>=q.target?'Target reached':(q.target-runs)+' needed'}</small>`:''
  const open=q.status==='open'
  const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):['total','runs','fours','caught'].includes(q.kind)?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
  return `<div class="market-row" data-market="${q.kind}">
- <div class="question"><strong>${esc(label)} ${context}</strong>
+ <div class="question"><strong>${esc(label)} ${context}</strong>${progress}
  <small class="${q.status}" title="${esc(info)}">${open?q.kind==='total'?q.target+'+ runs by '+q.over_no+' overs':q.cutoff?'Until '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'':q.result?esc(info):''}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
- <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?'≥ '+q.target:'≤ '+(q.target-1)):esc(sideName(m,side))}<small>${q.target?(side==='yes'?'Yes':'No'):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
+ <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?'≥ '+q.target:'≤ '+(q.target-1)):esc(sideName(m,side))}<small>${(q.target?(side==='yes'?'Yes ':'No '):'')+((q.mine?.rate10??q.rate10)/10).toFixed(1)+'×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
 }
 function marketFeed(m){
  const types=['All',...['Sessions','W/P Market','Odd/Even','Extra Market','Ball by ball','Match winner','Toss'].filter(t=>m.challenges.some(q=>groups[q.kind]===t)),'Commentary']
@@ -218,7 +283,7 @@ function marketFeed(m){
  const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
  const shelves=types.slice(1,-1).filter(x=>feedTab==='All'||feedTab===x).map(group=>{
   const rows=m.challenges.filter(q=>groups[q.kind]===group).sort((a,b)=>a.innings-b.innings||a.over_no-b.over_no||a.ball_no-b.ball_no||a.target-b.target)
-  return `<section class="market"><h2>${group}<small>${rows[0].teams?'1–100 PTS':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
+  return `<section class="market"><h2>${group}<small>${rows[0].teams?'100–10,000 PTS':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
  }).join('')
  return `<div id="market-feed"><div class="market-switch">${button('Fancy Market','data-feed="All" aria-pressed="'+(feedTab!=='Commentary')+'"')}${button('Commentary','data-feed="Commentary" aria-pressed="'+(feedTab==='Commentary')+'"')}</div><nav class="market-tabs" aria-label="Cricket markets">${tabs}</nav>
  ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:shelves}</div>`
@@ -242,8 +307,8 @@ function scoreDetails(m){
 }
 function matchCard(m){
  return `<div class="cricket-layout"><div>${scoreboardCard(m)}${scoreDetails(m)}
- <details class="pick-help"><summary>How to play · 1–100 PTS per pick</summary>
- <p>Choose a team or Yes / No. A correct answer returns twice your entry including the original PTS. Switching before close is free.</p>
+ <details class="pick-help"><summary>How to play · 100–10,000 PTS per pick</summary>
+ <p>Choose a team or Yes / No. The displayed multiplier includes your entry. Fractional PTS round down. Your accepted rate stays fixed. Switching before close is free.</p>
  <p>8+ includes 8. Single overs count only that over. Sessions start at ball one of the innings. Both include extras and close on the first delivery of their interval or an earlier cutoff.</p>
  <p>Ball picks include any extras before that legal ball. Wides and no-balls add a penalty run. Boundary picks count fours and sixes off the bat. Wicket picks close at the previous wicket or target, whichever comes first. Wicket 1 closes when play begins.</p>
  <p>Batter runs and boundaries count deliveries credited to that striker, excluding wides. An absent batter is refunded. Partnerships are numbered from one. Catches count across the innings.</p>
@@ -255,12 +320,13 @@ function choose(id,side){
  const m=fixtures.find(x=>'match/'+x.id===route()),q=m?.challenges.find(x=>x.id===id)
  if(!q||q.status!=='open')return toast('This pick has closed.')
  if(q.mine?.side===side)return toast('This is your current pick.')
- const b={match:m.id,challenge:id,side,stake:q.mine?.stake||5,gate:m.gate,marketGate:q.gate,request:crypto.randomUUID(),version:q.mine?.version}
+ const b={match:m.id,challenge:id,side,stake:q.mine?.stake||100,rate10:q.mine?.rate10??q.rate10,gate:m.gate,marketGate:q.gate,request:crypto.randomUUID(),version:q.mine?.version}
+ slip.dataset.tone=side==='no'?'rose':'blue'
  slip.innerHTML=`<form><button class="close" type="button" aria-label="Close">×</button>
- <small>${esc(m.home)} v ${esc(m.away)}</small><h2>${esc(q.title)}</h2><div class="slip-choice">${q.mine?esc(sideName(m,q.mine.side))+' → ':''}${esc(sideName(m,side))}</div>
- ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 1–100 PTS<input type="number" inputmode="numeric" min="1" max="100" required value="5"></label><div class="quick">${[1,5,10,20,25,50,75,100].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><p id="return">Correct pick returns 10 PTS</p>`:'<p>Choose your entry after login.</p>'}
+ <small>${esc(m.home)} v ${esc(m.away)}</small><h2>${esc(q.title)}</h2><div class="slip-choice">${(b.rate10/10).toFixed(1)}× · ${q.mine?esc(sideName(m,q.mine.side))+' → ':''}${esc(sideName(m,side))}</div>
+ ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 100–10,000 PTS<input type="number" inputmode="numeric" min="100" max="10000" required value="100"></label><div class="quick">${[100,200,500,1000,1500,2000,5000,10000].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><div class="slip-tools"><button type="button" data-qty="100">Min</button><button type="button" data-qty="${Math.min(10000,Number(me.pts)||100)}">Max</button><button type="button" data-qty="">Clear</button></div><p id="return">Correct pick returns ${10*b.rate10} PTS</p>`:'<p>Choose your entry after login.</p>'}
  <button type="button" id="cancelPick">Cancel</button>
- <button class="gold" type="submit">${me?q.mine?'Change pick':'Confirm · 5 PTS':'Log in to play'}</button><p class="form-error" role="alert"></p></form>`
+ <button class="gold" type="submit">${me?q.mine?'Change pick':'Confirm · 100 PTS':'Log in to play'}</button><p class="form-error" role="alert"></p></form>`
  slip.querySelector('.close').onclick=()=>slip.close()
  slip.dataset.market=id
  slip.dataset.gate=m.gate+'-'+q.gate
@@ -269,9 +335,10 @@ function choose(id,side){
  if(field){
   field.oninput=()=>{
    b.stake=Number(field.value)
-   slip.querySelector('#return').textContent=field.validity.valid?'Correct pick returns '+2*b.stake+' PTS':'Choose 1–100 PTS'
+   slip.querySelector('#return').textContent=field.validity.valid?'Correct pick returns '+Math.floor(b.rate10*b.stake/10)+' PTS · Profit +'+(Math.floor(b.rate10*b.stake/10)-b.stake)+' PTS':'Choose 100–10,000 PTS'
    slip.querySelector('[type=submit]').textContent='Confirm · '+b.stake+' PTS'
   }
+  field.oninput()
   for(const btn of slip.querySelectorAll('[data-qty]'))btn.onclick=()=>{field.value=btn.dataset.qty;field.oninput()}
  }
  slip.onsubmit=async e=>{
@@ -354,7 +421,7 @@ async function play(){
  pending=true
  try{
   const target=current
-  const round=await api('/game/'+target.game.id+'/start',{stake:5,request:crypto.randomUUID()})
+  const round=await api('/game/'+target.game.id+'/start',{stake:100,request:crypto.randomUUID()})
   if(current!==target||route()!=='game/'+target.game.id)return identity()
   current.round=round
   selection=undefined;main.innerHTML=gamePage();await identity()
@@ -446,6 +513,7 @@ socket.on('refresh',type=>{
   routeRender()
  }
  if(type==='points'&&me)identity().then(()=>{if(['points','history'].includes(route()))routeRender()}).catch(()=>{})
+ if(type==='matches'&&practice&&!/^(home|cricket|match\/)/.test(route()))api('/matches').then(()=>{if(['points','history','profile'].includes(route()))routeRender()}).catch(()=>{})
  if(type==='matches'&&me&&route()==='history')routeRender()
 })
 socket.on('connect',()=>{if(lobby){lobby=null;identity().then(routeRender).catch(()=>{})}})

@@ -15,7 +15,7 @@ async function ok(c,path,body){const res=await c(path,body);assert.equal(res.sta
 async function run(){
  const p=process.env.PORT||3000,a=process.env.ADMIN_PORT||3001
  const guest=client(p),admin=client(a),player=client(p),second=client(p),operator=client(a)
- assert.equal((await guest('/game/k3/start',{stake:5,request:randomUUID()})).status,401)
+ assert.equal((await guest('/game/k3/start',{stake:100,request:randomUUID()})).status,401)
  assert.equal((await ok(guest,'/lobby')).games.length,30)
  await ok(admin,'/login',{username:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD})
  const testUser='tester_'+randomUUID().slice(0,8)
@@ -27,22 +27,28 @@ async function run(){
  await ok(admin,'/account',{username:opUser,password,role:'operator'})
  await ok(operator,'/login',{username:opUser,password})
  assert.equal((await operator('/points',{username:testUser,amount:100,request:randomUUID()})).status,403)
- const grant={username:testUser,amount:500,request:randomUUID()}
+ const grant={username:testUser,amount:10000,request:randomUUID()}
  await ok(admin,'/points',grant)
  await ok(admin,'/points',grant)
- await ok(admin,'/points',{username:secondUser,amount:20,request:randomUUID()})
+ await ok(admin,'/points',{username:secondUser,amount:1000,request:randomUUID()})
  await ok(player,'/login',{username:testUser,password})
  await ok(second,'/login',{username:secondUser,password})
- assert.equal((await ok(player,'/me')).pts,500)
- const both=await Promise.all([ok(player,'/game/k3/start',{stake:5,request:randomUUID()}),ok(second,'/game/k3/start',{stake:5,request:randomUUID()})])
+ assert.equal((await ok(player,'/me')).pts,10000)
+ assert.equal((await player('/game/k3/start',{stake:99,request:randomUUID()})).status,400)
+ const debit={username:secondUser,amount:100,reason:'Balance review',request:randomUUID()}
+ assert.equal((await operator('/deduct',debit)).status,403)
+ await Promise.all([ok(admin,'/deduct',debit),ok(admin,'/deduct',debit)])
+ assert.equal((await ok(second,'/me')).pts,900)
+ assert.equal((await admin('/deduct',{...debit,amount:901,request:randomUUID()})).status,409)
+ const both=await Promise.all([ok(player,'/game/k3/start',{stake:100,request:randomUUID()}),ok(second,'/game/k3/start',{stake:100,request:randomUUID()})])
  assert.notEqual(both[0].id,both[1].id)
  assert.equal((await second('/round/'+both[0].id,{version:0,move:10})).status,404)
  for(const id of Object.keys(games)){
   const guestGame=await ok(guest,'/game/'+id)
   assert.equal(guestGame.game.template,id)
   assert.ok(guestGame.demo)
-  const first=await ok(player,'/game/'+id+'/start',{stake:5,request:randomUUID()})
-  const repeated=await ok(player,'/game/'+id+'/start',{stake:5,request:first.id})
+  const first=await ok(player,'/game/'+id+'/start',{stake:100,request:randomUUID()})
+  const repeated=await ok(player,'/game/'+id+'/start',{stake:100,request:first.id})
   assert.equal(first.id,repeated.id)
   let move=moves[id]
   if(id==='puzzle'){
@@ -68,7 +74,7 @@ async function run(){
   console.log('PASS game guest/start/move/retry/resume '+id)
  }
  const profile=await ok(player,'/profile')
- assert.equal(profile.ledger.filter(x=>x.delta===-5).length,30)
+ assert.equal(profile.ledger.filter(x=>x.delta===-100).length,30)
  assert.equal(profile.ledger.reduce((a,b)=>a+b.delta,0),profile.user.pts)
  const dashboard=await ok(admin,'/dashboard')
  const original=dashboard.rounds.find(x=>x.id===both[0].id)

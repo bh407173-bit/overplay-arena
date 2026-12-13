@@ -118,3 +118,32 @@ input:focus-visible,select:focus-visible{outline-color:#455cf0}
 #admin .desk-match:has(.gate){box-shadow:0 10px 24px #152d5c19}
 #admin .desk-match .gate[data-gate]{font-size:16px}
 #admin .panel label{font-weight:640}
+
+:root{--gold:#185b55;--bg:#f1f5f5;--edge:#dbe5e3;--text:#152d32;--dim:#51666b}
+body:has(#admin) header{background:#0d292b}
+#admin .admin-nav a[aria-current],#admin .chips [aria-pressed=true],#admin .gold,#admin .shortcuts button:first-child{background:#12635b;color:white;border-color:#12635b}
+#admin .gold:hover{background:#0e4a45}
+#admin .section-intro{background:linear-gradient(115deg,#0c3133,#155852);border-radius:16px;padding:20px;margin:16px 0;color:white}
+#admin .section-intro span{color:#99e5cf;text-transform:uppercase;font-size:11px;font-weight:750;letter-spacing:.12em}
+#admin .section-intro h1{margin:6px 0}
+#admin .section-intro p{margin:0;color:#d2e7e4;font-size:14px}
+#admin .admin-actions{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:12px}
+#admin .admin-actions a{padding:22px 34px 20px 18px;min-height:108px;margin:0;background:linear-gradient(125deg,#fff,#f4fbf9);border-left:4px solid #158375}
+#admin .admin-actions a:after,#admin .stats strong,#admin .person-row b,#admin summary{color:#11675b}
+#admin .admin-actions strong{font-size:17px}
+#admin .desk-match,#admin .wallet{background:linear-gradient(120deg,#0a2d30,#16544f)}
+#admin .people article{background:#f6faf9}
+#admin [data-jump="/deduct"],#admin [data-endpoint="/deduct"] h2{color:#a91f37}
+#admin [data-endpoint="/deduct"] .gold{background:#ab2842}
+#admin .ratebox{background:#eaf5f0;border:1px solid #c7e2d6;border-radius:12px;padding:12px;margin:8px 0}
+.ratehead,.ratebar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:13px;color:#15463d}
+.ratebar{justify-content:flex-start;margin:10px 0}
+#admin .ratebar button{margin:0;background:white;border:1px solid #a1c8be;color:#124742;padding:0;min-height:40px;min-width:40px;font-size:21px}
+.ratebar strong{text-align:center;min-width:54px;font-variant-numeric:tabular-nums;font-size:19px}
+#admin .ratebar [data-save-rate]{margin-left:auto;background:#105c54;color:white;padding:8px;font-size:13px}
+.ratehead output{font-weight:700}
+#admin .ratebox small{font-size:12px}
+#admin .admin-nav{position:sticky;top:60px;z-index:3;box-shadow:0 4px 14px #183d3710}
+#admin .admin-nav a{font-size:13px}
+@media(min-width:960px){#admin .admin-nav{position:fixed;top:90px;left:max(24px,calc(50% - 596px))}#admin .admin-nav a{font-size:15px}}
+@media(max-width:959px){#admin .admin-nav{top:55px}#admin input,#admin select,#admin form{scroll-margin-block:165px}}

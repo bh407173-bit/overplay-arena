@@ -138,6 +138,29 @@ function appFor(surface,port){
   try{const m=await db(c=>one(c,'SELECT mime,data FROM media WHERE id=$1',[uuid(q.params.id)]));if(!m)return r.sendStatus(404);r.set('Cache-Control','public,max-age=31536000,immutable');r.type(m.mime).send(Buffer.from(m.data))}catch(e){next(e)}
  })
  if(surface==='player'){
+  // Practice tokens live in memory only and are never valid as player sessions.
+  const practice=new Map()
+  route('post','/practice',async(c,q)=>{
+   const b=q.body,now=Date.now()
+   if(b.game){
+    const g=await one(c,'SELECT template FROM catalog WHERE id=$1 AND '+active,[b.game])
+    if(!g||(await one(c,"SELECT value FROM settings WHERE key='maintenance'"))?.value)fail('Game unavailable.')
+    if(practice.size>=1000)practice.delete(practice.keys().next().value)
+    const row={id:randomUUID(),game:b.game,template:g.template,state:init(g.template),version:0,done:false,reward:0,until:now+1800000}
+    practice.set(row.id,row)
+    return roundView(row)
+   }
+   const row=practice.get(uuid(b.id))
+   if(!row||row.until<now)fail('Practice expired. Refresh and start a new demo.',409)
+   if(row.done||row.version!==b.version)return roundView(row)
+   let result
+   try{result=step(row.template,structuredClone(row.state),b.move)}catch(err){fail(err.message)}
+   row.state=result.state;row.version++
+   if(result.multiple!==undefined){
+    row.done=true;row.won=result.win;row.reward=Math.floor(100*result.multiple+1e-9)
+   }
+   return roundView(row)
+  })
   route('get','/lobby',async(c)=>{
    const list=(await c.query('SELECT * FROM catalog WHERE '+active+' ORDER BY position,id')).rows
    const settings=Object.fromEntries((await c.query('SELECT * FROM settings')).rows.map(x=>[x.key,x.value]))
@@ -161,6 +184,7 @@ function appFor(surface,port){
    const existing=await one(c,'SELECT * FROM rounds WHERE player=$1 AND game=$2 AND (id=$3 OR NOT done) ORDER BY (id=$3) DESC LIMIT 1',[u.id,game.id,id])
    if(existing)return roundView(existing)
    const stake=amount(q.body.stake,100)
+   if(stake!==100)fail("Entry is 100 PTS.")
    await change(c,id,u.id,-stake,'Play '+game.name)
    const round=await one(c,"INSERT INTO rounds(id,player,game,template,stake,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,now()+$7::int*interval '1 second') RETURNING *",[id,u.id,game.id,game.template,stake,json(init(game.template)),game.duration_seconds])
    return roundView(round)
@@ -212,7 +236,7 @@ function appFor(surface,port){
    const players=(await c.query(`SELECT p.id,p.username,p.role,p.pts,p.suspended,o.username AS creator,
    coalesce((SELECT sum(amount) FROM allocations WHERE recipient=p.id AND ($1 OR sender=$2)),0) AS received
    FROM players p LEFT JOIN players o ON o.id=p.creator WHERE $1 OR (p.role='player' AND p.creator=$2) ORDER BY p.username`,args)).rows
-   const transfers=(await c.query(`SELECT t.at,a.username AS sender,b.username AS recipient,t.amount FROM allocations t JOIN players a ON a.id=t.sender JOIN players b ON b.id=t.recipient WHERE $1 OR t.sender=$2 OR t.recipient=$2 ORDER BY t.at DESC LIMIT 200`,args)).rows
+   const transfers=(await c.query(`SELECT t.at,a.username AS sender,b.username AS recipient,t.amount,'' AS reason FROM allocations t JOIN players a ON a.id=t.sender JOIN players b ON b.id=t.recipient WHERE $1 OR t.sender=$2 OR t.recipient=$2 UNION ALL SELECT d.at,a.username,b.username,-d.amount,d.reason FROM deductions d JOIN players a ON a.id=d.actor JOIN players b ON b.id=d.recipient WHERE $1 OR d.recipient=$2 ORDER BY at DESC LIMIT 200`,args)).rows
    return {user:u,players,transfers}
   }
   route('get','/dashboard',async(c,q,r,u)=>u.role==='operator'?accounts(c,u):({
@@ -259,6 +283,18 @@ function appFor(surface,port){
    await c.query('UPDATE players SET creator=$1 WHERE id=$2',[u.id,created.id])
    await audit(c,u,'account.create',{name,role})
   }),true)
+  route('post','/deduct',async(c,q,r,u)=>transaction(c,async()=>{
+   const b=q.body,id=uuid(b.request),n=amount(b.amount),reason=label(b.reason,200)
+   const p=await one(c,"SELECT id,username FROM players WHERE username=$1 AND role IN ('operator','player') FOR UPDATE",[username(b.username)])
+   if(!p)fail('Select a player or sub-admin.')
+   const old=await one(c,'SELECT * FROM deductions WHERE id=$1',[id])
+   if(old&&old.actor===u.id&&old.recipient===p.id&&old.amount===n&&old.reason===reason)return
+   if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request already used.',409)
+   await change(c,id,p.id,-n,'Owner deduction · '+reason)
+   await c.query('INSERT INTO deductions(id,actor,recipient,amount,reason) VALUES($1,$2,$3,$4,$5)',[id,u.id,p.id,n,reason])
+   await audit(c,u,'points.deduct',{id,name:p.username,n,reason})
+   await publish(c,'points')
+  }),'admin')
   for(const path of ['/points','/account/status','/account/reset'])route('post',path,async(c,q,r,u)=>transaction(c,async()=>{
    if(u.role==='game_change')fail('Permission denied.',403)
    const b=q.body,name=username(b.username)
@@ -386,7 +422,7 @@ async function start(){
     const id=randomUUID()
     await transaction(c,async()=>{
      const created=await one(c,'INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',[id,username(name),await bcrypt.hash(password(pass),12),role])
-     if(created&&role==='player'&&!production)await change(c,randomUUID(),id,500,'Test points')
+     if(created&&role==='player'&&!production)await change(c,randomUUID(),id,10000,'Test points')
     })
    }
   }

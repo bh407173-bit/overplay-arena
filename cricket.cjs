@@ -72,13 +72,13 @@ function evaluate(q,m){
  return finish(true,yes(runs>=t))
 }
 const state=(q,m)=>q.result==='refund'?'refunded':q.result?'settled':evaluate(q,m).closed?'locked':(q.paused||m.stopped)?'suspended':'open'
-const earned=(p,result)=>result==='refund'?p.stake:p.side===result?p.stake*2:0
+const earned=(p,result)=>result==='refund'?p.stake:p.side===result?Math.floor(p.stake*p.rate10/10):0
 async function history(c,id){
- const rows=(await c.query(`SELECT p.side,p.stake,p.reward,p.at,q.*,p.at AS picked_at,m.home,m.away
+ const rows=(await c.query(`SELECT p.side,p.stake,p.reward,p.at,q.*,p.rate10 AS accepted_rate,p.at AS picked_at,m.home,m.away
   FROM cricket_picks p JOIN challenges q ON q.id=p.challenge JOIN matches m ON m.id=q.match
   WHERE p.player=$1 ORDER BY p.at DESC LIMIT 100`,[id])).rows
  return rows.map(x=>({match:x.match,home:x.home,away:x.away,title:title(x),at:x.picked_at,
-  side:x.side,result:x.result,reward:x.reward,stake:x.stake,note:x.note}))
+  rate10:x.accepted_rate,side:x.side,result:x.result,reward:x.reward,stake:x.stake,note:x.note}))
 }
 function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change}){
  const admin=surface==='admin'
@@ -94,7 +94,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   const rows=(await c.query(`SELECT m.*,
    COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls,
    COALESCE((SELECT json_agg(row_to_json(y) ORDER BY y.at,y.id) FROM (
-    SELECT q.*,CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version) END mine
+    SELECT q.*,CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10) END mine
     FROM challenges q LEFT JOIN cricket_picks p ON p.challenge=q.id AND p.player=$1
     WHERE q.match=m.id) y),'[]') challenges
    FROM matches m WHERE ($2::uuid IS NULL OR m.id=$2)
@@ -123,10 +123,12 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
     await audit(c,u,'cricket.switch',{challenge:q.id,from:prior.side,to:b.side})
     return one(c,'UPDATE cricket_picks SET side=$2,version=version+1,at=now() WHERE id=$1 RETURNING *',[prior.id,b.side])
    }
-   const stake=amount(b.stake,100)
+   const stake=amount(b.stake,10000)
+   if(stake<100)fail('Minimum entry is 100 PTS.')
+   if((b.rate10??20)!==q.rate10)fail('Rate changed. Reopen the slip.',409)
    if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request ID already used.',409)
    await change(c,id,u.id,-stake,'Cricket · '+title(q))
-   return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake) VALUES($1,$2,$3,$4,$5) RETURNING *',[id,q.id,u.id,b.side,stake])
+   return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake,rate10) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[id,q.id,u.id,b.side,stake,q.rate10])
   }),true)
   return
  }
@@ -147,12 +149,24 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   await audit(c,u,'cricket.create',{id,home,away,starts,overs:b.overs})
   return {id}
  })
+ function rate(value){
+  if(!Number.isInteger(value)||value<11||value>100)fail('Choose 1.1× to 10.0×.')
+  return value
+ }
+ write('/challenge/rate',async(c,b,u,m)=>{
+  const q=await one(c,'SELECT * FROM challenges WHERE id=$1 AND match=$2',[uuid(b.challenge),m.id])
+  if(!q||q.gate!==b.gate||!['open','suspended'].includes(state(q,m)))fail('Refresh this market first.',409)
+  const next=rate(b.rate10)
+  if(next===q.rate10)return
+  await c.query('UPDATE challenges SET rate10=$2,gate=gate+1 WHERE id=$1',[q.id,next])
+  await audit(c,u,'cricket.rate',{match:m.id,challenge:q.id,from:q.rate10,to:next})
+ })
  write('/challenge',createChallenge)
  write('/challenge/batch',async(c,b,u,m)=>{
   if(!Array.isArray(b.rows)||!b.rows.length||b.rows.length>50)fail('Enter 1–50 targets.')
   for(const row of b.rows){
    if(!['over','total'].includes(row?.kind)||!Number.isInteger(row.over)||row.over<1||row.over>m.overs||!Number.isInteger(row.target)||row.target<1||row.target>5000)fail('Check over and run limits.')
-   await createChallenge(c,{kind:row.kind,innings:b.innings,over:row.over,target:row.target,cutoff:b.cutoff},u,m)
+   await createChallenge(c,{kind:row.kind,innings:b.innings,over:row.over,target:row.target,cutoff:b.cutoff,rate10:b.rate10},u,m)
   }
   return {count:b.rows.length}
  })
@@ -164,11 +178,11 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
    over_no:global||['fall','runs','fours','pair','caught'].includes(kind)?0:amount(b.over,m.overs),
    ball_no:['ball','fall','pair'].includes(kind)?amount(b.ball,kind==='ball'?6:10):0,
    target:global||kind==='odd'?0:amount(b.target,5000),
-   cutoff:b.cutoff?iso(b.cutoff):global?m.starts:null,batter:['runs','fours'].includes(kind)?label(b.batter,50):''}
+   cutoff:b.cutoff?iso(b.cutoff):global?m.starts:null,batter:['runs','fours'].includes(kind)?label(b.batter,50):'',rate10:rate(b.rate10??20)}
   if(kind==='toss'&&+new Date(q.cutoff)>+new Date(m.starts))fail('Close toss predictions by match start.')
   if(m.winner||evaluate(q,m).closed)fail('This interval has started or the cutoff has passed. Choose a future interval.',409)
-  const created=await one(c,`INSERT INTO challenges(id,match,kind,innings,over_no,ball_no,target,cutoff,batter)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,Object.values(q))
+  const created=await one(c,`INSERT INTO challenges(id,match,kind,innings,over_no,ball_no,target,cutoff,batter,rate10)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT DO NOTHING RETURNING id`,Object.values(q))
   if(!created)fail('That question already exists.',409)
   await audit(c,u,'cricket.challenge',q)
   return created

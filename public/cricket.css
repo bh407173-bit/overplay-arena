@@ -266,3 +266,13 @@
 .match-rail{padding:9px;scrollbar-width:none}
 .match-rail a{scroll-snap-align:center}
 @media(max-width:600px){.cricket-layout>div:first-child{padding:0}.cricket-layout .pitch{border-radius:0}.cricket-layout .market-tabs button{font-size:13px}.cricket-layout .question strong{font-weight:400}}
+
+#login #demo-login{width:100%;margin:12px 0 6px;color:#0a5d54;border:1px solid #79b9ad;background:#e9f6f2;min-height:44px;font-weight:700}
+#login small{display:block;font-size:12px;line-height:1.45;color:#53666a}
+#pick-slip .gold,#pick-slip #cancelPick{font-size:13px}
+.arena-exchange .answers button small{font-variant-numeric:tabular-nums}
+.cricket-layout .question .run-progress{display:block;color:#076c5c;font-weight:600;font-size:12px;line-height:18px}
+#pick-slip .slip-tools{display:flex;gap:6px;margin:8px 0}
+#pick-slip .slip-tools button{flex:1;background:#fff;color:#102b30;border:1px solid #99b6ba;font-weight:650;min-height:36px}
+#pick-slip[data-tone=rose] .slip-choice{background:#facbd6;color:#572637}
+#pick-slip #return{font-variant-numeric:tabular-nums;font-size:14px;font-weight:600}

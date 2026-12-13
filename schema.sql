@@ -81,3 +81,7 @@ BEGIN
  END IF;
 END $markets$;
 CREATE UNIQUE INDEX IF NOT EXISTS market_definition ON challenges(match,kind,innings,over_no,ball_no,target,lower(batter));
+
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS rate10 integer NOT NULL DEFAULT 20 CHECK(rate10 BETWEEN 11 AND 100);
+ALTER TABLE cricket_picks ADD COLUMN IF NOT EXISTS rate10 integer NOT NULL DEFAULT 20 CHECK(rate10 BETWEEN 11 AND 100);
+CREATE TABLE IF NOT EXISTS deductions(id uuid PRIMARY KEY REFERENCES ledger,actor uuid NOT NULL REFERENCES players,recipient uuid NOT NULL REFERENCES players,amount integer NOT NULL CHECK(amount>0),reason text NOT NULL,at timestamptz NOT NULL DEFAULT now());

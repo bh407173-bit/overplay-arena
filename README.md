@@ -24,7 +24,7 @@ The idempotent SQL in `schema.sql` initializes the schema and adds optional roun
 
 ## Games and data
 
-The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Owners and Game Change staff score cricket. A player can switch sides before lock for free. Each entry costs 1–100 virtual PTS and a correct pick returns twice the entry. Switches keep the original stake.
+The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Owners and Game Change staff score cricket. A player can switch sides before lock for free. Cricket entries cost 100–10,000 virtual PTS. Adjust either-side returns from 1.1× to 10.0× in 0.1 steps. Returns include stake and round down to whole PTS. Existing entries and switches retain their rate. Arcade starts cost 100 PTS. Demo login grants 100 isolated practice PTS until refresh.
 
 The build uses five selected game thumbnails from the supplied ZIP. Gameplay and authentication are new implementations. Win Go and Big/Small are excluded. No payment, deposit or withdrawal routes exist. Virtual PTS have no monetary value.
 
@@ -36,7 +36,7 @@ Stop all predictions pauses entries and switches on the selected fixture. Resume
 
 ## Staff accounts
 
-Use Accounts to create a sub-admin. Grant virtual points to that username. Sub-admins can fund, suspend, reactivate and reset passwords for players they created. The server records both sides of each transfer in one transaction. The directory shows cumulative allocations since this update, and recent transfers lists the latest 200. Existing players are linked via account creation logs. Unattributed accounts remain owner-managed.
+Use Staff to create sub-admins and Game Change accounts. Only the owner may deduct PTS with an audited reason. Grant virtual points to that username. Sub-admins can fund, suspend, reactivate and reset passwords for players they created. The server records both sides of each transfer in one transaction. The directory shows cumulative allocations since this update, and recent transfers lists the latest 200. Existing players are linked via account creation logs. Unattributed accounts remain owner-managed.
 
 ## Teen Patti dealer
 

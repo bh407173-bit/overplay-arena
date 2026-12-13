@@ -38,6 +38,11 @@ function schedule(){
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
   '<small>Match winner opens automatically until the scheduled start.</small>','Create match')
 }
+function rateControl(rate=20,q=null){
+ return `<div class="ratebox"><div class="ratehead"><b>Return multiplier</b><output>100 → ${rate*10} PTS</output></div>
+ <div class="ratebar"><button type="button" data-step="-1" aria-label="Lower rate">−</button><input name="rate10" type="hidden" value="${rate}"><strong>${(rate/10).toFixed(1)}×</strong><button type="button" data-step="1" aria-label="Raise rate">+</button>${q?`<button type="button" data-save-rate="${q.id}" data-revision="${q.gate}" disabled>Save rate</button>`:''}</div>
+ <small>${q?'New entries only. Existing picks keep their rate.':'Applies to either side. Includes entry PTS.'}</small></div>`
+}
 function batch(m){
  return `<details class="panel batch"><summary>＋ Publish multiple overs</summary><form data-endpoint="/challenge/batch">
  ${hidden('match',m.id)}${fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),select('Measure','measure',[['over','Each over only'],['total','Total by over']]))}
@@ -45,7 +50,7 @@ function batch(m){
  <div class="batch-list">${batchRow(1,8,m.overs)}</div>
  <div class="chips">${chip('+ Next over','more',m.overs)}${chip('Fill 1–'+Math.min(6,m.overs),'fill',m.overs)}</div>
  ${input('Optional earlier cutoff','cutoff','datetime-local','',true)}
- <p class="batch-note"></p><button class="gold">Review & publish</button><p class="form-error" role="alert"></p>
+ ${rateControl()}<p class="batch-note"></p><button class="gold">Review & publish</button><p class="form-error" role="alert"></p>
  </form></details>`
 }
 function batchRow(n,t,max){
@@ -62,9 +67,10 @@ function maker(m){
     ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
     fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
   (['over','total'].includes(kind)?'<div class="chips">'+(kind==='over'?[6,8,10,12,15]:[50,100,150,200]).map(n=>chip(n+'+','target',n)).join('')+'</div>':'')+
-  '<div class="preview" id="question"></div>'+
+  (['total','over'].includes(kind)?'<div class="chips">'+(kind==='total'?[[5,40],[6,50],[10,100],[10,200],[20,180]]:[[1,8],[2,10],[6,12],[10,8],[20,15]]).filter(([n])=>n<=m.overs).map(([n,t])=>chip((kind==='total'?'By ':'Only ')+'Ov '+n+' · '+t+'+','preset',n+':'+t)).join('')+'</div>':'')+
+  '<div class="preview" id="question"></div>'+rateControl()+
   input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
-  `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entries are 1–100 PTS. Correct picks return twice the entry.</small>`
+  `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entry range · 100–10,000 PTS.</small>`
  return form('Create a challenge','/challenge',fields,'Publish challenge')
 }
 function preview(){
@@ -83,6 +89,7 @@ function published(m){
  return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-state="${q.status}">
   <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
   <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
+  ${['open','suspended'].includes(q.status)?rateControl(q.rate10,q):`<small>${(q.rate10/10).toFixed(1)}×</small>`}
   ${q.note?`<small>${esc(q.note)}</small>`:''}
   <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
   ${!m.winner&&['over','total'].includes(q.kind)?chip('Copy target','reuse',q.id):''}
@@ -139,6 +146,28 @@ app.onclick=async e=>{
  if(!btn||!dashboard)return
  const d=btn.dataset
  try{
+  if(d.preset){
+   const [n,t]=d.preset.split(':')
+   btn.form.elements.over.value=n
+   btn.form.elements.target.value=t
+   btn.form.dataset.dirty='true'
+   preview()
+  }
+  if(d.step){
+   const box=btn.closest('.ratebox'),field=box.querySelector('input')
+   const rate=Math.max(11,Math.min(100,Number(field.value)+Number(d.step)))
+   field.value=rate
+   box.querySelector('strong').textContent=(rate/10).toFixed(1)+'×'
+   box.querySelector('output').textContent='100 → '+rate*10+' PTS'
+   const save=box.querySelector('[data-save-rate]')
+   if(save)save.disabled=false
+   if(btn.form)btn.form.dataset.dirty='true'
+  }
+  if(d.saveRate){
+   const rate10=Number(btn.closest('.ratebox').querySelector('input').value)
+   await api('/challenge/rate',{match:selectedMatch,challenge:d.saveRate,gate:Number(d.revision),rate10})
+   await load();toast('Saved · '+(rate10/10).toFixed(1)+'× for new entries')
+  }
   if(d.focus)app.querySelector('[name="'+d.focus+'"]').focus()
   if(d.formlink)app.querySelector('[data-endpoint="/account"] [name=username]').focus()
   if(d.generate){
@@ -236,7 +265,7 @@ function directory(users){
  <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
  <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · ${p.received} PTS allocated</small>
  <small>Created by ${esc(p.creator||'Owner')}</small>
- <div class="chips">${!p.suspended&&p.role!=='game_change'?chip('Send PTS','jump','/points'):''}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}${chip('Transfers','history',p.username)}</div></article>`).join('')}</div></section>`
+ <div class="chips">${!p.suspended&&p.role!=='game_change'?chip('Send PTS','jump','/points'):''}${dashboard.user.role==='admin'&&p.role!=='game_change'?chip('Deduct PTS','jump','/deduct'):''}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}${chip('Transfers','history',p.username)}</div></article>`).join('')}</div></section>`
 }
 function filterList(){
  const val=name=>app.querySelector('[name="'+name+'"]')?.value.toLowerCase().trim()||''
@@ -258,20 +287,23 @@ function filterList(){
 function paint(){
  logout.hidden=false
  const d=dashboard,owner=d.user.role==='admin',manager=d.user.role==='game_change'
- const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Results']:[]),...(owner?['Lobby','Logs']:[])]
+ const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Results']:[]),...(owner?['Staff','Lobby','Logs']:[])]
  const desired=(location.hash||'#dashboard').slice(1)
  const tab=tabs.some(x=>x.toLowerCase()===desired)?desired:'dashboard'
  let content=''
- if(tab==='accounts'){
-  const role=owner?select('Account type','role',[['player','Player'],['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their players and distribute their available PTS.<br><b>Game Change</b> manages games, cricket and result corrections. Only the owner can fund sub-admins.</p>`:hidden('role','player')
-  const users=d.players.filter(p=>p.role!=='admin')
+ if(tab==='accounts'||tab==='staff'){
+  const staff=tab==='staff'
+  const role=staff?select('Staff access','role',[['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their players and distribute their available PTS.<br><b>Game Change</b> manages games, cricket and result corrections. Only the owner can fund sub-admins.</p>`:hidden('role','player')
+  const users=d.players.filter(p=>staff?['operator','game_change'].includes(p.role):p.role==='player')
+  const debit=users.filter(p=>p.role!=='game_change')
   const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
   const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<h1>Accounts</h1>${wallet(d)}<div class="chips shortcuts">${chip('＋ New account','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Transfers','focus','findTransfer')}</div>${directory(users)}<div class="forms">
-  ${form('Create account','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
+  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Staff management':'User management'}</h1><p>${staff?'Create sub-admins and Game Change accounts. Manage staff access and allocate PTS.':'Find a player, adjust points or manage access.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Create admin':'＋ New player','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Transfers','focus','findTransfer')}</div>${directory(users)}<div class="forms">
+  ${form(staff?'Create staff account':'Create player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
   ${active.length?form(owner?'Grant virtual points':'Send PTS','/points',chooseUser(active)+input('Virtual PTS','amount','number')+'<div class="chips">'+[50,100,250,500].map(n=>chip(n,'grant',n)).join('')+'</div>','Send PTS'):''}
+  ${owner&&debit.length?form('Deduct virtual points','/deduct',chooseUser(debit)+input('PTS to remove','amount','number')+input('Reason shown in history','reason'),'Deduct PTS'):''}
   ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
-  <section class="panel transfer-list"><h2>Recent transfers</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','From','To','PTS'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount]))}</section>`
+  <section class="panel transfer-list"><h2>Recent transfers</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
@@ -290,7 +322,8 @@ function paint(){
   content=`<h1>Audit and history</h1><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username,x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
  }else{
   const shortcuts=[]
-  if(!manager)shortcuts.push(['Accounts',owner?'Manage accounts':'Players & transfers',owner?'Create staff accounts and grant PTS':'Set up a player account'])
+  if(owner)shortcuts.push(['Staff','Staff management','Create sub-admins and Game Change accounts'])
+  if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players & transfers',owner?'Create players, grant or deduct PTS':'Set up a player account'])
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Correct a round with a reason'])
   content=`<h1>Overview</h1>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
   ${d.totals?`<div class="stats">${Object.entries(d.totals).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
@@ -347,12 +380,16 @@ app.onsubmit=async e=>{
    b.version=row.version
    b.reward=reward
   }
-  for(const key of ['amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
+  for(const key of ['rate10','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
   if(endpoint==='/challenge/batch'){
    b.rows=batchRows(f)
    if(!b.rows.length)throw Error('Add an over.')
    if(!confirm('Innings '+b.innings+' · '+(b.measure==='total'?'Cumulative totals':'Single overs')+'\n'+b.rows.map(x=>'Over '+x.over+' · '+x.target+'+ runs').join('\n')+'\nPublish all?'))return
+  }
+  if(endpoint==='/deduct'){
+   if(!confirm('Remove '+b.amount+' PTS from '+b.username+'? This is logged.'))return
+   b.request=f.dataset.request||=request()
   }
   if(endpoint==='/points'){
    if(!confirm('Send '+b.amount+' virtual PTS to '+b.username+'?'))return
