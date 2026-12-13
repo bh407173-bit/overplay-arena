@@ -27,3 +27,9 @@ players stores the profile, bcrypt digest, role, creator, suspension flag and a 
 categories, catalog and game_templates describe games. favorites links accounts and games. settings and media hold site configuration and images. activity and incidents retain staff actions and selected security or internal error events. matches, balls, challenges and cricket_picks hold common fixture data. The idempotent schema also retains legacy records. Roles, results, balances and profiles are fields on their owning records rather than duplicate tables. Game state JSON differs by template. Lifetime, seed and deadline never enter a public unfinished flight response.
 
 A production backup or restoration is an infrastructure operation and is not performed by the repository tests.
+
+## 36-game update
+
+The services still share PostgreSQL. Startup creates the extreme_draws evidence table, an index and previously absent template and catalogue entries. Each draw contains an independent ID matching the account round or guest demo round, whether it was a guest, an entrant seat, five sorted winners, a nonce and a unique SHA-256 commitment. The audit table contains no usernames or passwords. It covers guest draws too, so it does not require an account round foreign key. Account draws are written inside the original ledger transaction. Guest play uses an ephemeral in-memory wallet.
+
+No new credentials or new services are required. After deployment verify that both health probes return OK, the public registration route returns 403, the staff dashboard rejects unauthenticated requests, and the lobby shows the new enabled templates. Check the original login from Profile with an existing player. Do not run the destructive test database setup on production.

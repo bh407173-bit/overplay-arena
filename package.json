@@ -4,11 +4,11 @@
   "description": "Virtual-points arcade and cricket platform",
   "main": "server.cjs",
   "scripts": {
-    "test": "node test/timing.cjs && node test/integration.cjs",
+    "test": "node test/tables.cjs && node test/timing.cjs && node test/integration.cjs",
     "test:smoke": "node test/smoke.cjs",
     "start": "node server.cjs",
     "migrate": "node server.cjs --migrate",
-    "build": "node --check server.cjs && node --check games.cjs && node --check flight.cjs && node --check cricket.cjs && node --check pack.cjs && node --check public/player.js && node --check public/studio.js && node --check public/pack.js && node --check public/admin.js"
+    "build": "node --check server.cjs && node --check tables.cjs && node --check public/arena.js && node --check games.cjs && node --check flight.cjs && node --check cricket.cjs && node --check pack.cjs && node --check public/player.js && node --check public/studio.js && node --check public/pack.js && node --check public/admin.js"
   },
   "keywords": [],
   "author": "",

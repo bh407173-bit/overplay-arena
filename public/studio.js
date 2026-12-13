@@ -8,7 +8,7 @@ function ping(hz=660){
  g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.16)
  o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17)
 }
-function preferences(cards=false){
+function preferences(cards=true){
  return `<div class="prefs">${button(sound?'Sound on':'Sound off','data-audio')}${button(motion?'Motion on':'Motion off','data-motion')}${cards?button('Full screen','data-wide'):''}</div>`
 }
 function airGame(g,r,history,last){
@@ -19,16 +19,16 @@ function airGame(g,r,history,last){
  return `<a class="breadcrumb" href="#games">‹ All games</a><div class="game-title"><h1>${esc(g.name)}</h1>${me&&!practice?button(profile?.favorites.includes(g.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div>
  <div class="game-layout flight-deck"><div class="game-area ${r?'':'demo'}">
  <div class="ribbon">${record||'Flight history starts after the first round'}</div>
- <div class="flight-panel" data-flight aria-live="off"><div class="fly-status">${r?r.done?'Round complete':'Your round':'Animated demo'}</div>
+ <div class="flight-panel" data-flight aria-live="off">${nightRunway()}<div class="fly-status">${r?r.done?'Round complete':'Your round':'Animated demo'}</div>
  <svg viewBox="0 0 360 230" preserveAspectRatio="none" class="trajectory" aria-hidden="true"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#fa2445" stop-opacity=".56"/><stop offset="1" stop-color="#fa2445" stop-opacity="0"/></linearGradient></defs><path class="shade" fill="url(#fill)"/><path class="trail" stroke="#ff3755" stroke-width="3.5" fill="none"/></svg>
- <svg viewBox="0 0 118 62" class="airliner" aria-hidden="true"><path fill="#f9314c" d="M1 11L14 12L31 27L94 23Q109 23 117 34Q97 46 7 35Z"/><path fill="#ffb298" d="M47 27L26 1L40 1L77 26Z"/><path fill="white" d="M12 31L113 30L74 35L38 60H20L43 34Z"/><path fill="#7acbff" d="M82 25Q91 7 105 25Z"/></svg>
+ ${redJet()}
  <strong id="mult">1.00×</strong><small id="phase">Preview</small>
  </div>
- <div class="flight-entry"><label>Practice PTS<input id="stake" aria-label="Practice PTS" type="number" inputmode="numeric" min="100" max="10000" value="${stake}" ${live?'disabled':''}></label>${preferences()}</div>
- <div class="pilot-controls"><button class="takeoff" id="play" ${live?'disabled':''}><b>Start</b><small>${live?'Flight active':'100–10,000 PTS'}</small></button>
- <button class="cashout" data-move="&quot;Collect&quot;" disabled><b>Collect</b><small>After takeoff</small></button></div>
+ <div class="flight-entry"><label>Practice PTS<input id="stake" aria-label="Practice PTS" type="number" inputmode="numeric" min="100" max="10000" value="${stake}" ${live||!me?'disabled':''}></label>${preferences()}</div>
+ <div class="pilot-controls"><button class="takeoff" id="play" ${live?'disabled':''}><b><svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 0L16 8L2 16Z"/></svg> Start</b><small>${live?'Flight active':me?'100–10,000 PTS':'100 PTS'}</small></button>
+ <button class="cashout" data-move="&quot;Collect&quot;" disabled><b><svg width="17" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7 0h2v8l3-3 1 2-5 5-5-5 1-2 3 3zM1 11h2v3h10v-3h2v5H1z"/></svg> Collect</b><small>After takeoff</small></button></div>
  ${r?.done?'<strong>'+esc(outcome(r))+'</strong>':''}
- ${!me?button('Try without an account','data-demo'):''}
+ ${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}
  </div><aside>
  <section class="panel"><h2>Your flights</h2>${own.map(x=>`<div class="scoreline"><span>${x.stake} PTS</span><b>${x.done?outcome(x):'In flight'}</b></div>`).join('')||'<p>Start a flight to see your history here.</p>'}</section>
  <section class="panel"><h2>How to play</h2><p>${esc(g.help)}</p><details><summary>Fairness & timing</summary><p>One independent draw per flight. After the 3-second countdown, the multiplier grows as exp(seconds / 6), rounded down to 2 decimals. Collect before the server deadline. Network delay counts.</p><p>Duration in ms = 1800 + floor(16000 × first 8 hexadecimal seed digits / 2³²). Verify the seed as UTF-8 with SHA-256.</p>
@@ -62,22 +62,24 @@ function animateAir(el){
  let last=0,lastSync=origin,stage=''
  function frame(t){
   if(!el.isConnected)return
-  if(t-last<(motion?32:175)){requestAnimationFrame(frame);return}
+  if(t-last<(motion?15:175)){requestAnimationFrame(frame);return}
   last=t
   const demo=!r,ms=demo?(motion?(t-origin+5800)%12500:5300):r.done?s.ended-s.launch:s.serverTime-s.launch+t-s.base
   const stale=!demo&&!r.done&&t-s.base>2300
   const mode=demo?'Practice preview':r.done?s.collected?'Collected · settled':'Flight ended · settled':stale?'Reconnecting…':ms<0?'Takeoff in '+Math.ceil(-ms/1000):'Running'
   const cents=r?.done?s.cents:Math.floor(100*Math.exp(Math.max(0,Math.min(ms,17800))/6000))
-  if(stage!==mode){stage=mode;status.textContent=mode;if(!demo)ping(ms<0?420:800)}
+  if(stage!==mode){stage=mode;status.textContent=mode;el.dataset.mode=mode.split(' ')[0];if(!demo)ping(ms<0?420:800)}
   const display=stale?'—':(cents/100).toFixed(2)+'×'
   if(text.textContent!==display)text.textContent=display
   const disabled=mode!=='Running'||pending
   if(btn.disabled!==disabled)btn.disabled=disabled
-  btn.querySelector('small').textContent=mode==='Running'?Math.floor(r.stake*cents/100)+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
-  const p=motion?Math.min(1,Math.max(0,ms/17800)):.7,x=48+260*p,y=193-144*p*p
-  const d='M 0 211 Q '+(x*.66)+' 204 '+x+' '+y
+  const amount=mode==='Running'?Math.floor(r.stake*cents/100)+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
+  if(btn.querySelector('small').textContent!==amount)btn.querySelector('small').textContent=amount
+  const p=Math.min(1,Math.max(0,ms/17800)),x=36+280*p,y=195-131*p*p
+  el.querySelector('.timer-bar').style.transform='scaleX('+Math.max(0,Math.min(1,-ms/3000))+')'
+  const d='M 0 212 L 36 195 Q '+(36+(x-36)*.5)+' 195 '+x+' '+y
   line.setAttribute('d',d);fill.setAttribute('d',d+' V230 H0Z')
-  jet.style.cssText='left:'+x/3.6+'%;top:'+y/2.3+'%;transform:translate(-50%,-50%) rotate(-'+(12+28*p)+'deg)'
+  jet.style.cssText='left:'+x/3.6+'%;top:'+y/2.3+'%;transform:translate(-50%,-50%) rotate(-'+(3+38*p)+'deg)'
   if(!demo&&!r.done&&t-lastSync>950){lastSync=t;syncAir(r)}
   if(!r?.done)requestAnimationFrame(frame)
  }
@@ -96,11 +98,11 @@ document.addEventListener('DOMContentLoaded',()=>{
   if(b.hasAttribute('data-audio')){sound=!sound;b.textContent=sound?'Sound on':'Sound off';ping()}
   if(b.hasAttribute('data-motion')){motion=!motion;b.textContent=motion?'Motion on':'Motion off';document.body.classList.toggle('static',!motion)}
   if(b.hasAttribute('data-wide')){
-   const area=b.closest('.game-layout')
-   area.classList.toggle('cinema')
-   document.body.classList.toggle('immersive',area.classList.contains('cinema'))
-   b.textContent=area.classList.contains('cinema')?'Exit full screen':'Full screen'
+   const on=!document.body.classList.contains('immersive')
+   immersive(on)
+   if(on)document.documentElement.requestFullscreen?.().catch(()=>{})
+   else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})
   }
  })
- window.addEventListener('hashchange',()=>document.body.classList.remove('immersive'))
+ window.addEventListener('hashchange',()=>{immersive(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})})
 })

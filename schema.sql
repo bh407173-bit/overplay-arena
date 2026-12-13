@@ -102,3 +102,16 @@ CREATE INDEX IF NOT EXISTS flight_due ON rounds(expires_at) WHERE NOT done;
 CREATE INDEX IF NOT EXISTS rounds_time ON rounds(at DESC);
 CREATE TABLE IF NOT EXISTS arena_migrations(version text PRIMARY KEY,applied_at timestamptz DEFAULT now());
 INSERT INTO arena_migrations(version) VALUES('studio-1') ON CONFLICT DO NOTHING;
+
+-- Independent, anonymous evidence of every Extreme entry, including guests.
+CREATE TABLE IF NOT EXISTS extreme_draws(
+ id uuid PRIMARY KEY,
+ guest boolean NOT NULL,
+ at timestamptz NOT NULL DEFAULT now(),
+ seat integer NOT NULL CHECK(seat BETWEEN 1 AND 100),
+ winners integer[] NOT NULL CHECK(cardinality(winners)=5 AND winners[1]>=1 AND winners[5]<=100
+  AND winners[1]<winners[2] AND winners[2]<winners[3] AND winners[3]<winners[4] AND winners[4]<winners[5]),
+ commitment text NOT NULL UNIQUE,
+ nonce text NOT NULL
+);
+CREATE INDEX IF NOT EXISTS extreme_time ON extreme_draws(at DESC);

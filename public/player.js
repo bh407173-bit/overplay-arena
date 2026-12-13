@@ -8,19 +8,25 @@ const button=(text,attr='',cls='')=>`<button type="button" class="${cls}" ${attr
 const move=(n,text=n)=>button(text,`data-move="${esc(JSON.stringify(n))}"`)
 const moves=(values)=>values.map(x=>move(x)).join('')
 const opt=(...values)=>values.map((v,i)=>move(i,v)).join('')
-let me,lobby,profile,current,selection,pending=false,page=0,category='Popular Games',banner=0,toastTimer,refreshAfterLogin
+let me,lobby,profile,current,selection,pending=false,page=0,category='Popular Games',banner=0,toastTimer
 let fixtures=[], fixtureStatus, fixtureUnavailable=false
 const categories=['Popular Games','Simulated tables','Cricket','Arcade','Card Games','Board Games','Virtual Sports','Fishing Games','Number Puzzles','Skill Games','New Games','Recently Played','Favourite Games']
 const fixtureTabs={live:'Live',scheduled:'Upcoming',completed:'Results'}
 function toast(text){const el=document.querySelector('#toast');el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3500)}
 let practice=null
-document.getElementById('demo-login').onclick=()=>safely(async()=>{
- const demo=await requestAPI('/practice',{create:true})
- practice={token:demo.token,user:{id:'demo',username:'Demo',pts:100},history:[],ledger:[],favorites:[],cricket:[],rounds:new Map(),picks:new Map()}
- dialog.close();dialog.querySelector('form').reset()
- await identity()
- if(refreshAfterLogin)await refreshAfterLogin();else await render()
-})
+let demoStarting
+async function beginPractice(){
+ if(me)return
+ demoStarting??=requestAPI('/practice',{create:true})
+ try{
+  const demo=await demoStarting
+  if(me)return
+  practice={token:demo.token,user:{id:'demo',username:'Demo',pts:demo.pts},history:[],ledger:[],favorites:[],cricket:[],rounds:new Map(),picks:new Map()}
+  me=practice.user
+  profile=practice
+  await identity()
+ }finally{demoStarting=null}
+}
 async function demoRequest(d,path,b){
  const update=(balance,reason)=>{
   const delta=balance-d.user.pts
@@ -78,8 +84,8 @@ async function demoRequest(d,path,b){
  return data
 }
 function api(path,body){return practice?demoRequest(practice,path,body):requestAPI(path,body)}
-async function requestAPI(path,body){
- const r=await fetch('/api'+path,body===undefined?{credentials:practice?'omit':'same-origin'}:{credentials:practice?'omit':'same-origin',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
+async function requestAPI(path,body,accountAccess=false){
+ const r=await fetch('/api'+path,body===undefined?{credentials:practice&&!accountAccess?'omit':'same-origin'}:{credentials:practice&&!accountAccess?'omit':'same-origin',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
  const value=await r.json().catch(()=>{throw Error('Service unavailable. Please retry.')})
  if(!r.ok)throw Object.assign(new Error(value.error),{status:r.status})
  return value
@@ -87,35 +93,29 @@ async function requestAPI(path,body){
 async function identity(){
  const u=await api('/me')
  me=u.id?u:null
- account.textContent=practice?'Demo':me?'Profile':'Log in'
+ account.textContent=practice?'Demo':'Profile'
  document.querySelector('#balance span').textContent=me?me.pts.toLocaleString()+' PTS':'PTS'
 }
-let registering=false
-function accountMode(on){
- registering=on
- dialog.querySelector('h2').textContent=on?'Create account':'Welcome back'
- dialog.querySelector('.signin-cover span').textContent=on?'Start with 1,000 free PTS. Use 10+ password characters.':'Sign in to save your progress.'
- dialog.querySelector('.gold').textContent=on?'Register':'Log in'
- dialog.querySelector('[name=password]').autocomplete=on?'new-password':'current-password'
- document.querySelector('#register').textContent=on?'Use existing account':'Create free account'
+function signIn(){
+ if(route()!=='profile'){location.hash='profile';return}
+ dialog.querySelector('.form-error').textContent=''
+ if(!dialog.open)dialog.showModal()
 }
-document.querySelector('#register').onclick=()=>accountMode(!registering)
-function signIn(after){accountMode(false);refreshAfterLogin=after;dialog.querySelector('.form-error').textContent='';dialog.showModal()}
 document.getElementById('reveal').onclick=e=>{
  const field=dialog.querySelector('[name=password]')
  field.type=field.type==='password'?'text':'password'
  e.target.textContent=field.type==='password'?'Show password':'Hide password'
 }
-account.onclick=()=>me?location.hash='profile':signIn()
+account.onclick=()=>location.hash='profile'
 dialog.querySelector('.close').onclick=()=>dialog.close()
 document.querySelector('#login-form').onsubmit=async e=>{
  e.preventDefault()
  try{
-  if(registering){await api('/register',Object.fromEntries(new FormData(e.target)));accountMode(false)}
-  await api('/login',Object.fromEntries(new FormData(e.target)))
+  await requestAPI('/login',Object.fromEntries(new FormData(e.target)),true)
+  practice=null;profile=null
   skipConnect=true;socket.once('connect',()=>{skipConnect=false});socket.disconnect().connect()
   e.target.reset();dialog.querySelector('[name=password]').type='password';document.getElementById('reveal').textContent='Show password';dialog.close();await identity()
-  if(refreshAfterLogin)await refreshAfterLogin();else await render()
+  await render()
  }catch(err){dialog.querySelector('.form-error').textContent=err.message}
 }
 const hamburger=document.querySelector('.hamb'),drawer=document.querySelector('.drawer')
@@ -123,15 +123,16 @@ function menuOpen(on){drawer.hidden=!on;hamburger.setAttribute('aria-expanded',S
 hamburger.onclick=()=>{if(innerWidth>=1060){document.body.classList.toggle('collapsed');hamburger.setAttribute('aria-expanded',String(!document.body.classList.contains('collapsed')))}else menuOpen(drawer.hidden)}
 document.addEventListener('click',e=>{if(!hamburger.contains(e.target))menuOpen(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)})
-const designs='k3 5d flight spin trx fishing rummy ludo mines plinko snakes chess rps cricket super-over penalty fruit memory puzzle wheel aviator-spribe teen-patti limbo chicken-road-2 vortex dragon-tiger blackjack slots coinflip tower patti-duel open-cards andar-bahar'.split(' ')
+const designs='k3 5d flight spin trx fishing rummy ludo mines plinko snakes chess rps cricket super-over penalty fruit memory puzzle wheel aviator-spribe teen-patti limbo chicken-road-2 vortex dragon-tiger blackjack slots coinflip tower patti-duel open-cards andar-bahar extreme baccarat roulette'.split(' ')
 const collection=g=>['teen-patti','patti-duel','andar-bahar','open-cards'].includes(g.template)?'Card Studio':['cricket','super-over','penalty'].includes(g.template)?'Arena Sports':['chess','puzzle','memory','rummy','ludo','snakes','rps'].includes(g.template)?'Classics':'Arcade Lab'
 function cover(g,bannerArt){
  const i=Math.max(0,designs.indexOf(g.template))
  const custom=bannerArt||(g.art?.startsWith('/media/')?g.art:null)
+ if(!custom&&g.template==='roulette')return '<i class="poster" style="background-position:60% 0%"></i>'
  return custom?`<img src="${esc(art(custom))}" alt="" loading="lazy">`:`<i class="poster" style="background-position:${i%6*20}% ${Math.floor(i/6)*20}%"></i>`
 }
 function cards(list){
- return `<div class="grid">${list.map(g=>`<a href="#game/${esc(g.id)}" class="card"><div class="thumb">${cover(g)}<i class="enter">▶</i></div><strong>${esc(g.name)}</strong><small>${collection(g)}</small></a>`).join('')}</div>`
+ return `<div class="grid">${list.map(g=>`<a href="#game/${esc(g.id)}" class="card" data-design="${esc(g.template)}"><div class="thumb">${cover(g)}<i class="enter">▶</i></div><strong>${esc(g.name)}</strong><small>${collection(g)}</small></a>`).join('')}</div>`
 }
 const defaults=[
  {title:'Flight Multiplier',subtitle:'Time your flight. Collect before touchdown.',game:'aviator-spribe'},
@@ -142,7 +143,7 @@ function hero(){
  let items=(lobby.settings.banners?.length?lobby.settings.banners:defaults).filter(b=>lobby.games.some(g=>g.id===b.game))
  if(!items.length)return ''
  const b=items[banner%items.length],game=lobby.games.find(x=>x.id===b.game)
- return `<section class="hero"><div class="cover-art">${cover(game,b.art)}</div><div class="hero-copy"><small>FEATURED &nbsp; / &nbsp; ${collection(game).toUpperCase()}</small><h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="pill gold" href="#game/${esc(game.id)}">Play now ↗</a></div><div class="dots">${items.map((_,i)=>`<button aria-label="Banner ${i+1}" data-banner="${i}" class="${i===banner%items.length?'active':''}"></button>`).join('')}</div></section>`
+ return `<section class="hero"><div class="cover-art">${cover(game,b.art)}</div><div class="hero-copy"><small>FEATURED &nbsp; / &nbsp; ${collection(game).toUpperCase()}</small><h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="pill gold" href="#game/${esc(game.id)}">Play now</a></div><div class="dots">${items.map((_,i)=>`<button aria-label="Banner ${i+1}" data-banner="${i}" class="${i===banner%items.length?'active':''}"></button>`).join('')}</div></section>`
 }
 let search='',studio=''
 function contentList(all){
@@ -153,12 +154,12 @@ function contentList(all){
  const fav=list.filter(g=>profile?.favorites.includes(g.id))
  const cat=c=>list.filter(g=>g.category===c)
  if(category!=='Popular Games'||all||search||studio){
-  const rows=category==='Popular Games'?list:category==='Recently Played'?recent:category==='Favourite Games'?fav:category==='New Games'?[...list].reverse().slice(0,6):category==='Simulated tables'?pick('teen-patti patti-duel andar-bahar open-cards blackjack dragon-tiger'):cat(category)
+  const rows=category==='Popular Games'?list:category==='Recently Played'?recent:category==='Favourite Games'?fav:category==='New Games'?[...list].reverse().slice(0,6):category==='Simulated tables'?pick('teen-patti patti-duel andar-bahar open-cards blackjack dragon-tiger baccarat'):cat(category)
   return group(category==='Popular Games'?(studio||'All games'):category,rows)||`<p class="panel">${category==='Favourite Games'?'Open a game and mark it as a favourite.':category==='Recently Played'?'Your recent rounds will appear here.':'No games match these filters.'} ${button('Clear filters','data-clear')}</p>`
  }
- const top=pick('aviator-spribe teen-patti mines super-over spin k3')
+ const top=pick('aviator-spribe teen-patti baccarat super-over spin extreme')
  return group('Popular games',top,'#games')+group('Recently played',recent.slice(0,6),'#games/Recently%20Played')+group('Favourites',fav.slice(0,6),'#games/Favourite%20Games')+
- group('Simulated tables',pick('teen-patti patti-duel open-cards andar-bahar dragon-tiger blackjack'))+
+ group('Simulated tables',pick('teen-patti patti-duel open-cards andar-bahar dragon-tiger blackjack baccarat'))+
  group('Cricket practice',cat('Cricket'),'#cricket')+(fixtures.length?fixtureBoard(): '')+
  [...new Set(list.map(g=>g.category))].filter(c=>c!=='Cricket').map(c=>group(c,cat(c),'#games/'+encodeURIComponent(c))).join('')
 }
@@ -166,13 +167,17 @@ function home(all){
  const prefs=lobby.settings
  if(prefs.brand)document.querySelector('.brand span:last-child').textContent=prefs.brand
  const notices=(prefs.maintenance?'<p class="notice">Maintenance in progress. You can still preview games.</p>':'')+(prefs.announcement?`<p class="notice">${esc(prefs.announcement)}</p>`:'')
- return `<div class="library">${notices}${all?'':hero()}<div class="filters"><label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="Search games" placeholder="Search games" value="${esc(search)}"></label><select aria-label="Filter by studio" id="studio"><option value="">All studios</option>${[...new Set(lobby.games.map(collection))].map(x=>`<option ${studio===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ return `<div class="library ${all?'all-titles':''}">${notices}${all?'':hero()}<div class="filters"><strong>${all?'All games':'Explore'}</strong><label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="Search games" placeholder="Search games" value="${esc(search)}"></label><select aria-label="Filter by studio" id="studio"><option value="">All studios</option>${[...new Set(lobby.games.map(collection))].map(x=>`<option ${studio===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <nav class="providers" aria-label="Studios">${['',...new Set(lobby.games.map(collection))].map(v=>button(v||'All studios',`data-provider="${esc(v)}" aria-pressed="${v===studio}"`)).join('')}</nav>
  <nav class="categories" aria-label="Game categories">${categories.map(c=>button(c==='Popular Games'?'All':c.replace(/ Games$/,''),`data-category="${esc(c)}" aria-pressed="${category===c}"`,c===category?'active':'')).join('')}</nav>
  <div id="shelves">${contentList(all)}</div></div>`
 }
 function filterGames(e){
  if(e.target.id==='search')search=e.target.value
- else if(e.target.id==='studio')studio=e.target.value
+ else if(e.target.id==='studio'){
+  studio=e.target.value
+  main.querySelectorAll('[data-provider]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.provider===studio)))
+ }
  else return
  document.querySelector('#shelves').innerHTML=contentList(route()!=='home')
 }
@@ -201,53 +206,36 @@ function fixtureBoard(limit=6){
  }</section>`
 }
 
-const icons=['🍒','🍇','🍉','🍋','🍊','🍓']
+const icons=['\u{1f352}','\u{1f347}','\u{1f349}','\u{1f34b}','\u{1f34a}','\u{1f353}']
 function tileGrid(cells,cols,selected,cls=''){
- return `<div class="tiles ${cls}" style="--cols:${cols}">${cells.map((cell,i)=>`<button type="button" aria-label="${esc(cell.label||'Tile '+(i+1))}" data-tile="${i}" class="${esc((cell.cls||'')+(selected===i?' chosen':''))}">${esc(cell.text)}</button>`).join('')}</div>`
+ return `<div class="tiles ${cls}" style="--cols:${cols}">${cells.map((cell,i)=>`<button type="button" aria-label="${esc(cell.label||'Tile '+(i+1))}" data-tile="${i}" class="${esc((cell.cls||'')+(selected===i?' chosen':''))}">${cell.art||esc(cell.text)}</button>`).join('')}</div>`
 }
 function renderBoard(id,s,playing){
  const big=(text)=>`<div class="big">${esc(text)}</div>`
  const read=(text)=>`<div class="readout">${esc(text)}</div>`
  const simple=(text,choices='',status='')=>[big(text)+(status?read(status):''),choices]
  switch(id){
-  case 'k3': return simple((s.dice||[2,4,5]).map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' '),moves(range(16,3)),s.dice?'Sum '+s.dice.reduce((a,b)=>a+b,0):'Predict the sum')
-  case '5d': return simple((s.digits||range(id==='5d'?5:8)).join(' '),moves(range(10)),id==='5d'?'Five digit reels':'Round code')
-  case 'flight': return simple(s.crashed?'✹':'✈',moves(['Climb','Land']),s.crashed?'Flight ended':s.level?'Altitude '+s.level+' · Land for '+(s.level+1)+'×':'Ready for takeoff')
-  case 'spin': case 'wheel': return [`<div class="wheel ${s.result!==undefined?'spun':''}"><span>${esc(s.result??'◈')}</span></div>`,moves(id==='spin'?['Red','Black','Gold']:range(6,1))]
-  case 'fishing': return [`<div class="lanes water">${range(3).map(i=>`<div>${s.fish===i?'🐟':s.lane===i?'🫧':'≈'}</div>`).join('')}</div>`,opt('Cast left','Cast center','Cast right')]
-  case 'plinko': return [`<div class="plinko">${range(9).map(row=>`<div class="peg-row">${range(7+row).map((_,i)=>`<span class="peg ${s.path?.[row]===i?'hit':''}" style="animation-delay:${row*35}ms"></span>`).join('')}</div>`).join('')}${s.slot!==undefined?read('Slot '+s.slot):''}</div>`,[3,4,5].map((i,n)=>move(i,'Lane '+(n+1))).join('')]
   case 'trx': return [`<div class="digits">${(s.digits||range(8)).map(n=>'<b>'+n+'</b>').join('')}</div>`+read('Last digit wins'),moves(range(10))]
-  case 'penalty': return [`<div class="lanes">${range(3).map(i=>`<div>${s.keeper===i?'🧤':s.target===i?'⚽':'┆'}</div>`).join('')}</div>`+read((s.goals||0)+' goals · '+(s.shots||0)+'/5 shots'),opt('Shoot left','Shoot center','Shoot right')]
+  case 'penalty':return [soccer(s)+read((s.goals||0)+' goals · '+(s.shots||0)+'/5 shots'),opt('Shoot left','Shoot centre','Shoot right')]
   case 'super-over':return [`<div class="chase"><small>SUPER OVER &nbsp; / &nbsp; 20 TO WIN</small><strong>${s.runs||0}/${s.wickets||0}</strong><div>${Math.max(0,20-(s.runs||0))} needed off ${6-(s.balls||0)} balls</div><progress max="20" value="${s.runs||0}"></progress><b>${s.last==null?'Choose your opening shot':s.last<0?'Wicket':s.last+' runs'}</b></div>`,opt('Defend','Drive','Loft')]
-  case 'cricket': return simple(s.last===-1?'✕':s.last===undefined?'🏏':s.last,opt('Defend','Drive','Loft'),`${s.runs||0}/${s.wickets||0} · ${s.balls||0} balls · Target ${id==='cricket'?14:20}`)
-  case 'rps': return [`<div class="faceoff">${[0,1].map(i=>`<div><small>${i?'CPU':'You'} · ${i?s.cpu||0:s.player||0}</small><b>${s.last?['✊','✋','✌'][s.last[i]]:'?'}</b>${s.last?['Rock','Paper','Scissors'][s.last[i]]:'Ready'}</div>`).join('<strong>VS</strong>')}</div>`,opt('Rock','Paper','Scissors')]
-  case 'mines': return [tileGrid(range(25).map(i=>({text:s.mines?.includes(i)?'✹':s.open?.includes(i)?'◆':'·',cls:s.mines?.includes(i)?'danger':s.open?.includes(i)?'revealed':''})),5,selection),s.open?.length?move('Collect','Collect ('+(s.open.length+1)+'×)'):'']
-  case 'memory': return [tileGrid((s.board||range(12).map(()=>null)).map((x,i)=>({text:x===null?'▧':icons[x],cls:s.matched?.includes(i)?'revealed':''})),4,selection)+read((s.flips||0)+'/16 flips'), '']
+  case 'rps': return [`<div class="faceoff">${[0,1].map(i=>`<div><small>${i?'CPU':'You'} · ${i?s.cpu||0:s.player||0}</small><b>${handArt(s.last?s.last[i]:i+1)}</b>${s.last?['Rock','Paper','Scissors'][s.last[i]]:'Ready'}</div>`).join('<strong>VS</strong>')}</div>`,opt('Rock','Paper','Scissors')]
+  case 'memory': return [tileGrid((s.board||range(12).map(()=>null)).map((x,i)=>({art:x===null?'<i class="foil-back">OP</i>':portrait(['memory','coinflip','limbo','chess','trx','fishing'][x]),cls:s.matched?.includes(i)?'revealed':''})),4,selection)+read((s.flips||0)+'/16 flips'), '']
   case 'puzzle': return [tileGrid((s.board||[1,2,3,4,6,0,7,5,8]).map(x=>({text:x||'',cls:x?'':'blank',label:x?'Tile '+x:'Empty'})),3,selection)+read((s.moves||0)+' moves'),'']
-  case 'fruit': return [tileGrid((s.board||range(25).map(i=>icons[i%6])).map(x=>({text:x})),5,selection)+read((s.score||0)+'/3 matches · '+(s.moves||0)+'/15 moves'),'']
+  case 'fruit': return [tileGrid((s.board||range(25).map(i=>i%6)).map(x=>({art:sprite(typeof x==='number'?x:Math.max(0,icons.indexOf(x)))})),5,selection)+read((s.score||0)+'/3 matches · '+(s.moves||0)+'/15 moves'),'']
   case 'rummy': {
    const rank=['A','2','3','4','5','6','7','8','9','10','J','Q','K']
    const suit=['♠','♥','♣','♦']
    const hand=s.hand||[9,26,43]
    const face=(x,i,interactive)=>`<button type="button" ${interactive?`data-move="${i}"`:''} class="playing-card ${Math.floor(x/13)%2?'red':''}">${rank[x%13]}<b>${suit[Math.floor(x/13)]}</b></button>`
-   return [`<div class="hand">${hand.map((x,i)=>face(x,i,hand.length===4)).join('')}</div>`+read(s.discard===undefined?'Your hand':'Discard '+rank[s.discard%13]+suit[Math.floor(s.discard/13)]),hand.length===3?moves(['Draw','Take discard']):'']
+   return [`<small>RUMMY · ${Math.min((s.turn||0)+1,8)} / 8</small><div class="hand">${hand.map((x,i)=>face(x,i,hand.length===4)).join('')}</div>`+read(s.discard===undefined?'Your hand':'Discard '+rank[s.discard%13]+suit[Math.floor(s.discard/13)]),hand.length===3?moves(['Draw','Take discard']):'']
   }
   case 'chess': {
    const fen=(s.fen||'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR').split(' ')[0]
-   const unicode={p:'♟',n:'♞',b:'♝',r:'♜',q:'♛',k:'♚'}
-   const cells=fen.split('/').flatMap(row=>[...row].flatMap(c=>Number(c)?range(+c).map(()=>null):[c]))
-   return [tileGrid(cells.map((c,i)=>({text:c?unicode[c.toLowerCase()]:'',label:square(i)+(c?' '+c:''),cls:((Math.floor(i/8)+i%8)%2?'dark':'light')+(c===c?.toUpperCase()?' chess-white':' chess-black')})),8,selection,'chess'),'']
-  }
-  case 'snakes': case 'ludo': {
-   const snake=id==='snakes'
-   const player=snake?[s.player||0]:s.player||[0,0]
-   const cpu=snake?[s.cpu||0]:s.cpu||[0,0]
-   const links={3:'↗',8:'↗',15:'↗',17:'↘',22:'↘',24:'↗',29:'↘',33:'↘'}
-   const squareOrder=snake?range(36).map(i=>36-Math.floor(i/6)*6-(Math.floor(i/6)%2?5-i%6:i%6)):range(16,1)
-   const pos=(v)=>v.map(n=>n===0?'Start':n).join(' · ')
-   return [`<div class="race"><div><strong>You</strong> ${pos(player)} <strong>CPU</strong> ${pos(cpu)}</div><div class="track" style="--race:${snake?6:4}">${squareOrder.map(i=>`<span class="${player.includes(i)?'player':cpu.includes(i)?'cpu':''}">${i}${snake&&links[i]?links[i]:''}<b>${player.map((x,j)=>x===i?(snake?'●':j?'B':'A'):'').join('')}${cpu.includes(i)?'◆':''}</b></span>`).join('')}</div></div>`+read(snake?(s.rolls?'Dice '+s.rolls.join(' / '):'Race to 36'):'Die '+(s.roll||'⚄')+' · Home at 16'),snake?move('Roll'):[0,1].map(i=>player[i]<16?move(i,'Move token '+(i?'B':'A')):'').join('')]
 
+   const cells=fen.split('/').flatMap(row=>[...row].flatMap(c=>Number(c)?range(+c).map(()=>null):[c]))
+   return [tileGrid(cells.map((c,i)=>({art:c?chessMan(c):'',label:square(i)+(c?' '+c:''),cls:((Math.floor(i/8)+i%8)%2?'dark':'light')+(c===c?.toUpperCase()?' chess-white':' chess-black')})),8,selection,'chess'),'']
   }
+  case 'snakes': case 'ludo':return raceBoard(s,id==='snakes')
   default:return simple('◈')
  }
 }
@@ -270,13 +258,13 @@ function gamePage(){
  if(game.template==='aviator-spribe'&&(!round||round.state.engine))return airGame(game,round,recent,current.last)
  const state=round?.state||samples[game.template]?.[0]||demo
  const active=round&&!round.done
- const special=packBoard(game.template,state,active)
+ const special=packBoard(game.template,state,active,!!round)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}${!me?button('Try without an account','data-demo'):''}${game.template==='teen-patti'?preferences(true):''}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small>${['teen-patti','patti-duel','open-cards'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}${game.template==='teen-patti'?preferences(true):''}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small>${['teen-patti','patti-duel','open-cards'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
- if(practice&&id==='profile')return '<section class="panel"><h1>Demo · '+me.pts+' PTS</h1><p>Practice only. Refresh clears your session.</p>'+button('Exit demo','data-logout','gold')+'</section>'
- if(!me)return `<section class="panel"><h1>${esc(id[0].toUpperCase()+id.slice(1))}</h1><p>Log in to view your account.</p>${button('Log in','data-login','gold')}</section>`
+ if(id==='profile'&&(!me||practice))return `<section class="panel"><h1>Guest practice</h1><p>${practice?practice.user.pts:100} PTS · Refresh to reset your demo.</p><div class="actions"><a class="pill gold" href="#games">Browse games</a>${practice?button('Exit demo','data-logout'):''}</div></section><section class="panel"><h2>Player account</h2><p>Accounts are issued by your admin.</p>${button('Use my player account','data-login')}</section>`
+ if(!me)return `<section class="panel"><h1>${id==='history'?'Game history':'Practice points'}</h1><p>Start a game with 100 free practice PTS. Guest progress resets on refresh.</p><a href="#games" class="pill gold">Browse games</a></section>`
  if(id==='history')return `<h1>Game history</h1>${pickHistory()}<div class="panel">${profile.history.map(x=>`<div class="scoreline"><div><a href="#game/${esc(x.game)}">${esc(lobby.games.find(g=>g.id===x.game)?.name||x.game)}</a><br><small class="muted">${esc(date(x.at))}</small></div><span>${x.done?(outcome(x)):'In progress'}</span></div>`).join('')||'No rounds played yet.'}</div>`
  if(id==='points')return `<h1>Points</h1><p>Free practice only. No purchase, transfer or redemption.</p>${!practice&&me.pts<100?button('Refill to 1,000 PTS','data-refill','gold'):''}<div class="stats"><div class="panel"><strong>${me.pts} PTS</strong>Available balance</div></div><div class="panel"><h2>Transactions</h2>${profile.ledger.map(x=>`<div class="scoreline"><div>${esc(x.reason)}<br><small class="muted">${esc(date(x.at))}</small></div><div>${x.delta>0?'+':''}${x.delta} PTS<br><small>Balance ${x.balance}</small></div></div>`).join('')||'No point transactions yet.'}</div>`
  return `<div class="panel"><div class="profile-avatar">${esc(me.avatar)}</div><h1>${esc(me.username)}</h1><p class="muted">Player ID ${esc(me.id)}</p><div class="actions">${['⚡','👑','🎯','🦊','🐉','⭐'].map(i=>button(i,`data-avatar="${i}"`)).join('')}</div><div class="stats"><div class="panel"><strong>${me.pts}</strong>PTS</div><div class="panel"><strong>${profile.stats.wins}</strong>Wins</div><div class="panel"><strong>${profile.stats.losses}</strong>Losses</div></div><h2>Achievements</h2><p>${profile.stats.wins>=10?'🏆 Ten wins':profile.stats.wins?'🥇 First win':profile.history.length?'🎮 First round':'Play a round to start earning achievements.'}</p><h2>Favourite games</h2>${profile.favorites.length?cards(lobby.games.filter(g=>profile.favorites.includes(g.id))):'<p class="muted">No favourites yet.</p>'}<form data-password><h2>Change password</h2><label>Current password<input name="old" type="password" required></label><label>New password<input name="password" type="password" minlength="10" required></label><button class="gold">Change password</button></form><p>${button('Log out','data-logout')}</p></div>`
@@ -384,9 +372,9 @@ function choose(id,side){
  slip.dataset.tone=side==='no'?'rose':'blue'
  slip.innerHTML=`<form><button class="close" type="button" aria-label="Close">×</button>
  <small>${esc(m.home)} v ${esc(m.away)}</small><h2>${esc(q.title)}</h2><div class="slip-choice">${(b.rate10/10).toFixed(1)}× · ${q.mine?esc(sideName(m,q.mine.side))+' → ':''}${esc(sideName(m,side))}</div>
- ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 100–10,000 PTS<input type="number" inputmode="numeric" min="100" max="10000" required value="100"></label><div class="quick">${[100,200,500,1000,1500,2000,5000,10000].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><div class="slip-tools"><button type="button" data-qty="100">Min</button><button type="button" data-qty="${Math.min(10000,Number(me.pts)||100)}">Max</button><button type="button" data-qty="">Clear</button></div><p id="return">Correct pick returns ${10*b.rate10} PTS</p>`:'<p>Choose your entry after login.</p>'}
+ ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 100–10,000 PTS<input type="number" inputmode="numeric" min="100" max="10000" required value="100"></label><div class="quick">${[100,200,500,1000,1500,2000,5000,10000].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><div class="slip-tools"><button type="button" data-qty="100">Min</button><button type="button" data-qty="${Math.min(10000,Number(me.pts)||100)}">Max</button><button type="button" data-qty="">Clear</button></div><p id="return">Correct pick returns ${10*b.rate10} PTS</p>`:'<p>Guest practice · 100 PTS · Resets on refresh.</p>'}
  <button type="button" id="cancelPick">Cancel</button>
- <button class="gold" type="submit">${me?q.mine?'Change pick':'Confirm · 100 PTS':'Log in to play'}</button><p class="form-error" role="alert"></p></form>`
+ <button class="gold" type="submit">${q.mine?'Change pick':'Confirm · 100 PTS'}</button><p class="form-error" role="alert"></p></form>`
  slip.querySelector('.close').onclick=()=>slip.close()
  slip.dataset.market=id
  slip.dataset.gate=m.gate+'-'+q.gate
@@ -403,10 +391,10 @@ function choose(id,side){
  }
  slip.onsubmit=async e=>{
   e.preventDefault()
-  if(!me){slip.close();return signIn(async()=>{await render();choose(id,side)})}
   const submit=slip.querySelector('[type=submit]')
   submit.disabled=true
   try{
+   await beginPractice()
    const result=await api('/predict',b)
    slip.close()
    await identity()
@@ -478,18 +466,17 @@ async function render(){
 }
 async function safely(fn){try{await fn()}catch(e){if(e.status===401)signIn();else toast(e.message==='Failed to fetch'?'Connection interrupted. Reconnect and try again.':e.message)}}
 function routeRender(){render().catch(e=>main.innerHTML=`<div class="panel error">${esc(e.message)}</div>`)}
-window.onhashchange=()=>{search=studio='';category='Popular Games';slip.close();feedTab='All';window.scrollTo(0,0);routeRender()}
+window.onhashchange=()=>{dialog.close();if(!route().startsWith('games/'))search=studio='';category='Popular Games';slip.close();feedTab='All';window.scrollTo(0,0);routeRender()}
 async function play(){
- if(!me){
-  const intent=document.querySelector('#stake')?.value
-  return signIn(async()=>{await render();const input=document.querySelector('#stake');if(input&&intent)input.value=intent;await play()})
- }
  if(pending)return
  pending=true
  try{
   const target=current
   const stake=Number(document.querySelector('#stake')?.value??100)
   if(!Number.isInteger(stake)||stake<100||stake>10000)throw Error('Choose 100–10,000 PTS.')
+  if(!me&&stake!==100)throw Error('Guest practice starts with 100 PTS.')
+  await beginPractice()
+  if(target!==current||route()!=='game/'+target.game.id)return
   const round=await api('/game/'+target.game.id+'/start',{stake,request:target.request??=crypto.randomUUID()})
   if(current!==target||route()!=='game/'+target.game.id)return identity()
   target.request=null
@@ -531,16 +518,17 @@ async function makeMove(move){
 main.onclick=e=>safely(async()=>{
  const target=e.target.closest('button');if(!target)return
  const d=target.dataset
- if('demo' in d){refreshAfterLogin=async()=>{await render();await play()};document.getElementById('demo-login').click();return}
+ if('provider' in d){const field=main.querySelector('#studio');field.value=d.provider;filterGames({target:field});return}
  if('clear' in d){search=studio='';category='Popular Games';if(route().startsWith('games/'))location.hash='games';else routeRender();return}
  if('refill' in d){await api('/refill',{});await identity();await render()}
  if(d.banner!==undefined){banner=+d.banner;main.innerHTML=home(false)}
  if(d.category){
-  if(route().startsWith('games'))location.hash=d.category==='Popular Games'?'games':'games/'+encodeURIComponent(d.category)
+  const rail=main.querySelector('.categories').scrollLeft
+  if(route().startsWith('games')){category=d.category; history.replaceState(null,'','#'+(d.category==='Popular Games'?'games':'games/'+encodeURIComponent(d.category)));main.innerHTML=home(true);main.querySelector('.categories').scrollLeft=rail}
   else{
    category=d.category
    main.innerHTML=home(false)
-   main.querySelector('.categories .active')?.focus({preventScroll:true})
+   main.querySelector('.categories').scrollLeft=rail;main.querySelector('.categories .active')?.focus({preventScroll:true})
   }
  }
  if(d.fixture){
@@ -657,12 +645,12 @@ setInterval(()=>{
  const id=current.game.template,frames=samples[id]
  if(!stage||!frames||route()!=='game/'+current.game.id)return
  const frame=(Number(stage.dataset.frame||0)+1)%frames.length
- const selector='.tiles button,.track span,.playing-card,.lanes>div,.big'
- const before=[...stage.querySelectorAll(selector)].map(el=>el.textContent)
+ const selector='.tiles button,.course span,.playing-card,.lanes>div,.big'
+ const before=[...stage.querySelectorAll(selector)].map(el=>el.innerHTML)
  stage.innerHTML=(id==='aviator-spribe'?packBoard:renderBoard)(id,frames[frame],false)[0]
  stage.dataset.frame=frame
  stage.querySelectorAll(selector).forEach((el,i)=>{
-  if(el.textContent!==before[i])el.classList.add('sample-move')
+  if(el.innerHTML!==before[i])el.classList.add('sample-move')
  })
 },1450)
 
@@ -675,6 +663,7 @@ function runDealer(table){
  const cards=[...table.querySelectorAll('.poker')]
  const still=!motion||matchMedia('(prefers-reduced-motion: reduce)').matches
  film.muted=true
+ if(!still&&table.classList.contains('dealing'))hand.insertAdjacentHTML('beforeend','<div class="shuffle-pack"><i></i><i></i><i></i></div>')
  if(still||!table.classList.contains('dealing')){
   if(!still&&table.querySelector('.winner')){
    film.addEventListener('loadedmetadata',()=>{film.style.objectPosition='50% 19%';film.currentTime=4.3;film.play().catch(()=>{})},{once:true})
@@ -710,9 +699,9 @@ function runDealer(table){
   const focus=.65-.48*Math.min(1,time/5)
   film.style.objectPosition='50% '+focus*100+'%'
   if(time<previous-.5)reset()
-  if(time<3.95)label.textContent=time<.28?'Shuffling…':'Dealing · '+Math.ceil(3.95-time)+'s'
+  if(time<3.95)label.textContent=time<.74?'Shuffling…':'Dealing · '+Math.ceil(3.95-time)+'s'
   previous=time
-  while(last<11&&time>=.14+(last+1)*.31){
+  while(last<11&&time>=.72+(last+1)*.26){
    const n=++last,el=cards[order[n%4]*3+Math.floor(n/4)]
    const rect=el.getBoundingClientRect(),src=film.getBoundingClientRect()
    const [x,y]=positions[n]

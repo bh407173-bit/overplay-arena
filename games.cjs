@@ -34,8 +34,12 @@ const rows = [
  ['tower','Tower','Arcade','🏰','Pick one of three tiles on each floor. Avoid the trap, then collect or climb up to eight floors.']
 ,['patti-duel','Teen Patti 20–20','Card Games','','Choose either seat before reveal. Best three-card hand wins 2×. Ties return the entry.'],
  ['open-cards','Open Cards','Card Games','','Compare the face-up hands and pick the stronger one. Either is valid on a tie. A correct pick returns 2×.'],
- ['andar-bahar','Andar Bahar','Card Games','','Choose a side. Cards alternate from Andar. The first card matching the middle rank wins 2×.']
+ ['andar-bahar','Andar Bahar','Card Games','','Choose a side. Cards alternate from Andar. The first card matching the middle rank wins 2×.'],
+ ['extreme','Extreme 100','Arcade','','Optional tournament. Five winning seats are drawn uniformly without replacement among 100 simulated seats. Your random seat wins 20× including entry, or loses the entry. Win 5%, loss 95%. The draw is fixed on entry.'],
+ ['baccarat','Baccarat','Card Games','','Pick the hand closest to 9, or a tie. Aces count 1, tens and faces 0. Only the last digit counts. Third cards are automatic. Player returns 2×, Banker 1.95×, Tie 9×. A tie returns other entries.'],
+ ['roulette','European Roulette','Arcade','','Pick a number from 0 to 36 for a 36× return, or a colour or parity for 2×. Zero loses all colour and parity picks. One independent spin per round.']
 ]
+const tables = require('./tables.cjs')
 const pack = require('./pack.cjs')
 const games = Object.fromEntries(rows.map(([id,name,category,icon,help,art])=>[id,{id,name,category,icon,help,art}]))
 const shuffle = items => {
@@ -67,6 +71,7 @@ function fruitBoard(){
 }
 function init(id){
  if(id==='aviator-spribe')return require('./flight.cjs').create()
+ if(tables.supports(id))return tables.init(id)
  if(pack.supports(id))return pack.init(id)
  switch(id){
   case 'flight': return {level:0}
@@ -99,6 +104,7 @@ function init(id){
 }
 function view(id,s,done){
  if(s.engine==='sky1')return require('./flight.cjs').view(s)
+ if(tables.supports(id))return tables.view(id,s,done)
  if(pack.supports(id))return pack.view(id,s,done)
  const {mines,deck,...rest}=s
  if(id==='memory') return {...rest,board:deck.map((v,i)=>s.open.includes(i)||s.matched.includes(i)?v:null)}
@@ -112,6 +118,7 @@ function requireChoice(options,choice){
 }
 function step(id,s,a){
  if(s.engine==='sky1')return require('./flight.cjs').step(s,a)
+ if(tables.supports(id))return tables.step(id,s,a)
  if(pack.supports(id))return pack.step(id,s,a)
  switch(id){
   case 'k3': {

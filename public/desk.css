@@ -196,3 +196,42 @@ body #admin .health{color:#6ed6ac}
 .folded #admin{padding-left:20px}
 #admin [hidden]{display:none!important}
 @media(max-width:760px){#admin .insights{grid-template-columns:minmax(0,1fr)}#admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#admin .stats .panel{margin:0}#admin .stats{margin-bottom:14px}#admin .panel{padding:14px}#admin .admin-nav{top:55px}#admin .bars small{font-size:9px}}
+
+/* Operations console */
+body #admin{font-family:Inter,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+body #admin .section-intro span{font-size:10px;letter-spacing:.14em;color:#e6ba7c;text-transform:uppercase}
+#admin .section-intro h1{margin:6px 0 10px}
+#admin .insights{gap:15px;align-items:stretch}
+#admin .insights>.panel{margin:0;border-radius:14px}
+#admin .insights .panel h2{font-size:17px;letter-spacing:-.02em}
+body #admin .stats .panel{border:1px solid #383944;background:#191a21;position:relative;overflow:hidden;color:#c1c6d6;font-weight:550}
+body #admin .stats .panel:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:#ff516b}
+body #admin .stats .panel:nth-child(even):before{background:#e3b172}
+body #admin .stats .panel strong{color:#fff;font-size:28px;font-weight:750}
+#admin .chart-top{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#admin .chart-top h2{margin:0}
+#admin .chart-top button{font-size:12px;color:#a9adc0;padding:7px 9px;border:0;background:transparent}
+#admin .chart-top button[aria-pressed=true]{background:#39313a;color:#ffd79b}
+#admin .trend{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-height:164px;align-items:end;background:repeating-linear-gradient(0deg,transparent 0 35px,#ffffff0f 35px 36px);margin:12px 0}
+#admin .trend button{display:grid;justify-items:center;gap:6px;padding:3px 0;background:none;min-width:0;border:0;font-size:11px;font-weight:600}
+#admin .trend button small{font-size:10px;white-space:nowrap}
+#admin .trend i{background:#a73754;border-radius:5px 5px 0 0;width:min(68%,34px);min-width:9px}
+#admin .trend button[aria-pressed=true] i,#admin .trend button:hover i{background:#ff516a}
+.day-report{color:#d1ced9;font-size:13px}
+.distribution{display:flex;align-items:center;justify-content:space-around;gap:18px;margin:30px 0;flex-wrap:wrap}
+.ring{display:flex;align-items:center;justify-content:center;flex-direction:column;background:radial-gradient(circle,#18191f 54%,transparent 55%),conic-gradient(#65debe var(--pct),#7c344b 0);width:clamp(100px,10vw,135px);aspect-ratio:1;border-radius:50%}
+.ring strong{font-size:22px}
+.counts{display:grid;gap:12px;min-width:106px;font-size:13px;width:42%}
+.counts span,.health-board p{display:flex;gap:8px;justify-content:space-between}
+.counts span:first-child{color:#73eacd}
+.counts span:nth-child(2){color:#ff8a9e}
+.health-board p{color:#abafbf;padding:8px 0;margin:0;border-bottom:1px solid #ffffff10;font-size:14px}
+.health-board b{color:#f3f5ff;font-weight:600}
+.health-board a{color:#ffcf92}
+.ranking{display:grid;grid-template-columns:1fr auto;gap:5px;padding:6px 0;font-size:13px}
+.ranking i{grid-column:1/-1;height:4px;border-radius:2px;background:#e6b168}
+.ranking:hover i{background:#ff516a}
+#admin .responsive-table th{background:#24242e;letter-spacing:.03em}
+#admin .responsive-table tr:hover td{background:#282631}
+#admin .responsive-table td{vertical-align:middle}
+@media(max-width:600px){#admin .insights>.panel{padding:13px}#admin .chart-top h2{font-size:15px}#admin .distribution{margin-block:14px}}

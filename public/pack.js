@@ -1,5 +1,5 @@
 // Pure rendering. The authenticated server supplies every playable outcome.
-function packBoard(id,s,active){
+function packBoard(id,s,active,entered){
  const scene=(theme,board,label,controls='')=>[
   '<div class="playfield '+theme+'">'+board+'<div class="field-label">'+esc(label)+'</div></div>',controls]
  const deck=cards=>'<div class="fan">'+cards.map((c,i)=>{
@@ -17,7 +17,7 @@ function packBoard(id,s,active){
   }
   case 'patti-duel':case 'open-cards':{
    const open=id==='open-cards',names=open?['Top','Bottom']:['Red','Blue']
-   return scene(open?'study':'redblue',s.hands.map((h,i)=>'<div class="rowhand"><b>'+names[i]+'</b>'+deck(h)+'<strong>'+esc(s.labels?.[i])+'</strong></div>').join(''),s.labels?s.winner===2?'Level hands':names[s.winner]+' wins':open?'Find the stronger hand':'Choose a seat',opt(...names))
+   return scene(open?'study table-study':'redblue table-match',s.hands.map((h,i)=>'<div class="rowhand"><b>'+names[i]+'</b>'+deck(h)+'<strong>'+esc(s.labels?.[i])+'</strong></div>').join(''),s.labels?s.winner===2?'Level hands':names[s.winner]+' wins':open?'Find the stronger hand':'Choose a seat',opt(...names))
   }
   case 'blackjack':
    return scene('felt','<strong>Dealer '+(s.dealerTotal??'')+'</strong>'+deck(s.dealer)+deck(s.hand),
@@ -27,30 +27,51 @@ function packBoard(id,s,active){
    const dealing=!s.seen&&!s.winners
    const table='<div class="host-film"><video muted playsinline preload="metadata" poster="/card-studio/poster.jpg" src="/card-studio/dealer.mp4"></video><span>Simulated · recorded</span></div>'+
     '<div class="seats">'+seats.join('')+'</div>'
-   return scene('patti'+(dealing?' dealing':''),table,s.folded?'You folded':s.winners?'Best hand · '+s.labels[s.winners[0]]:s.seen?'Your cards · Choose Show or Fold':'Teen Patti · Four seats',moves(s.seen?['Show','Fold']:['Peek','Show']))
+   return scene('patti'+(dealing?' dealing':''),table,s.folded?'You folded':s.winners?s.winners.map(i=>['You','Ravi','Sneha','Arjun'][i]).join(' + ')+' · '+s.labels[s.winners[0]]:s.seen?'Your cards · Choose Show or Fold':'Teen Patti · Four seats',moves(s.seen?['Show','Fold']:['Peek','Show']))
   }
+
+  case 'extreme':{
+   const seat=entered?s.seat:0
+   const board=range(100,1).map(i=>`<i class="${i===seat?'mine ':''}${s.winners?.includes(i)?'win':''}">${i}</i>`).join('')
+   return scene('draw-room',`<div class="odds-line"><b>5% win</b>100 seats<b>95% loss</b></div><div class="seats100">${board}</div>`,
+   s.winners?'Winners · '+s.winners.join(' / '):seat?'Seat '+seat+' · Draw locked':'Five winners · 20× return',move('Reveal','Reveal all five'))
+  }
+  case 'baccarat':{
+   const hand=(label,cards,pts)=>`<div class="bank-hand"><b>${label} <em>${pts??'–'}</em></b>${deck(cards||[null,null])}</div>`
+   return scene('punto',hand('Player',s.player,s.p)+'<small>PUNTO BANCO</small>'+hand('Banker',s.banker,s.b),s.result? s.result+' · '+s.p+' : '+s.b:'Closest to nine',move('Player','Player 2×')+move('Tie','Tie 9×')+move('Banker','Banker 1.95×'))
+  }
+  case 'roulette':{
+   const ring=[0,32,15,19,4,21,2,25,17,34,6,27,13,36,11,30,8,23,10,5,24,16,33,1,20,14,31,9,22,18,29,7,28,12,35,3,26]
+   const grid=active?'<div class="number-felt">'+ring.slice().sort((a,b)=>a-b).map(x=>ring.indexOf(x)%2?button(x,'data-move="'+x+'"','red-pocket'):move(x)).join('')+'</div>':''
+   return scene('europe',disc(ring,s.number==null?null:ring.indexOf(s.number),id)+grid,s.color?s.number+' · '+s.color:'1 zero · 37 pockets',moves(['Red','Black','Even','Odd']))
+  }
+  case 'spin':return scene('spin-hall',disc(['0',...range(12,1)],s.slot,id),s.result||'Gold 10×  /  Red or black 2×',moves(['Red','Black','Gold']))
+  case 'wheel':return scene('festival',disc(range(6,1),s.slot,id),s.result?'Segment '+s.result:'Six segments · 5×',moves(range(6,1)))
   case 'dragon-tiger':
-   return scene('duel','<div class="duel-row"><div>🐉 Dragon'+deck([s.cards?.[0]])+'</div><b>VS</b><div>🐯 Tiger'+deck([s.cards?.[1]])+'</div></div>',s.result||'High card wins',moves(['Dragon','Tie','Tiger']))
+   return scene('beasts','<div class="duel-row"><div>Dragon'+deck([s.cards?.[0]])+'</div><b>VS</b><div>Tiger'+deck([s.cards?.[1]])+'</div></div>',s.result||'High card wins',moves(['Dragon','Tie','Tiger']))
   case 'slots':{
-   const symbols=['🍒','🍋','🔔','⭐','💎','7️⃣']
-   return scene('reel-game','<div class="reel-box">'+(s.reels||[0,3,4]).map((n,i)=>'<span style="animation-delay:'+i*110+'ms">'+symbols[n]+'</span>').join('')+'</div>',s.reels?['','Triple','Pair','No match'][new Set(s.reels).size]:'Match two or three symbols',move('Spin'))
+   const symbols=[sprite(0),sprite(3),sprite(1),portrait('memory'),portrait('trx'),'<b>7</b>']
+   return scene('reel-game','<strong class="lucky">TRIPLE SEVEN</strong><div class="reel-box">'+(s.reels||[0,5,4]).map((n,i)=>'<span style="animation-delay:'+i*110+'ms">'+symbols[n]+'</span>').join('')+'</div><small>7 7 7 &nbsp; 50× &nbsp; • &nbsp; TRIPLE GEM &nbsp; 20×</small>',s.reels?['','Triple','Pair','No match'][new Set(s.reels).size]:'Match two or three symbols',move('Spin'))
   }
   case 'limbo':
-   return scene('sky',symbol('🚀','rocket'),s.result?s.result.toFixed(2)+'× · Target '+s.target+'×':'Choose your target',[1.5,2,3,5,10,20].map(n=>move(n,n+'×')).join(''))
+   return scene('orbit',`<div class="capsule">${portrait('limbo')}<strong>${s.result?s.result.toFixed(2)+'×':'LIMBO'}</strong></div>`,s.target?'Target '+s.target+'×':'Choose your target',[1.5,2,3,5,10,20].map(n=>move(n,n+'×')).join(''))
   case 'coinflip':
-   return scene('coinfield',symbol(s.face==='Tails'?'🦁':'👑','medallion'),(s.face||'Call the coin')+' · Streak '+s.level,moves(['Heads','Tails'])+bank)
+   return scene('mint',`<div class="minted ${s.face?'flipped':''}">${portrait(s.face==='Tails'?'baccarat':'coinflip')}</div><strong>${s.face||'Heads or tails?'}</strong>`,'Streak '+s.level+' / 8',moves(['Heads','Tails'])+bank)
   case 'vortex':
-   return scene('sky','<div class="rings"></div>'+symbol(s.failed?'✧':mult,'core'),s.failed?'Vortex collapsed':'Depth '+s.level+' / 8',move('Dive')+bank)
+   return scene('wormhole','<div class="nebula">'+portrait('vortex')+'</div><b class="warp">'+(s.failed?'Collapse':mult)+'</b>','Depth '+s.level+' / 8',move('Dive')+bank)
   case 'tower':{
    const floors=range(8).reverse().map(n=>'<div class="floor">'+range(3).map(i=>{
     if(n===s.level&&active)return move(i,'?')
-    const tile=s.path[n]===i?(s.failed&&n===s.level?'💥':'💎'):(1.45**(n+1)).toFixed(2)+'×'
+    const tile=s.path?.[n]===i?portrait(s.failed&&n===s.level?'mines':'trx'):(Math.floor(100*1.45**(n+1))/100).toFixed(2)+'×'
     return '<span>'+tile+'</span>'
    }).join('')+'</div>').join('')
    return scene('towerfield',floors,s.failed?'Trap on floor '+(s.level+1):'Floor '+s.level+' / 8',bank)
   }
-  case 'chicken-road-2':
-   return scene('road','<div class="crossing">'+range(10).map(i=>'<span class="'+(i<s.level?'safe':i===s.level?'chicken':'')+'">'+(i<s.level?'✓':i===s.level?(s.failed?'💥':'🐔'):'🚗')+'</span>').join('')+'</div>',s.failed?'Collision':'Lane '+s.level+' / 10',move('Cross')+bank)
+  case 'chicken-road-2':{
+   const road=range(10).map(i=>`<div class="lane ${i<s.level?'clear':''}">${i===s.level?portrait(s.failed?'mines':id):i<s.level?i+1:'<i class="car" style="animation-delay:-'+(i*.28)+'s"></i>'}</div>`).join('')
+   return scene('freeway','<div class="highway">'+road+'</div>',s.failed?'Collision':'Crossed '+s.level+' of 10 lanes',move('Cross')+bank)
+  }
+
   case 'flight':case 'aviator-spribe':{
    const classic=id==='flight',level=s.level||0,crash=s.crashed||s.failed
    if(!classic){
@@ -70,20 +91,22 @@ function packBoard(id,s,active){
    }
    const plane='<img class="aircraft" src="/art/'+id+'.svg" alt="" style="left:'+(5+level*(classic?9:4.5))+'%;bottom:'+(24+level*(classic?7:3.5))+'%">'
    const choices=classic?move('Climb')+(level?move('Land','Land '+(level+1)+'×'):''):move('Glide')+(level<9?move('Boost'):'')+bank
-   return scene(classic?'sunset':'daylight',crash?symbol('💥'):plane,crash?'Flight ended':classic?(level+1)+'.00×':mult,choices)
+   return scene(classic?'sunset':'daylight',crash?'<strong>Grounded</strong>':plane,crash?'Flight ended':classic?(level+1)+'.00×':mult,choices)
   }
-  case 'k3':case '5d':{
-   const dice=id==='k3'
-   const row=(dice?s.dice||[2,4,5]:s.digits||[5,8,1,6,3]).map((v,i)=>'<span style="animation-delay:'+i*65+'ms">'+(dice?'⚀⚁⚂⚃⚄⚅'[v-1]:v)+'</span>').join('')
-   return scene('felt','<div class="'+(dice?'cubes':'globe')+'">'+row+'</div>',dice?(s.dice?'Sum '+s.dice.reduce((a,b)=>a+b):'Choose a sum'):'Pick a digit in the draw',moves(dice?range(16,3):range(10)))
-  }
+
+  case 'k3':
+   return scene('dice-tray','<div class="cubes">'+(s.dice||[2,4,5]).map(dieFace).join('')+'</div>',s.dice?'Sum '+s.dice.reduce((a,b)=>a+b):'Choose a sum · 3 to 18',moves(range(16,3)))
+  case '5d':
+   return scene('draw-machine','<small>FIVE BALL DRAW</small><div class="globe">'+(s.digits||[5,8,1,6,3]).map((v,i)=>'<span style="animation-delay:'+i*100+'ms">'+v+'</span>').join('')+'</div>','Pick one digit in the draw',moves(range(10)))
   case 'cricket':
-   return scene('pitch','<div class="innings"><b>'+s.runs+'<small> / 14</small></b><div>'+range(6).map(i=>'<i class="'+(i<s.balls?'bowled':'')+'"></i>').join('')+'</div><strong>'+(s.last===undefined?'First delivery':s.last===-1?'Wicket':s.last+' runs')+'</strong></div><span class="delivery"></span>',s.runs+'/'+s.wickets+' · '+s.balls+'/6 balls · Target 14',opt('Defend','Drive','Loft'))
+   return scene('crease',stadium(s),s.last==null?'Choose your first shot':s.last<0?'Wicket':s.last+' runs',opt('Defend','Drive','Loft'))
   case 'fishing':
-   return scene('ocean','<div class="shoal">'+range(3).map((i)=>'<span>'+(s.fish===undefined?['🐠','🐟','🐡'][i]:s.fish===i?'🐟':s.lane===i?'🫧':'≈')+'</span>').join('')+'</div>','Cast into a lane',opt('Left','Center','Right'))
-  case 'mines':case 'plinko':case 'spin':{
-   const [board,actions]=renderBoard(id,s,active)
-   return scene({mines:'cavern',plinko:'sky',spin:'felt'}[id],board,id==='mines'?s.open.length+' safe tiles':id==='spin'?'Red · Black · Gold':'Eight rows of pegs',actions)
+   return scene('reef','<div class="shoal">'+range(3).map((i)=>`<div class="${s.lane===i?'cast':''}">${s.fish===undefined||s.fish===i?portrait('fishing'):'<i class="bubbles"></i>'}<b>${['Left','Centre','Right'][i]}</b></div>`).join('')+'</div>',s.fish==null?'Cast into a lane':s.fish===s.lane?'Catch landed':'Missed the catch',opt('Left','Centre','Right'))
+  case 'mines':
+   return scene('gemvault',tileGrid(range(25).map(i=>({art:s.mines?.includes(i)?portrait('mines'):s.open?.includes(i)?portrait('trx'):'<i class="bevel"></i>',cls:s.mines?.includes(i)?'danger':s.open?.includes(i)?'revealed':''})),5,selection),s.open.length+' safe · 4 mines',s.open.length?move('Collect','Collect '+(1+s.open.length)+'×'):'')
+  case 'plinko':{
+   const pegs=range(9).map(row=>'<div class="peg-row">'+range(7+row).map((_,i)=>'<span class="peg '+(s.path?.[row]===i?'hit':'')+'" style="animation-delay:'+row*110+'ms"></span>').join('')+'</div>').join('')
+   return scene('dropzone','<div class="plinko">'+pegs+'<div class="buckets">'+range(15).map(i=>`<b class="${s.slot===i?'landed':''}">${i<=4||i>=11?4:i===6||i===9?2:0}</b>`).join('')+'</div></div>',s.slot==null?'Choose a lane · 8 bounces':'Slot '+s.slot,[3,4,5].map((i,n)=>move(i,'Lane '+(n+1))).join(''))
   }
  }
 }

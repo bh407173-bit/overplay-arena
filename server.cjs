@@ -52,6 +52,9 @@ async function change(c,id,user,delta,reason){
  if(!row)fail('Insufficient points.',409)
  await c.query('INSERT INTO ledger(id,player,delta,balance,reason) VALUES($1,$2,$3,$4,$5)',[id,user,delta,row.pts,reason])
 }
+async function logDraw(c,id,state,guest){
+ await c.query('INSERT INTO extreme_draws(id,guest,seat,winners,commitment,nonce) VALUES($1,$2,$3,$4,$5,$6)',[id,guest,state.seat,state.winners,state.commit,state.nonce])
+}
 const active='enabled AND (starts IS NULL OR starts<=now()) AND (ends IS NULL OR ends>now())'
 const roundView=r=>({id:r.id,game:r.game,template:r.template,stake:r.stake||100,state:view(r.template,r.state,r.done),done:r.done,won:r.won,corrected:r.corrected,reward:r.reward,version:r.version,expiresAt:r.state.engine?null:r.expires_at})
 const signupAttempts=new Map()
@@ -177,16 +180,7 @@ function appFor(surface,port){
   try{const m=await db(c=>one(c,'SELECT mime,data FROM media WHERE id=$1',[uuid(q.params.id)]));if(!m)return r.sendStatus(404);r.set('Cache-Control','public,max-age=31536000,immutable');r.type(m.mime).send(Buffer.from(m.data))}catch(e){next(e)}
  })
  if(surface==='player'){
-  route('post','/register',async(c,req)=>transaction(c,async()=>{
-   const name=username(req.body.username)
-   if(['admin','game_change','arena_admin'].includes(name)||name===process.env.ADMIN_USERNAME?.toLowerCase())fail('Username unavailable.',409)
-   const id=randomUUID()
-   const created=await one(c,"INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,'player') ON CONFLICT DO NOTHING RETURNING id",[id,name,await bcrypt.hash(password(req.body.password),12)])
-   if(!created)fail('Username unavailable.',409)
-   await change(c,randomUUID(),id,1000,'Practice starter points')
-   await audit(c,created,'player.register',{})
-   await publish(c,'analytics')
-  }))
+  route('post','/register',()=>fail('Only authorized staff can create player accounts.',403))
   route('post','/refill',async(c,q,r,u)=>transaction(c,async()=>{
    const row=await one(c,'SELECT pts FROM players WHERE id=$1 FOR UPDATE',[u.id])
    if(row.pts>=100)fail('Refill available below 100 PTS.',409)
@@ -221,6 +215,7 @@ function appFor(surface,port){
      if(!(['winner','toss'].includes(challenge.kind)?['home','away']:['yes','no']).includes(b.side))fail('Invalid selection.')
      const previous=d.picks.get(challenge.id)
      if(previous){previous.side=b.side;return {pts:d.pts}}
+     if(d.drawing)fail('Draw in progress.',409)
      const n=amount(b.stake,10000)
      if(n<100||n>d.pts)fail('Not enough demo PTS.',409)
      d.pts-=n
@@ -229,6 +224,7 @@ function appFor(surface,port){
     }
     const g=await one(c,'SELECT template FROM catalog WHERE id=$1 AND '+active,[b.game])
     if(!g)fail('Game unavailable.')
+    if(d.drawing)fail('Draw in progress.',409)
     if(d.requests.has(id))return reply(d.requests.get(id))
     const existing=[...d.rounds.values()].find(x=>x.game===b.game&&!x.done)
     if(existing)return reply(existing)
@@ -236,6 +232,11 @@ function appFor(surface,port){
     const stake=g.template==='aviator-spribe'?amount(b.stake??100,10000):100
     if(stake<100||stake>d.pts)fail('Not enough demo PTS. Refresh for a new demo.',409)
     const row={stake,id:randomUUID(),game:b.game,template:g.template,state:init(g.template),version:0,done:false,reward:0}
+    if(g.template==='extreme'){
+     if(d.drawing)fail('Draw in progress.',409)
+     d.drawing=true
+     try{await logDraw(c,row.id,row.state,true)}finally{d.drawing=false}
+    }
     d.pts-=stake
     d.rounds.set(row.id,row);d.requests.set(id,row)
     return reply(row)
@@ -278,7 +279,7 @@ function appFor(surface,port){
   }
   setInterval(()=>db(expireFlights).catch(e=>console.error(json({event:'flight_sweep',code:e.code}))),1500).unref()
   route('get','/game/:id',async(c,q,r,u)=>{
-   const game=await one(c,'SELECT * FROM catalog WHERE id=$1 AND '+active,[q.params.id])
+   const game=await one(c,"SELECT * FROM catalog WHERE id=$1 AND (("+active+") OR (template='extreme' AND EXISTS(SELECT 1 FROM rounds WHERE game=$1 AND player=$2 AND NOT done)))",[q.params.id,u?.id||null])
    if(!game)fail('Game unavailable.',404)
    if(u&&game.template==='aviator-spribe')await expireFlights(c)
    if(u)await c.query("UPDATE rounds SET done=true,won=false,version=version+1,events=events||jsonb_build_array(jsonb_build_object('expired',true)) WHERE player=$1 AND game=$2 AND NOT done AND expires_at<=now() AND NOT (state ? 'engine')",[u.id,game.id])
@@ -301,7 +302,8 @@ function appFor(surface,port){
    if(stake<100)fail("Minimum 100 PTS.")
    await change(c,id,u.id,-stake,'Play '+game.name)
    const initial=init(game.template)
-   const expiry=timed?new Date(initial.launch+initial.lifetime):game.duration_seconds?new Date(Date.now()+game.duration_seconds*1000):null
+   if(game.template==='extreme')await logDraw(c,id,initial,false)
+   const expiry=game.template==='extreme'?null:timed?new Date(initial.launch+initial.lifetime):game.duration_seconds?new Date(Date.now()+game.duration_seconds*1000):null
    const round=await one(c,"INSERT INTO rounds(id,player,game,template,stake,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",[id,u.id,game.id,game.template,stake,json(initial),expiry])
    await publish(c,'player:'+u.id)
    await publish(c,'analytics')
@@ -370,10 +372,15 @@ function appFor(surface,port){
     live:await one(c,"SELECT count(*)::int online,count(distinct player)::int active FROM sessions WHERE surface='player' AND last_seen>now()-interval '5 minutes' AND expires>now()"),
     daily:(await c.query("SELECT series.d::date::text AS day,count(r.id)::int plays,count(distinct r.player)::int people FROM generate_series(current_date-6,current_date,interval '1 day') AS series(d) LEFT JOIN rounds r ON r.at>=series.d AND r.at<series.d+interval '1 day' GROUP BY series.d ORDER BY series.d")).rows,
     games:(await c.query('SELECT game,count(*)::int plays FROM rounds GROUP BY game ORDER BY plays DESC LIMIT 6')).rows,
+    results:await one(c,'SELECT count(*) FILTER(WHERE won)::int wins,count(*) FILTER(WHERE won=false)::int losses,count(*) FILTER(WHERE done AND won IS NULL)::int returns,count(*) FILTER(WHERE NOT done)::int running FROM rounds'),
+    extreme:await one(c,'SELECT count(*)::int draws,count(*) FILTER (WHERE seat=ANY(winners))::int hits,count(*) FILTER (WHERE guest)::int guests FROM extreme_draws'),
+    health:await one(c,"SELECT now() db_time, (SELECT count(*)::int FROM ledger) ledger_rows"),
+    uptime:Math.round(process.uptime()),memory:Math.round(process.memoryUsage().rss/1048576),
     incidents:u.role==='admin'?(await c.query('SELECT * FROM incidents ORDER BY id DESC LIMIT 50')).rows:[]
    },
    totals:await one(c,'SELECT (SELECT count(*) FROM players WHERE role=\'player\') players,(SELECT count(*) FROM rounds WHERE done) rounds,(SELECT coalesce(sum(pts),0) FROM players) points'),
    settings:Object.fromEntries((await c.query('SELECT * FROM settings')).rows.map(x=>[x.key,x.value])),
+   ledger:u.role==='admin'?(await c.query('SELECT l.at,l.id,l.delta,l.balance,l.reason,p.username FROM ledger l JOIN players p ON p.id=l.player ORDER BY l.at DESC LIMIT 150')).rows:[],
    logs:u.role==='admin'?(await c.query('SELECT a.*,p.username FROM activity a JOIN players p ON p.id=a.actor ORDER BY a.id DESC LIMIT 70')).rows:[],
    loginHistory:u.role==='admin'?(await c.query('SELECT l.at,l.surface,p.username FROM login_history l JOIN players p ON p.id=l.player ORDER BY l.id DESC LIMIT 70')).rows:[],
    rounds:(await c.query('SELECT r.id,r.at,r.game,r.done,r.won,r.stake,r.reward,r.corrected,r.version,p.username FROM rounds r JOIN players p ON p.id=r.player ORDER BY r.at DESC LIMIT 70')).rows
@@ -425,7 +432,7 @@ function appFor(surface,port){
    const {id,template,enabled,position,starts,ends,art,duration}=q.body
    if(typeof id!=='string'||!/^[a-z0-9-]{1,40}$/.test(id)||!Object.hasOwn(games,template)||!Number.isInteger(position))fail('Invalid game configuration.')
    const start=starts?iso(starts):null,end=ends?iso(ends):null
-   const seconds=duration?amount(duration,86400):null
+   const seconds=template==='extreme'?null:duration?amount(duration,86400):null
    if(seconds&&seconds<10)fail('Round duration must be at least 10 seconds.')
    if(start&&end&&start>=end)fail('End must follow start.')
    if(art&&!/^\/media\/[0-9a-f-]{36}$/.test(art))fail('Upload an image first.')
@@ -438,6 +445,12 @@ function appFor(surface,port){
    await audit(c,u,'catalog.save',{id})
    await publish(c,'lobby')
   }) ,'games')
+  route('post','/difficulty',async(c,q,r,u)=>transaction(c,async()=>{
+   if(typeof q.body.enabled!=='boolean')fail('Choose on or off.')
+   await c.query("UPDATE catalog SET enabled=$1 WHERE template='extreme'",[q.body.enabled])
+   await audit(c,u,'difficulty.availability',{enabled:q.body.enabled})
+   await publish(c,'lobby')
+  }),'games')
   route('post','/settings',async(c,q,r,u)=>transaction(c,async()=>{
    const {maintenance,announcement,banners}=q.body
    if(typeof announcement!=='string'||announcement.length>500||!Array.isArray(banners)||banners.length>6)fail('Invalid lobby settings.')

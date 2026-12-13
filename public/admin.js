@@ -284,13 +284,42 @@ app.onclick=async e=>{
 }
 
 function wallet(d){return d.user.role==='operator'?'<p>Assigned players · '+d.players.length+'</p>':''}
+let analyticsMetric='plays',selectedDay=6
 function analytics(d){
  const a=d.analytics
  if(!a)return ''
- const max=Math.max(...a.daily.map(x=>x.plays),1)
- return `<div class="insights"><section class="panel"><h2>Activity · 7 days</h2><div class="bars">${a.daily.map(x=>`<div><b>${x.plays}</b><i style="height:${Math.max(2,x.plays*100/max)}px"></i><small>${x.day.slice(5)}</small></div>`).join('')}</div><small>Rounds per day · ${a.daily.at(-1).people} players today</small></section>
- <section class="panel"><h2>Most played</h2>${a.games.map(x=>`<div class="leader"><span>${esc(d.games.find(g=>g.id===x.game)?.name||x.game)}</span><b>${x.plays}</b></div>`).join('')||'<small>No recorded rounds.</small>'}</section></div>`
+ const r=a.results,settled=r.wins+r.losses,rate=settled?Math.round(100*r.wins/settled):0
+ const top=Math.max(1,...a.games.map(g=>g.plays)),max=Math.max(...a.daily.map(x=>x[analyticsMetric]),1)
+ const day=a.daily[selectedDay]
+ return `<div class="insights">
+ <section class="panel"><div class="chart-top"><h2>Last 7 days</h2><div>${['plays','people'].map(m=>chip(m==='plays'?'Rounds':'Players','metric',m,m===analyticsMetric)).join('')}</div></div>
+ <div class="trend">${a.daily.map((x,i)=>`<button type="button" data-day="${i}" aria-label="Inspect ${x.day}" aria-pressed="${selectedDay===i}"><b>${x[analyticsMetric]}</b><i style="height:${Math.max(3,x[analyticsMetric]*100/max)}px"></i><small>${esc(x.day.slice(5))}</small></button>`).join('')}</div>
+ <div class="day-report">${esc(day.day)} &nbsp; · &nbsp; ${day.plays} rounds / ${day.people} players</div></section>
+ <section class="panel"><h2>Round outcomes</h2><div class="distribution"><div class="ring" style="--pct:${rate}%"><strong>${settled?rate+'%':'—'}</strong><small>Win rate</small></div><div class="counts">${Object.entries({Wins:r.wins,Losses:r.losses,Returned:r.returns,Running:r.running}).map(([label,n])=>`<span>${label}<b>${n}</b></span>`).join('')}</div></div><small>Win rate excludes returns and open rounds.</small></section>
+ <section class="panel"><h2>Most played</h2>${a.games.map(x=>`<a class="ranking" href="#results" data-rank="${esc(x.game)}"><span>${esc(d.games.find(g=>g.id===x.game)?.name||x.game)}</span><b>${x.plays}</b><i style="width:${x.plays*100/top}%"></i></a>`).join('')||'<small>No account rounds yet.</small>'}</section>
+ <section class="panel health-board"><h2>System health</h2><p>API uptime <b>${Math.floor(a.uptime/3600)}h ${Math.floor(a.uptime%3600/60)}m</b></p><p>Resident memory <b>${a.memory} MB</b></p><p>Database clock <b>${new Date(a.health.db_time).toLocaleTimeString()}</b></p><p>Ledger entries <b>${a.health.ledger_rows}</b></p><p>Extreme 100 <a href="#simulation">${a.extreme.draws} draws ›</a></p></section>
+ </div>`
 }
+function simulations(d){
+ const x=d.analytics.extreme
+ return `<div class="section-intro"><span>Practice modes</span><h1>Simulation settings</h1></div><div class="insights">
+ ${form('Extreme 100','/difficulty','<p>Five winning seats per 100. Each seat has a 5% chance to win and a 95% chance to lose. One seat represents the entrant.</p>'+select('New entries on all Extreme tables','enabled',[['on','Available'],['off','Paused']],d.games.find(x=>x.id==='extreme')?.enabled?'on':'off')+'<small>Pausing affects new entries. It cannot alter a locked draw.</small>','Save availability')}
+ <section class="panel health-board"><h2>Draw verification</h2><p>Total draws <b>${x.draws}</b></p><p>Guest draws <b>${x.guests}</b></p><p>Winning seats <b>${x.draws*5} / ${x.draws*100}</b></p><p>Entrant wins <b>${x.hits}</b></p><p>Observed win rate <b>${x.draws?(x.hits*100/x.draws).toFixed(2)+'%':'—'}</b></p><small>Each draw is committed on entry. The observed rate can fluctuate.</small></section>
+ </div>`
+}
+let resultFilter=''
+app.addEventListener('click',event=>{
+ const el=event.target.closest('button,a')
+ if(!el)return
+ const {metric,day,rank}=el.dataset
+ if(rank)resultFilter=rank
+ if(metric||day!=null){
+  if(metric)analyticsMetric=metric
+  if(day!=null)selectedDay=Number(day)
+  app.querySelector('.insights').outerHTML=analytics(dashboard)
+ }
+})
+
 function directory(users){
  return `<section class="panel directory"><h2>Directory · ${users.length}</h2>
  ${fieldPair(input('Search username, ID or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
@@ -325,7 +354,7 @@ function filterList(){
 function paint(){
  logout.hidden=false
  const d=dashboard,owner=d.user.role==='admin',manager=d.user.role==='game_change'
- const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Results']:[]),...(owner?['Staff','Lobby','Logs']:[])]
+ const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Results','Simulation']:[]),...(owner?['Ledger','Staff','Lobby','Logs']:[])]
  const desired=(location.hash||'#dashboard').slice(1)
  const tab=tabs.some(x=>x.toLowerCase()===desired)?desired:'dashboard'
  let content=''
@@ -349,6 +378,10 @@ function paint(){
  }else if(tab==='lobby'&&owner){
   const banners=d.settings.banners||[]
   content=`<h1>Lobby settings</h1><details class="panel"><summary>Demo sessions</summary><p>Reset temporary practice points and rounds on all guest devices. Registered accounts are unaffected.</p>${chip('Reset all demos','reset-demo','1')}</details>${form('Announcements and carousel','/settings',input('Brand','brand','text',d.settings.brand||'OverPlay Arena')+check('Maintenance mode','maintenance',d.settings.maintenance)+input('Announcement','announcement','text',d.settings.announcement||'',true)+range(3).map(i=>{const b=banners[i]||{};return `<fieldset><legend>Banner ${i+1}</legend>${input('Title','title'+i,'text',b.title||'',true)}${input('Subtitle','subtitle'+i,'text',b.subtitle||'',true)}${select('Game','game'+i,d.games.map(g=>[g.id,g.name]),b.game)}<input name="art${i}" type="hidden" value="${attr(b.art||'')}"><label>Banner image<input type="file" name="banner${i}" accept="image/png,image/jpeg,image/webp"></label></fieldset>`}).join(''))}`
+ }else if(tab==='simulation'){
+  content=simulations(d)
+ }else if(tab==='ledger'&&owner){
+  content=`<h1>Practice point ledger</h1><section class="panel"><h2>Latest 150 entries</h2>${table(['Time','Player','Reason','Change','Balance','Transaction ID'],d.ledger.map(x=>[date(x.at),x.username,x.reason,(x.delta>0?'+':'')+x.delta,x.balance,x.id]))}</section>`
  }else if(tab==='results'){
   content=`<h1>Game sessions</h1><div class="panel"><p>Read only · Game outcomes are calculated by the server.</p>${table(['Time','Game','Player','Entry','Result','Return','Round ID'],d.rounds.map(r=>[date(r.at),r.game,r.username,r.stake,!r.done?'Active':r.won===null?'Returned':r.won?'Won':'Lost',r.reward,r.id]))}</div>`
  }else if(tab==='logs'&&owner){
@@ -358,7 +391,7 @@ function paint(){
   if(owner)shortcuts.push(['Staff','Staff management','Create sub-admins and Game Change accounts'])
   if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players',owner?'Create players and review activity':'Set up a player account'])
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Inspect recent game sessions'])
-  content=`<h1>Overview</h1>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
+  content=`<div class="section-intro"><span>Operations / Dashboard</span><h1>Overview</h1></div>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
   ${d.totals?`<div class="stats">${Object.entries({Players:d.totals.players,Rounds:d.totals.rounds,'Active · 5 min':d.analytics.live.active,'Sessions · 5 min':d.analytics.live.online}).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
   ${d.analytics?'<small class="health">● API responding &nbsp; · &nbsp; Database connected</small>':''}${analytics(d)}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
@@ -378,6 +411,8 @@ function paint(){
   field.type='search';field.placeholder='Search records';field.setAttribute('aria-label','Search records')
   field.oninput=()=>t.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(field.value.toLowerCase()))
   if(!t.closest('.transfer-list'))t.before(field)
+  if(tab==='results')field.addEventListener('input',()=>{resultFilter=field.value})
+  if(tab==='results'&&resultFilter){field.value=resultFilter;field.oninput()}
  })
  listPage=0;filterList()
  preview()
@@ -430,6 +465,7 @@ app.onsubmit=async e=>{
   }
   if((endpoint==='/ball'&&b.correct||endpoint==='/toss')&&!confirm('Apply this score and settle affected predictions?'))return
   if(endpoint==='/catalog'){b.enabled=b.enabled==='on';b.art=await upload(b.image)||b.art;delete b.image}
+  if(endpoint==='/difficulty')b.enabled=b.enabled==='on'
   if(endpoint==='/settings'){
    b.maintenance=b.maintenance==='on'
    b.banners=[]
@@ -445,7 +481,7 @@ app.onsubmit=async e=>{
  finally{submit.disabled=false}
 }
 logout.onclick=async()=>{await api('/logout',{});login()}
-window.onhashchange=()=>{if(dashboard)paint()}
+window.onhashchange=()=>{if(location.hash!=='#results')resultFilter='';if(dashboard)paint()}
 load().catch(e=>app.innerHTML=`<p class="error">${esc(e.message)}</p>`)
 
 const updates=io()
@@ -463,15 +499,15 @@ app.addEventListener('click',e=>{if(e.target.closest('[data-runs]'))e.target.for
 document.querySelector('#fold').onclick=()=>document.body.classList.toggle('folded')
 let refreshTimer
 function queueStats(){
- if(!dashboard||!['','#dashboard','#results'].includes(location.hash))return
+ if(!dashboard||!['','#dashboard','#results','#simulation','#ledger'].includes(location.hash))return
  clearTimeout(refreshTimer)
  refreshTimer=setTimeout(async()=>{
-  if(!dashboard||!['','#dashboard','#results'].includes(location.hash)||app.querySelector('form:focus-within,form[data-dirty],input:focus,details[open]'))return
+  if(!dashboard||!['','#dashboard','#results','#simulation','#ledger'].includes(location.hash)||app.querySelector('form:focus-within,form[data-dirty],input:focus,details[open]'))return
   try{
    const next=await api('/dashboard')
    if(next.user.id!==dashboard?.user.id)return
    dashboard=next
-   if(['','#dashboard','#results'].includes(location.hash)&&!app.querySelector('input:focus,details[open]'))paint()
+   if(['','#dashboard','#results','#simulation','#ledger'].includes(location.hash)&&!app.querySelector('input:focus,details[open]'))paint()
   }catch(e){if(e.status===401)login()}
  },800)
 }
