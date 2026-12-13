@@ -115,3 +115,31 @@ main:has(.patti) .game-title button{padding:4px 8px;font-size:13px}
 .game-area .pilot-controls .accelerate{grid-column:1/-1;background:#26354b;color:white;min-height:46px;font-size:14px}
 .pilot-result{display:block;text-align:center;margin-top:10px;color:#ffdf98}
 .game-area .pilot-controls button:enabled:active{transform:scale(.97)}
+body.arena-exchange:has(.sky-room){background:#0b101b;color:#eef4ff}
+body:has(.sky-room) #main .breadcrumb{color:#a5b4cc}
+body:has(.sky-room) #main .game-title{margin:6px 0 12px}
+body:has(.sky-room) #main .game-title h1{color:#fff;font:italic 850 24px system-ui;letter-spacing:-.9px}
+#main .sky-room .game-area{background:#171e2e;border:1px solid #303a50;padding:10px;box-shadow:0 12px 28px #0003;border-radius:21px;position:relative}
+#main .sky-room .stage{padding:0;margin:0;min-height:0;width:100%}
+#main .sky-room .runway{min-height:clamp(235px,37svh,380px);background:radial-gradient(ellipse at 80% 72%,#ff995b 0%,transparent 33%),linear-gradient(#07112b,#262653 35%,#905074 55%,#fa8369 70%);border-radius:14px}
+#main .sky-room .eyebrow{position:absolute;top:25px;left:23px;z-index:2;font-size:10px;letter-spacing:.06em;margin:0}
+#main .sky-room .altitude{top:14px;right:13px;font-size:10px;letter-spacing:.07em}
+#main .sky-room .field-label{top:16%;font:900 clamp(44px,13vw,74px)/1 system-ui;letter-spacing:-.055em;text-shadow:0 4px 24px #090c27}
+#main .sky-room .down .field-label{font-size:32px}
+.flight-meter{position:absolute;bottom:12px;width:90%;display:flex;gap:4px}
+.flight-meter i{height:4px;background:#ffffff35;flex:1;border-radius:3px}
+.flight-meter .lit{background:#ffcf80;box-shadow:0 0 9px #ff945e77}
+#main .sky-room .pilot-controls{margin-top:10px;gap:9px}
+#main .sky-room .pilot-controls button:not(.accelerate){min-height:92px;border-radius:13px;gap:1px;font-weight:800;letter-spacing:-.02em}
+#main .sky-room .pilot-controls .cashout:disabled{background:linear-gradient(#553f30,#392d2c);border:1px solid #876044;color:#ffcb89}
+#main .sky-room aside .panel{background:#141b2a;border:1px solid #293447;color:white;border-radius:15px;padding:16px}
+#main .sky-room aside :is(p,small){color:#b6c3d9}
+#main .sky-room aside h2{color:white;font-size:16px}
+#main .sky-room .jet{animation:jet-arrive .6s ease-out both}
+@keyframes jet-arrive{from{translate:-16% 9%}}
+@media(prefers-reduced-motion:reduce){#main .sky-room .jet{animation:none}}
+#main .sky-room .game-area,#main .sky-room aside .panel:first-child{margin-block:0}
+#main .sky-room{align-items:start}
+#main .sky-room #clock{order:5;display:block;color:#c5d0e1;margin-top:6px}
+#main .sky-room .pilot-result{margin:8px 0 0}
+body:has(.sky-room) #main .game-title h1{margin:5px 0}

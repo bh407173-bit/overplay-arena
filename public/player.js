@@ -222,7 +222,7 @@ function gamePage(){
  const active=round&&!round.done
  const special=packBoard(game.template,state,active)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
  if(practice&&id==='profile')return '<section class="panel"><h1>Demo · '+me.pts+' PTS</h1><p>Practice only. Refresh clears your session.</p>'+button('Exit demo','data-logout','gold')+'</section>'
@@ -537,6 +537,7 @@ identity().then(routeRender).catch(e=>main.innerHTML=`<p class="error">${esc(e.m
 // Scripted examples stay in the guest board. They never post a move or touch a balance.
 const fruitExample = [0,1,0,2,3, 4,0,2,3,1, 1,3,4,0,2, 2,4,1,3,0, 0,2,3,1,4]
 const samples = {
+ 'aviator-spribe':[5,6,7,8,9,10,0,1,2,3,4].map(level=>({level,factor:Math.floor(1.35**level*100)/100})),
  memory: [[],[1],[1,7],[1,7,8],[1,7,8,3]].map((open,flips)=>({
   board:range(12).map(i=>open.includes(i)?([1,7].includes(i)?0:2):null),
   matched:open.slice(0,flips-flips%2),flips
@@ -568,7 +569,7 @@ setInterval(()=>{
  const frame=(Number(stage.dataset.frame||0)+1)%frames.length
  const selector='.tiles button,.track span,.playing-card,.lanes>div,.big'
  const before=[...stage.querySelectorAll(selector)].map(el=>el.textContent)
- stage.innerHTML=renderBoard(id,frames[frame],false)[0]
+ stage.innerHTML=(id==='aviator-spribe'?packBoard:renderBoard)(id,frames[frame],false)[0]
  stage.dataset.frame=frame
  stage.querySelectorAll(selector).forEach((el,i)=>{
   if(el.textContent!==before[i])el.classList.add('sample-move')

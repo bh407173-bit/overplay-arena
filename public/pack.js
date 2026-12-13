@@ -46,10 +46,19 @@ function packBoard(id,s,active){
   case 'flight':case 'aviator-spribe':{
    const classic=id==='flight',level=s.level||0,crash=s.crashed||s.failed
    if(!classic){
-    const x=18+level*6.4,y=79-40*(level/10)**1.7
-    const graph=`<svg class="air-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 88 Q${x*.6} 86 ${x} ${y} V100 H0Z" fill="#ed345029"/><path d="M0 88 Q${x*.6} 86 ${x} ${y}" stroke="#ff5069" fill="none" stroke-width="1.1"/></svg>`
+    const x=18+level*6.4,y=79-39*(level/10)**1.3
+    const graph=`<svg class="air-route" viewBox="0 0 360 300" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="wake" x2="0" y2="1"><stop stop-color="#ff3c60" stop-opacity=".65"/><stop offset="1" stop-color="#ff4561" stop-opacity="0"/></linearGradient></defs>
+    ${Array.from({length:70},(_,i)=>'<circle fill="white" opacity="'+(.15+i%5*.12)+'" cx="'+(i*139%360)+'" cy="'+(i*i*53%189)+'" r="'+(.35+i%4*.21)+'"/>').join('')}
+    <circle cx="282" cy="211" r="37" fill="#ffbd86"/>
+    <path fill="#874968" d="M0 202L40 172 62 191 80 187 122 219 172 205 193 212 221 196 252 215 298 199 309 203 360 167V300H0Z"/>
+    <path fill="#422e58" d="M0 187L34 199 67 220 88 213 139 239 198 215 225 226 266 209 297 218 346 193 360 197V300H0Z"/>
+    <path fill="#231f40" d="M0 232L49 213 75 230 93 229 155 257 196 251 265 221 289 231 330 213 360 216V300H0Z"/>
+    <path fill="#101427" d="M0 240L50 251 93 245 159 271 222 254 270 260 360 223V300H0Z"/>
+    <path d="M0 271 Q${x*2.2} 256 ${x*3.6} ${y*3}V300H0Z" fill="url(#wake)"/>
+    <path d="M0 271 Q${x*2.2} 256 ${x*3.6} ${y*3}" fill="none" stroke="#ff4861" stroke-width="4"/></svg>`
     const jet=`<svg class="jet" style="left:${x}%;top:${y}%" viewBox="0 0 120 72" aria-hidden="true"><path fill="#fe354e" d="M4 39L0 12L12 14L28 32L88 28Q112 28 118 38Q116 46 85 47L35 45Z"/><path fill="#fff" d="M40 34L24 3L38 4L76 32ZM20 39L98 35L114 38L60 41Z"/><path fill="#ff6473" d="M80 40L37 69L22 68L48 40Z"/><path fill="#93e1fc" d="M84 29Q92 9 105 30Z"/></svg>`
-    return scene('runway'+(crash?' down':''),graph+(crash?'':jet)+'<span class="altitude">STAGE '+level+' / 10</span>',crash?'Flight ended':mult,move('Glide')+(level<9?move('Boost'):'')+bank)
+    return scene('runway'+(crash?' down':''),graph+(crash?'':jet)+'<span class="altitude">STAGE '+level+' / 10</span><div class="flight-meter">'+Array.from({length:10},(_,i)=>'<i class="'+(i<level?'lit':'')+'"></i>').join('')+'</div>',crash?'Flight ended':mult,move('Glide')+(level<9?move('Boost'):'')+bank)
    }
    const plane='<img class="aircraft" src="/art/'+id+'.svg" alt="" style="left:'+(5+level*(classic?9:4.5))+'%;bottom:'+(24+level*(classic?7:3.5))+'%">'
    const choices=classic?move('Climb')+(level?move('Land','Land '+(level+1)+'×'):''):move('Glide')+(level<9?move('Boost'):'')+bank
