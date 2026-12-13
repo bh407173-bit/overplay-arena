@@ -333,6 +333,7 @@ function appFor(surface,port){
   if(['/admin.html','/player.html','/admin.js','/player.js'].includes(req.path)&&!req.path.startsWith('/'+surface+'.'))return res.sendStatus(404)
   next()
  })
+ app.get(['/card-studio','/card-studio/index.html','/card-studio/studio.js','/card-studio/studio.css'],(req,res)=>res.redirect('/#game/teen-patti'))
  app.use(express.static('public',{index:false}))
  app.get(/^(?!\/api\/).*/,(_,res)=>res.sendFile(require('node:path').resolve('public',surface+'.html')))
  app.use((e,q,r,n)=>{

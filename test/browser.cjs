@@ -47,9 +47,20 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   if(['aviator-spribe','teen-patti','tower'].includes(game))await mobile.screenshot({path:'verification/'+game+'.png',fullPage:true})
   await mobile.locator('#play').click()
   await mobile.getByText('Your round',{exact:true}).waitFor()
+  if(game==='teen-patti'){
+   await mobile.waitForSelector('.patti.dealing')
+   await mobile.waitForFunction(()=>document.querySelectorAll('.patti .back').length===12&&!document.querySelector('.choices button').disabled)
+   await mobile.screenshot({path:'verification/teen-table.png'})
+  }
   await mobile.locator('.game-area [data-move],.game-area [data-tile]').first().click()
   await mobile.waitForFunction(()=>current.round?.version===1&&!pending)
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390,game)
+  if(game==='teen-patti'){
+   assert.equal(await mobile.locator('.patti .back').count(),9)
+   await mobile.getByRole('button',{name:'Show',exact:true}).click()
+   await mobile.waitForSelector('.patti .winner')
+   assert.equal(await mobile.locator('.patti .back').count(),0)
+  }
   console.log('PASS mobile '+game)
  }
  const desktop=await browser.newPage({viewport:{width:1360,height:920}})

@@ -312,7 +312,7 @@ async function render(){
  if(activeTab)activeTab.parentNode.scrollLeft=activeTab.offsetLeft-activeTab.parentNode.offsetLeft-30
  const gamesRoute=id.startsWith('game/')||allGames
  document.querySelectorAll('.bottom a').forEach(a=>a.classList.toggle('current',a.hash==='#'+(gamesRoute?'games':id)))
- const navId=id.startsWith('match/')?'cricket':id.startsWith('game/')?'games':id
+ const navId=id==='game/teen-patti'?id:id.startsWith('match/')?'cricket':id.startsWith('game/')?'games':id
  for(const link of document.querySelectorAll('.exchange-nav a')){
   if(link.hash==='#'+navId)link.setAttribute('aria-current','page')
   else link.removeAttribute('aria-current')
@@ -469,3 +469,68 @@ setInterval(()=>{
   if(el.textContent!==before[i])el.classList.add('sample-move')
  })
 },1450)
+
+// Follow the recorded sweep of the dealer's hands. Only the server assigns cards.
+function runDealer(table){
+ const film=table.querySelector('video')
+ const hand=table.querySelector('.host-film')
+ const demo=!!table.closest('.demo')
+ const controls=table.closest('.game-area').querySelectorAll('.choices button')
+ const cards=[...table.querySelectorAll('.poker')]
+ const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+ film.muted=true
+ if(still||!table.classList.contains('dealing')){
+  table.classList.remove('dealing')
+  if(!still)film.addEventListener('loadedmetadata',()=>{film.currentTime=3.2},{once:true})
+  return
+ }
+ const positions=[[.49,.86],[.18,.77],[.16,.77],[.58,.79],[.37,.75],[.12,.71],[.15,.74],[.16,.74],[.22,.72],[.22,.69],[.24,.7],[.28,.7]]
+ const order=[1,2,3,0]
+ const label=table.querySelector('.field-label'),original=label.textContent
+ const started=performance.now()
+ let last=-1,offline=false,previous=0
+ function reset(){
+  last=-1
+  for(const el of cards){el.getAnimations().forEach(a=>a.cancel());el.style.visibility='hidden'}
+  controls.forEach(el=>el.disabled=true)
+  label.textContent='Dealing…'
+ }
+ function finish(){
+  table.classList.remove('dealing')
+  cards.forEach(el=>el.style.visibility='visible')
+  controls.forEach(el=>el.disabled=false)
+  label.textContent=original
+ }
+ function draw(now){
+  if(!table.isConnected){film.pause();return}
+  if(now-started>4900&&!demo){finish();film.pause();return}
+  if(!film.currentTime&&now-started>700)offline=true
+  const time=offline?(now-started)/1000%7.95:film.currentTime
+  const focus=.69-.42*Math.min(1,time/5)
+  film.style.objectPosition='50% '+focus*100+'%'
+  if(time<previous-.5)reset()
+  previous=time
+  while(last<11&&time>=.14+(last+1)*.31){
+   const n=++last,el=cards[order[n%4]*3+Math.floor(n/4)]
+   const rect=el.getBoundingClientRect(),src=hand.getBoundingClientRect()
+   const [x,y]=positions[n]
+   const dx=src.left+src.width*x-rect.left-rect.width/2
+   const dy=src.top+src.height*focus+src.width*16/9*(y-focus)-rect.top-rect.height/2
+   el.style.visibility='visible'
+   el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.35) rotate(-45deg)',opacity:.55},{transform:'translate(0,0) scale(1) rotate(0)',opacity:1}],{duration:380,easing:'cubic-bezier(.18,.6,.28,1)'})
+  }
+  if(time>3.95&&label.textContent!==original){
+   finish()
+   if(!demo){film.pause();return}
+  }
+  requestAnimationFrame(draw)
+ }
+ reset()
+ film.loop=demo
+ film.play().catch(()=>{offline=true})
+ requestAnimationFrame(draw)
+}
+new MutationObserver(()=>{
+ const table=main.querySelector('.patti:not([data-host])')
+ if(table){table.dataset.host='ready';runDealer(table)}
+}).observe(main,{childList:true})

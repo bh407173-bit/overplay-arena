@@ -217,3 +217,19 @@
 .arena-exchange .lobby-layout .thumb span{font-size:44px;transform:translateY(-10px)}
 .arena-exchange .hero .hero-copy{max-width:75%}
 .arena-exchange .hero p{font-size:12px}
+
+/* Match typography */
+.cricket-layout,.fixture-board,.match-rail{font-family:Roboto,"Helvetica Neue",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+.cricket-layout .question strong{display:block;font-size:clamp(14px,3.85vw,16px);font-weight:500;line-height:1.35;letter-spacing:.005em;text-wrap:pretty}
+.cricket-layout .question small:not(:empty){font-size:12px;line-height:1.35;margin-top:2px}
+.cricket-layout .market h2{height:37px;font-size:15px;font-weight:600;letter-spacing:.01em;padding:0 10px}
+.cricket-layout .market h2 small{font-size:12px;font-weight:500}
+.cricket-layout .market-row{padding:2px 3px 2px 12px;gap:8px;min-height:57px}
+.cricket-layout .answers button{font-size:15px;font-weight:550;line-height:1.2;min-height:53px}
+.cricket-layout .answers button small{font-size:12px;font-weight:400;margin-top:3px}
+.cricket-layout .market-tabs button,.cricket-layout .market-switch button{font-size:14px;font-weight:600}
+.fixture-board .fixture-team{font-size:13px;line-height:1.22}
+.fixture-board .fixture-row time{font-size:11px}
+.cricket-layout .pitch-side strong{font-size:17px}
+.cricket-layout .pitch-status{font-size:14px;line-height:1.4}
+.cricket-layout .pitch-side b{font-size:21px;letter-spacing:0}

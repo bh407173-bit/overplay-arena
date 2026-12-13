@@ -38,6 +38,8 @@ Stop all predictions pauses entries and switches on the selected fixture. Resume
 
 Use Accounts to create a sub-admin. Grant virtual points to that username. Sub-admins can fund, suspend, reactivate and reset passwords for players they created. The server records both sides of each transfer in one transaction. The directory shows cumulative allocations since this update, and recent transfers lists the latest 200. Existing players are linked via account creation logs. Unattributed accounts remain owner-managed.
 
-## Recorded card studio
+## Teen Patti dealer
 
-Open Card Studio from the player navigation, or visit `/card-studio/index.html`. The bundled 540 x 960 H.264 clip is a recorded, silent, looping demonstration, not a live call. It does not interact with games, accounts, points, cricket, or results. The page uses external local CSS and JavaScript compatible with the existing content security policy. Source footage: https://www.pexels.com/video/a-dealer-shuffling-cards-7608623/ (Pavel Danilyuk); confirm license before publishing.
+The former studio URL redirects to Teen Patti. Recorded footage accompanies a twelve-card animation. The server deals and scores each hand. Reduced motion skips the sequence.
+
+Source footage: https://www.pexels.com/video/a-dealer-shuffling-cards-7608623/ (Pavel Danilyuk); confirm license before publishing.

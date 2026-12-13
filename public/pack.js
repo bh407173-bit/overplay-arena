@@ -16,7 +16,10 @@ function packBoard(id,s,active){
     'Your hand · '+s.total+(s.total>21?' · Bust':''),s.total===21?move('Stand'):moves(['Hit','Stand']))
   case 'teen-patti':{
    const seats=s.hands.map((cards,i)=>'<div class="seat '+(s.winners?.includes(i)?'winner':'')+'"><b>'+['You','Ravi','Sneha','Arjun'][i]+'</b>'+deck(cards)+esc(s.labels?.[i])+'</div>')
-   return scene('felt','<div class="seats">'+seats.join('')+'</div>',s.folded?'You folded':s.winners?'Best hand · '+s.labels[s.winners[0]]:'Three virtual opponents',moves(s.seen?['Show','Fold']:['Peek','Show']))
+   const dealing=!s.seen&&!s.winners
+   const table='<div class="host-film"><video muted playsinline preload="auto" poster="/card-studio/poster.jpg" src="/card-studio/dealer.mp4"></video><span>Recorded dealer</span></div>'+
+    '<div class="seats">'+seats.join('')+'</div>'
+   return scene('patti'+(dealing?' dealing':''),table,s.folded?'You folded':s.winners?'Best hand · '+s.labels[s.winners[0]]:s.seen?'Your cards · Choose Show or Fold':'Teen Patti · Four seats',moves(s.seen?['Show','Fold']:['Peek','Show']))
   }
   case 'dragon-tiger':
    return scene('duel','<div class="duel-row"><div>🐉 Dragon'+deck([s.cards?.[0]])+'</div><b>VS</b><div>🐯 Tiger'+deck([s.cards?.[1]])+'</div></div>',s.result||'High card wins',moves(['Dragon','Tie','Tiger']))
