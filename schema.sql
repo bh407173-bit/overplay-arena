@@ -87,3 +87,18 @@ ALTER TABLE cricket_picks ADD COLUMN IF NOT EXISTS rate10 integer NOT NULL DEFAU
 CREATE TABLE IF NOT EXISTS deductions(id uuid PRIMARY KEY REFERENCES ledger,actor uuid NOT NULL REFERENCES players,recipient uuid NOT NULL REFERENCES players,amount integer NOT NULL CHECK(amount>0),reason text NOT NULL,at timestamptz NOT NULL DEFAULT now());
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS replaced_by uuid REFERENCES challenges(id);
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS opening_balls integer NOT NULL DEFAULT 0;
+
+-- 2026-12 studio release. Additive migration. Historical transfers are read-only.
+CREATE TABLE IF NOT EXISTS categories(name text PRIMARY KEY CHECK(length(name) BETWEEN 1 AND 45));
+ALTER TABLE catalog ADD COLUMN IF NOT EXISTS category text REFERENCES categories(name);
+ALTER TABLE catalog ADD COLUMN IF NOT EXISTS description text;
+ALTER TABLE sessions ADD COLUMN IF NOT EXISTS last_seen timestamptz;
+CREATE INDEX IF NOT EXISTS session_expiry ON sessions(expires);
+CREATE INDEX IF NOT EXISTS session_player ON sessions(player);
+CREATE INDEX IF NOT EXISTS login_by_player ON login_history(player,at DESC);
+CREATE TABLE IF NOT EXISTS incidents(id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,at timestamptz DEFAULT now(),surface text NOT NULL,event text NOT NULL,detail text NOT NULL);
+CREATE INDEX IF NOT EXISTS incidents_at ON incidents(at DESC);
+CREATE INDEX IF NOT EXISTS flight_due ON rounds(expires_at) WHERE NOT done;
+CREATE INDEX IF NOT EXISTS rounds_time ON rounds(at DESC);
+CREATE TABLE IF NOT EXISTS arena_migrations(version text PRIMARY KEY,applied_at timestamptz DEFAULT now());
+INSERT INTO arena_migrations(version) VALUES('studio-1') ON CONFLICT DO NOTHING;

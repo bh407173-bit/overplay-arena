@@ -1,0 +1,20 @@
+const assert=require('node:assert/strict')
+const f=require('../flight.cjs')
+for(let i=0;i<200;i++){
+ const s=f.create(0),end=s.launch+s.lifetime
+ assert.equal(s.launch,3000)
+ assert.ok(s.lifetime>=1800&&s.lifetime<17800)
+ assert.equal(f.phase(s,2999),'WAITING')
+ assert.throws(()=>f.step(s,'Collect',2999))
+ assert.throws(()=>f.step(s,'Boost',3001))
+ assert.equal(f.phase(s,3000),'RUNNING')
+ assert.equal(f.phase(s,end),'FINISHED')
+ assert.equal(f.step(s,'Sync',end-1).sync,true)
+ assert.equal(f.step(s,'Collect',end).multiple,0)
+ assert.equal(f.step(s,'Sync',end+1000).multiple,0)
+ const won=f.step(s,'Collect',end-1)
+ assert.equal(won.multiple,Math.floor(Math.exp((s.lifetime-1)/6000)*100)/100)
+ assert.equal(f.view(won.state,end).phase,'SETTLED')
+ assert.throws(()=>f.step(won.state,'Collect',end))
+}
+console.log('PASS 200 deadline, commitment-state and illegal-transition cases')

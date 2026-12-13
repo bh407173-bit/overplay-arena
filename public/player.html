@@ -3,17 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b2529">
+  <meta name="theme-color" content="#101014">
   <title>OverPlay Arena</title>
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/exchange.css?v=1">
   <link rel="stylesheet" href="/pack.css">
   <link rel="stylesheet" href="/cricket.css">
-</head>
+<link rel="stylesheet" href="/premium.css"></head>
 <body class="arena-exchange">
   <header>
     <div class="bar">
-      <button class="hamb" type="button" aria-label="Menu" aria-expanded="false">☰</button><a class="brand" href="#home"><span class="mark" aria-hidden="true">♛</span><span>OVERPLAY <small>ARENA</small></span></a>
+      <button class="hamb" type="button" aria-label="Menu" aria-expanded="false">☰</button><a class="brand" href="#home"><span class="mark" aria-hidden="true"><svg viewBox="0 0 40 40" width="33" height="33"><path fill="#ee3046" fill-rule="evenodd" d="M20 1L38 11V29L20 39L2 29V11ZM15 11V29L30 20Z"/></svg></span><span>OVERPLAY <small>ARENA</small></span></a>
       <a class="balance" id="balance" href="#points"><span>PTS</span></a>
       <button id="account" class="gold">Log in</button>
     </div>
@@ -21,13 +21,14 @@
       <a href="#home">Home</a>
       <a href="#cricket"><span aria-hidden="true"><i class="red-ball"></i></span> Cricket</a>
       <a href="#game/teen-patti"><span aria-hidden="true">♠</span> Teen Patti</a>
-      <a href="#games"><span aria-hidden="true">🏆</span> Games</a>
+      <a href="#games"><span aria-hidden="true">◈</span> Games</a>
       <a href="#games/Arcade"><span aria-hidden="true">✦</span> Arcade</a>
       <a href="#games/Board%20Games"><span aria-hidden="true">♟</span> Board games</a>
       <a href="#games/Card%20Games"><span aria-hidden="true">♠</span> Cards</a>
     </nav>
   </header>
-  <main id="main" aria-live="polite">
+  <aside id="rail"><small>EXPLORE</small><a href="#home">Lobby</a><a href="#games">All games</a><a href="#cricket">Match centre</a><a href="#games/Simulated%20tables">Simulated tables</a><small>QUICK PLAY</small><a href="#game/aviator-spribe">Flight Multiplier</a><a href="#game/teen-patti">Teen Patti</a><a href="#games/Arcade">Arcade</a><a href="#games/Board%20Games">Board games</a><small>MY ARENA</small><a href="#games/Favourite%20Games">Favourites</a><a href="#games/Recently%20Played">Recently played</a><a href="#history">History</a><a href="#points">Practice points</a><a href="#profile">Profile</a><p>Practice only<br>PTS have no cash value.</p></aside>
+  <main id="main"  aria-live="polite">
     <div class="skeleton"></div>
     <div class="skeleton short"></div>
   </main>
@@ -43,12 +44,12 @@
   <dialog id="login">
     <form id="login-form">
       <button type="button" class="close" aria-label="Close">×</button>
-      <div class="signin-cover"><b>O &nbsp; OVERPLAY ARENA</b><h2>Welcome back</h2><span>Sign in to play and track your points.</span></div>
+      <div class="signin-cover"><b>O &nbsp; OVERPLAY ARENA</b><h2>Welcome back</h2><span>Sign in to save your progress.</span></div>
       <label>Username<input name="username" autocomplete="username" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
       <button type="button" id="reveal">Show password</button>
       <button class="gold">Log in</button>
-      <button type="button" id="demo-login">Demo login · 100 PTS</button>
+      <button type="button" id="register">Create free account</button><button type="button" id="demo-login">Demo login · 100 PTS</button>
       <small>Practice only. Refresh to end the demo and clear its points.</small>
       <p class="form-error" role="alert"></p>
     </form>
@@ -56,6 +57,6 @@
   <div id="toast" role="status"></div>
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/pack.js" defer></script>
-  <script src="/player.js" defer></script>
+  <script src="/studio.js" defer></script><script src="/player.js" defer></script>
 </body>
 </html>

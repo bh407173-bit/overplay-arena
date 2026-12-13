@@ -1,19 +1,29 @@
-# OverPlay Arena release
+# Deployment and recovery
 
-The player and admin apps are separate Node services. The deployment uses PostgreSQL in Singapore. The source contains no player data or production credentials.
+The existing Render Blueprint keeps two web services in Singapore with one shared PostgreSQL database. Use the existing services and deployment branch overplay-arena-deploy. The player surface serves / and the admin surface serves /#dashboard. Do not create a replacement database for an upgrade.
 
-## Hosting
+1. Take a managed snapshot or a pg_dump before applying migrations. Use a trusted backup machine, restricted backup storage, a service account, TLS and a pg_service.conf entry or equivalent secret injection. Do not include exports in the repository. Check free disk space and database retention policy.
+2. Validate changes on a restored copy with the same PostgreSQL major version. One example, with PGSERVICE profiles configured externally and a fresh empty test database:
 
-Use `render.yaml` on branch `overplay-arena-deploy`. Both services reference the existing `overplay-arena-db` by name through Render's internal connection string. This Blueprint creates no additional database. The free instance is scheduled to expire on January 11, 2027. Arrange a database export or a longer-lived plan before expiry if data must be retained.
+```sh
+umask 077
+PGSERVICE=arena_backup pg_dump --format=custom --no-owner --no-acl --file=arena.dump
+pg_restore --list arena.dump > arena.contents
+PGSERVICE=arena_restore pg_restore --exit-on-error --single-transaction --no-owner --no-acl --dbname=arena_restore arena.dump
+PGSERVICE=arena_restore psql --dbname=arena_restore -c 'SELECT count(*) FROM players p WHERE pts<>(SELECT coalesce(sum(delta),0) FROM ledger WHERE player=p.id)'
+```
 
-Render must have read access to the source branch. Confirm that the sync plan targets two new free web services in Singapore. The admin username is `arena_admin`. Retrieve the generated initial password only in the admin service's Render environment settings. The application stores a bcrypt hash at first startup. To rotate a password after provisioning, sign into the admin service, open Dashboard, and use Change my password. Changing it signs out all sessions for that account. Changing the environment value alone does not reset an existing account.
+Encrypt the dump at rest. Keep off-site copies with restricted access. Restore drills must compare accounts, ledger totals, active rounds and picks. Investigate discrepancies before cutover.
 
-The [player website](https://overplay-arena-player-onrw.onrender.com/) and [admin website](https://overplay-arena-admin-onrw.onrender.com/) were launched on December 12, 2026. Check both `/health` URLs after each deployment. Each probes the PostgreSQL catalog. Confirm a guest can open a demo, then use a dedicated player to verify a grant and a completed round. Do not run the automated integration suite on production.
+3. Set NODE_ENV=production, DATABASE_URL and SURFACE=player or SURFACE=admin. The admin service alone needs the unique bootstrap ADMIN_USERNAME and generated ADMIN_PASSWORD. Those initialize a missing owner and never overwrite an existing password. Set exact HTTPS PLAYER_ORIGIN or ADMIN_ORIGIN if using a custom domain. Render supplies PORT and RENDER_EXTERNAL_URL. Do not set LOCAL_DB or test credentials on Render. No payment credentials are needed.
+4. Build via npm ci && npm run build. Run npm run migrate with the deployment environment or allow startup to run schema.sql and seed missing catalogue rows automatically. Startup serializes PostgreSQL DDL with a transaction advisory lock. Keep a session-capable connection for LISTEN/NOTIFY. Existing allocations, deductions and overrides remain for historical review only.
+5. Launch npm start. Verify /health on both services and check the player lobby, sign-in, admin roles and a disposable QA round. Use maintenance mode during a coordinated cutover. Reload previously opened clients when upgrading the flight protocol. Ephemeral demos are single-instance and reset on redeploy.
+6. If validation fails, stop writes, retain a forensic backup and roll back service code to a compatible revision. Avoid running earlier account transfer and outcome editing APIs. For a database incident restore into a separate database, validate, then switch both services together. Never restore over a running database.
 
-## Games and records
+## Storage model
 
-The 30 catalog entries include ten added titles and eight existing entries adapted to the supplied pack. Original routes are retained for favourites and history. The two flight variants use the supplied aircraft drawings. These are OverPlay adaptations. The flight and vortex games use turn-based decisions, fishing uses lane selection, cricket uses a six-ball chase, and the stake is five virtual PTS in the player interface. There is no separate browser wallet.
+players stores the profile, bcrypt digest, role, creator, suspension flag and a nonnegative integer balance. sessions stores SHA-256 token digests, site scope, expiry and activity timestamps. login_history records successful sign-ins. ledger uses unique request identifiers for deltas and post-transaction balances. rounds stores independent player/game sessions, stage data, event history, version and final result. A partial unique index prevents concurrent open rounds for the same player and game. Player row locks serialize debits and credits. A version check and terminal flag prevent replay payouts.
 
-Every round uses server-side moves and a transaction ledger. Results in the owner panel lets an admin record a win, loss or refund on a recent completed round. Each change requires a reason, preserves the previous settlement and move history, and records any balance difference. A correction that would make the balance negative is rejected. Operators cannot change settlements.
+categories, catalog and game_templates describe games. favorites links accounts and games. settings and media hold site configuration and images. activity and incidents retain staff actions and selected security or internal error events. matches, balls, challenges and cricket_picks hold common fixture data. The idempotent schema also retains legacy records. Roles, results, balances and profiles are fields on their owning records rather than duplicate tables. Game state JSON differs by template. Lifetime, seed and deadline never enter a public unfinished flight response.
 
-This is a fresh database configuration. No older service or account data is imported. Read [the verification report](verification/REPORT.md) for test coverage and limits.
+A production backup or restoration is an infrastructure operation and is not performed by the repository tests.

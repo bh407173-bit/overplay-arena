@@ -10,19 +10,21 @@ const moves=(values)=>values.map(x=>move(x)).join('')
 const opt=(...values)=>values.map((v,i)=>move(i,v)).join('')
 let me,lobby,profile,current,selection,pending=false,page=0,category='Popular Games',banner=0,toastTimer,refreshAfterLogin
 let fixtures=[], fixtureStatus, fixtureUnavailable=false
-const categories=['Popular Games','Cricket','Arcade','Card Games','Board Games','Virtual Sports','Fishing Games','Number Puzzles','Skill Games','New Games','Recently Played','Favourite Games']
+const categories=['Popular Games','Simulated tables','Cricket','Arcade','Card Games','Board Games','Virtual Sports','Fishing Games','Number Puzzles','Skill Games','New Games','Recently Played','Favourite Games']
 const fixtureTabs={live:'Live',scheduled:'Upcoming',completed:'Results'}
 function toast(text){const el=document.querySelector('#toast');el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',3500)}
 let practice=null
 document.getElementById('demo-login').onclick=()=>safely(async()=>{
- practice={user:{id:'demo',username:'Demo',pts:100},history:[],ledger:[],favorites:[],cricket:[],rounds:new Map(),picks:new Map()}
+ const demo=await requestAPI('/practice',{create:true})
+ practice={token:demo.token,user:{id:'demo',username:'Demo',pts:100},history:[],ledger:[],favorites:[],cricket:[],rounds:new Map(),picks:new Map()}
  dialog.close();dialog.querySelector('form').reset()
  await identity()
  if(refreshAfterLogin)await refreshAfterLogin();else await render()
 })
 async function demoRequest(d,path,b){
- const update=(delta,reason)=>{
-  d.user.pts+=delta
+ const update=(balance,reason)=>{
+  const delta=balance-d.user.pts
+  d.user.pts=balance
   d.ledger.unshift({delta,reason,balance:d.user.pts,at:new Date()})
   if(d===practice)document.querySelector('#balance span').textContent=d.user.pts+' PTS'
  }
@@ -30,17 +32,17 @@ async function demoRequest(d,path,b){
  if(path==='/profile')return d
  if(path==='/logout'){practice=null;return {}}
  if(path.endsWith('/start')){
-  if(d.user.pts<100)throw Error('Not enough demo PTS. Refresh to exit.')
+  if(d.user.pts<b.stake)throw Error('Not enough demo PTS. Refresh to exit.')
   const game=path.split('/')[2]
-  const round=await requestAPI('/practice',{game})
-  d.rounds.set(game,round);d.history.unshift({...round,at:new Date()});update(-100,'Practice · '+game)
+  const round=await requestAPI('/practice',{game,token:d.token,request:b.request,stake:b.stake})
+  d.rounds.set(game,round);d.history.unshift({...round,at:new Date()});update(round.pts,'Practice · '+game)
   return round
  }
  if(path.startsWith('/round/')){
   const id=path.split('/')[2]
-  const round=await requestAPI('/practice',{...b,id})
+  const round=await requestAPI('/practice',{...b,id,token:d.token})
   const entry=d.history.find(x=>x.id===id)
-  if(!entry.done&&round.reward)update(round.reward,'Practice reward')
+  if(!entry.done&&round.reward)update(round.pts,'Practice reward')
   Object.assign(entry,round);d.rounds.set(round.game,round)
   return round
  }
@@ -48,11 +50,12 @@ async function demoRequest(d,path,b){
   const [m]=await requestAPI('/matches?id='+b.match)
   const q=m?.challenges.find(x=>x.id===b.challenge)
   if(q?.status!=='open'||q.gate!==b.marketGate||m.gate!==b.gate)throw Error('Market changed.')
+  const confirmed=await requestAPI('/practice',{...b,pick:true,token:d.token})
   const entry=d.picks.get(q.id)
   if(entry){entry.side=b.side;return entry}
   if(b.stake<100||b.stake>d.user.pts)throw Error('Not enough demo PTS.')
   const pick={...b,home:m.home,away:m.away,title:q.title,at:new Date(),reward:0}
-  d.picks.set(q.id,pick);d.cricket.unshift(pick);update(-b.stake,'Practice · '+q.title)
+  d.picks.set(q.id,pick);d.cricket.unshift(pick);update(confirmed.pts,'Practice · '+q.title)
   return pick
  }
  if(b)throw Error('Unavailable in practice mode.')
@@ -60,14 +63,16 @@ async function demoRequest(d,path,b){
  if(path.startsWith('/game/')){
   const round=d.rounds.get(data.game.id)
   data.round=round&&!round.done?round:null
+  if(data.round?.state.engine)data.round=await demoRequest(d,'/round/'+round.id,{version:round.version,move:'Sync'})
  }
  if(path.startsWith('/matches'))for(const m of data)for(const q of m.challenges){
   const p=d.picks.get(q.id)
   if(!p)continue
   q.mine=p
   if(q.result&&!p.result){
-   p.result=q.result;p.reward=q.result==='refund'?p.stake:q.result===p.side?Math.floor(p.stake*p.rate10/10):0
-   if(p.reward)update(p.reward,'Practice · '+p.title)
+   const paid=await requestAPI('/practice',{token:d.token,settle:q.id})
+   Object.assign(p,paid)
+   if(paid.reward)update(paid.pts,'Practice · '+p.title)
   }
  }
  return data
@@ -75,7 +80,7 @@ async function demoRequest(d,path,b){
 function api(path,body){return practice?demoRequest(practice,path,body):requestAPI(path,body)}
 async function requestAPI(path,body){
  const r=await fetch('/api'+path,body===undefined?{credentials:practice?'omit':'same-origin'}:{credentials:practice?'omit':'same-origin',method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
- const value=await r.json()
+ const value=await r.json().catch(()=>{throw Error('Service unavailable. Please retry.')})
  if(!r.ok)throw Object.assign(new Error(value.error),{status:r.status})
  return value
 }
@@ -85,7 +90,17 @@ async function identity(){
  account.textContent=practice?'Demo':me?'Profile':'Log in'
  document.querySelector('#balance span').textContent=me?me.pts.toLocaleString()+' PTS':'PTS'
 }
-function signIn(after){refreshAfterLogin=after;dialog.querySelector('.form-error').textContent='';dialog.showModal()}
+let registering=false
+function accountMode(on){
+ registering=on
+ dialog.querySelector('h2').textContent=on?'Create account':'Welcome back'
+ dialog.querySelector('.signin-cover span').textContent=on?'Start with 1,000 free PTS. Use 10+ password characters.':'Sign in to save your progress.'
+ dialog.querySelector('.gold').textContent=on?'Register':'Log in'
+ dialog.querySelector('[name=password]').autocomplete=on?'new-password':'current-password'
+ document.querySelector('#register').textContent=on?'Use existing account':'Create free account'
+}
+document.querySelector('#register').onclick=()=>accountMode(!registering)
+function signIn(after){accountMode(false);refreshAfterLogin=after;dialog.querySelector('.form-error').textContent='';dialog.showModal()}
 document.getElementById('reveal').onclick=e=>{
  const field=dialog.querySelector('[name=password]')
  field.type=field.type==='password'?'text':'password'
@@ -96,32 +111,73 @@ dialog.querySelector('.close').onclick=()=>dialog.close()
 document.querySelector('#login-form').onsubmit=async e=>{
  e.preventDefault()
  try{
+  if(registering){await api('/register',Object.fromEntries(new FormData(e.target)));accountMode(false)}
   await api('/login',Object.fromEntries(new FormData(e.target)))
+  skipConnect=true;socket.once('connect',()=>{skipConnect=false});socket.disconnect().connect()
   e.target.reset();dialog.querySelector('[name=password]').type='password';document.getElementById('reveal').textContent='Show password';dialog.close();await identity()
   if(refreshAfterLogin)await refreshAfterLogin();else await render()
  }catch(err){dialog.querySelector('.form-error').textContent=err.message}
 }
 const hamburger=document.querySelector('.hamb'),drawer=document.querySelector('.drawer')
 function menuOpen(on){drawer.hidden=!on;hamburger.setAttribute('aria-expanded',String(on))}
-hamburger.onclick=()=>menuOpen(drawer.hidden)
+hamburger.onclick=()=>{if(innerWidth>=1060){document.body.classList.toggle('collapsed');hamburger.setAttribute('aria-expanded',String(!document.body.classList.contains('collapsed')))}else menuOpen(drawer.hidden)}
 document.addEventListener('click',e=>{if(!hamburger.contains(e.target))menuOpen(false)})
 document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)})
-const colors=['#207a73','#3d5579','#376b5c','#2e6189','#40766a','#407584','#775781','#42687d']
+const designs='k3 5d flight spin trx fishing rummy ludo mines plinko snakes chess rps cricket super-over penalty fruit memory puzzle wheel aviator-spribe teen-patti limbo chicken-road-2 vortex dragon-tiger blackjack slots coinflip tower patti-duel open-cards andar-bahar'.split(' ')
+const collection=g=>['teen-patti','patti-duel','andar-bahar','open-cards'].includes(g.template)?'Card Studio':['cricket','super-over','penalty'].includes(g.template)?'Arena Sports':['chess','puzzle','memory','rummy','ludo','snakes','rps'].includes(g.template)?'Classics':'Arcade Lab'
+function cover(g,bannerArt){
+ const i=Math.max(0,designs.indexOf(g.template))
+ const custom=bannerArt||(g.art?.startsWith('/media/')?g.art:null)
+ return custom?`<img src="${esc(art(custom))}" alt="" loading="lazy">`:`<i class="poster" style="background-position:${i%6*20}% ${Math.floor(i/6)*20}%"></i>`
+}
 function cards(list){
- return `<div class="grid">${list.map((g,i)=>`<a href="#game/${esc(g.id)}" class="card"><div class="thumb" style="--tone:${colors[i%colors.length]}">${g.art?`<img src="${esc(art(g.art))}" alt="" loading="lazy">`:`<span>${esc(g.icon)}</span>`}</div><strong>${esc(g.name)}</strong></a>`).join('')}</div>`
+ return `<div class="grid">${list.map(g=>`<a href="#game/${esc(g.id)}" class="card"><div class="thumb">${cover(g)}<i class="enter">▶</i></div><strong>${esc(g.name)}</strong><small>${collection(g)}</small></a>`).join('')}</div>`
 }
 const defaults=[
- {title:'Cricket match centre',subtitle:'Live scores, toss and over runs',href:'#cricket',action:'Open cricket',symbol:'🏏'},
- {title:'Chase the target',subtitle:'Six balls to hit your target',game:'cricket',action:'Open cricket challenge',symbol:'⚡'},
- {title:'Play the classics',subtitle:'Plan your next move',game:'chess',action:'Open chess',symbol:'♞'}
+ {title:'Flight Multiplier',subtitle:'Time your flight. Collect before touchdown.',game:'aviator-spribe'},
+ {title:'Teen Patti',subtitle:'Four seats. Three cards. One winning hand.',game:'teen-patti'},
+ {title:'Super Over',subtitle:'Six deliveries to chase down 20 runs.',game:'super-over'}
 ]
 function hero(){
- const items=(lobby.settings.banners?.length?lobby.settings.banners:defaults).filter(b=>b.href||lobby.games.some(g=>g.id===b.game))
+ let items=(lobby.settings.banners?.length?lobby.settings.banners:defaults).filter(b=>lobby.games.some(g=>g.id===b.game))
  if(!items.length)return ''
- const b=items[banner%items.length]
- const href=b.href||'#game/'+b.game
- return `<section class="hero"><div class="hero-copy"><h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="pill gold" href="${esc(href)}">${esc(b.action||'Open game')}</a></div><div class="orb" aria-hidden="true">${b.art?`<img src="${esc(art(b.art))}" alt="">`:esc(b.symbol||'✦')}</div><div class="dots">${items.map((_,i)=>`<button aria-label="Banner ${i+1}" data-banner="${i}" class="${i===banner%items.length?'active':''}"></button>`).join('')}</div></section>`
+ const b=items[banner%items.length],game=lobby.games.find(x=>x.id===b.game)
+ return `<section class="hero"><div class="cover-art">${cover(game,b.art)}</div><div class="hero-copy"><small>FEATURED &nbsp; / &nbsp; ${collection(game).toUpperCase()}</small><h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="pill gold" href="#game/${esc(game.id)}">Play now ↗</a></div><div class="dots">${items.map((_,i)=>`<button aria-label="Banner ${i+1}" data-banner="${i}" class="${i===banner%items.length?'active':''}"></button>`).join('')}</div></section>`
 }
+let search='',studio=''
+function contentList(all){
+ const list=lobby.games.filter(g=>(!studio||collection(g)===studio)&&[g.name,g.category,g.template,collection(g)].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
+ const recent=[...new Set(profile?.history.map(r=>r.game)||[])].map(id=>list.find(g=>g.id===id)).filter(Boolean)
+ const pick=names=>names.split(' ').map(id=>list.find(g=>g.id===id)).filter(Boolean)
+ const group=(title,rows,href='')=>!rows.length?'':`<section class="shelf"><div class="section-heading"><h2>${esc(title)}</h2>${href?`<a href="${href}">View all &nbsp;›</a>`:'<small>'+rows.length+' games</small>'}</div>${cards(rows)}</section>`
+ const fav=list.filter(g=>profile?.favorites.includes(g.id))
+ const cat=c=>list.filter(g=>g.category===c)
+ if(category!=='Popular Games'||all||search||studio){
+  const rows=category==='Popular Games'?list:category==='Recently Played'?recent:category==='Favourite Games'?fav:category==='New Games'?[...list].reverse().slice(0,6):category==='Simulated tables'?pick('teen-patti patti-duel andar-bahar open-cards blackjack dragon-tiger'):cat(category)
+  return group(category==='Popular Games'?(studio||'All games'):category,rows)||`<p class="panel">${category==='Favourite Games'?'Open a game and mark it as a favourite.':category==='Recently Played'?'Your recent rounds will appear here.':'No games match these filters.'} ${button('Clear filters','data-clear')}</p>`
+ }
+ const top=pick('aviator-spribe teen-patti mines super-over spin k3')
+ return group('Popular games',top,'#games')+group('Recently played',recent.slice(0,6),'#games/Recently%20Played')+group('Favourites',fav.slice(0,6),'#games/Favourite%20Games')+
+ group('Simulated tables',pick('teen-patti patti-duel open-cards andar-bahar dragon-tiger blackjack'))+
+ group('Cricket practice',cat('Cricket'),'#cricket')+(fixtures.length?fixtureBoard(): '')+
+ [...new Set(list.map(g=>g.category))].filter(c=>c!=='Cricket').map(c=>group(c,cat(c),'#games/'+encodeURIComponent(c))).join('')
+}
+function home(all){
+ const prefs=lobby.settings
+ if(prefs.brand)document.querySelector('.brand span:last-child').textContent=prefs.brand
+ const notices=(prefs.maintenance?'<p class="notice">Maintenance in progress. You can still preview games.</p>':'')+(prefs.announcement?`<p class="notice">${esc(prefs.announcement)}</p>`:'')
+ return `<div class="library">${notices}${all?'':hero()}<div class="filters"><label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="Search games" placeholder="Search games" value="${esc(search)}"></label><select aria-label="Filter by studio" id="studio"><option value="">All studios</option>${[...new Set(lobby.games.map(collection))].map(x=>`<option ${studio===x?'selected':''}>${x}</option>`).join('')}</select></div>
+ <nav class="categories" aria-label="Game categories">${categories.map(c=>button(c==='Popular Games'?'All':c.replace(/ Games$/,''),`data-category="${esc(c)}" aria-pressed="${category===c}"`,c===category?'active':'')).join('')}</nav>
+ <div id="shelves">${contentList(all)}</div></div>`
+}
+function filterGames(e){
+ if(e.target.id==='search')search=e.target.value
+ else if(e.target.id==='studio')studio=e.target.value
+ else return
+ document.querySelector('#shelves').innerHTML=contentList(route()!=='home')
+}
+main.addEventListener('input',filterGames)
+main.addEventListener('change',filterGames)
 
 function score(m, innings){
  const team=innings===1?'home':'away'
@@ -145,18 +201,6 @@ function fixtureBoard(limit=6){
  }</section>`
 }
 
-function home(all){
- const list=lobby.games
- const recent=new Set(profile?.history.map(r=>r.game)||[])
- const filtered=category==='Popular Games'?(all?list:list.slice(0,10)):category==='New Games'?[...list].reverse().slice(0,5):category==='Recently Played'?list.filter(g=>recent.has(g.id)):category==='Favourite Games'?list.filter(g=>profile?.favorites.includes(g.id)):list.filter(g=>g.category===category)
- const notices=(lobby.settings.maintenance?'<p class="notice">Maintenance is in progress. Game browsing is available.</p>':'')+(lobby.settings.announcement?`<p class="notice">${esc(lobby.settings.announcement)}</p>`:'')
- const gamesSection=`<div class="categories" aria-label="Game categories">${categories.map(c=>button(all?c:c.replace(/ Games$/,'').replace('New','New Launch'),`data-category="${esc(c)}" aria-pressed="${c===category}"`,c===category?'active':'')).join('')}</div><div class="section-heading"><h2>${all&&category==='Popular Games'?'All games':esc(category)}</h2>${category==='Cricket'?'<a href="#cricket">Live scores</a>':!all?'<a href="#games">View all</a>':''}</div>${filtered.length?cards(!all&&category==='Popular Games'?[...filtered].sort((a,b)=>Number(!!b.art)-Number(!!a.art)):filtered):'<p class="muted">No games in this section yet.</p>'}`
- if(all)return notices+gamesSection
- const sports=['cricket','penalty'].map(id=>list.find(g=>g.id===id)).filter(Boolean)
- return `<div class="lobby-layout"><div>${notices}${hero()}${gamesSection}
- ${sports.length?`<section class="sportstrip"><h2>Virtual Sports</h2><div>${sports.map(g=>`<a href="#game/${g.id}"><span>${g.id==='cricket'?'CRICKET<br>CHALLENGE':'PENALTY<br>SHOOTOUT'}</span><b>${g.id==='cricket'?'<i class="red-ball"></i>':'⚽'}</b></a>`).join('')}</div></section>`:''}
- ${fixtureBoard()}</div><aside class="arena-links"><h2>Browse the arena</h2><a href="#cricket">Cricket match centre</a><a href="#games">All games</a><a href="#games/Arcade">Arcade</a><a href="#games/Virtual%20Sports">Virtual sports</a><a href="#history">Game history</a></aside></div>`
-}
 const icons=['🍒','🍇','🍉','🍋','🍊','🍓']
 function tileGrid(cells,cols,selected,cls=''){
  return `<div class="tiles ${cls}" style="--cols:${cols}">${cells.map((cell,i)=>`<button type="button" aria-label="${esc(cell.label||'Tile '+(i+1))}" data-tile="${i}" class="${esc((cell.cls||'')+(selected===i?' chosen':''))}">${esc(cell.text)}</button>`).join('')}</div>`
@@ -167,14 +211,16 @@ function renderBoard(id,s,playing){
  const simple=(text,choices='',status='')=>[big(text)+(status?read(status):''),choices]
  switch(id){
   case 'k3': return simple((s.dice||[2,4,5]).map(x=>'⚀⚁⚂⚃⚄⚅'[x-1]).join(' '),moves(range(16,3)),s.dice?'Sum '+s.dice.reduce((a,b)=>a+b,0):'Predict the sum')
-  case '5d': case 'trx': return simple((s.digits||range(id==='5d'?5:8)).join(' '),moves(range(10)),id==='5d'?'Five digit reels':'Round code')
+  case '5d': return simple((s.digits||range(id==='5d'?5:8)).join(' '),moves(range(10)),id==='5d'?'Five digit reels':'Round code')
   case 'flight': return simple(s.crashed?'✹':'✈',moves(['Climb','Land']),s.crashed?'Flight ended':s.level?'Altitude '+s.level+' · Land for '+(s.level+1)+'×':'Ready for takeoff')
   case 'spin': case 'wheel': return [`<div class="wheel ${s.result!==undefined?'spun':''}"><span>${esc(s.result??'◈')}</span></div>`,moves(id==='spin'?['Red','Black','Gold']:range(6,1))]
   case 'fishing': return [`<div class="lanes water">${range(3).map(i=>`<div>${s.fish===i?'🐟':s.lane===i?'🫧':'≈'}</div>`).join('')}</div>`,opt('Cast left','Cast center','Cast right')]
   case 'plinko': return [`<div class="plinko">${range(9).map(row=>`<div class="peg-row">${range(7+row).map((_,i)=>`<span class="peg ${s.path?.[row]===i?'hit':''}" style="animation-delay:${row*35}ms"></span>`).join('')}</div>`).join('')}${s.slot!==undefined?read('Slot '+s.slot):''}</div>`,[3,4,5].map((i,n)=>move(i,'Lane '+(n+1))).join('')]
+  case 'trx': return [`<div class="digits">${(s.digits||range(8)).map(n=>'<b>'+n+'</b>').join('')}</div>`+read('Last digit wins'),moves(range(10))]
   case 'penalty': return [`<div class="lanes">${range(3).map(i=>`<div>${s.keeper===i?'🧤':s.target===i?'⚽':'┆'}</div>`).join('')}</div>`+read((s.goals||0)+' goals · '+(s.shots||0)+'/5 shots'),opt('Shoot left','Shoot center','Shoot right')]
-  case 'cricket': case 'super-over': return simple(s.last===-1?'✕':s.last===undefined?'🏏':s.last,opt('Defend','Drive','Loft'),`${s.runs||0}/${s.wickets||0} · ${s.balls||0} balls · Target ${id==='cricket'?14:20}`)
-  case 'rps': return simple(s.last?s.last.map(i=>['✊','✋','✌'][i]).join('  '):'✊ ✋ ✌',opt('Rock','Paper','Scissors'),`You ${s.player||0} · ${s.cpu||0} CPU`)
+  case 'super-over':return [`<div class="chase"><small>SUPER OVER &nbsp; / &nbsp; 20 TO WIN</small><strong>${s.runs||0}/${s.wickets||0}</strong><div>${Math.max(0,20-(s.runs||0))} needed off ${6-(s.balls||0)} balls</div><progress max="20" value="${s.runs||0}"></progress><b>${s.last==null?'Choose your opening shot':s.last<0?'Wicket':s.last+' runs'}</b></div>`,opt('Defend','Drive','Loft')]
+  case 'cricket': return simple(s.last===-1?'✕':s.last===undefined?'🏏':s.last,opt('Defend','Drive','Loft'),`${s.runs||0}/${s.wickets||0} · ${s.balls||0} balls · Target ${id==='cricket'?14:20}`)
+  case 'rps': return [`<div class="faceoff">${[0,1].map(i=>`<div><small>${i?'CPU':'You'} · ${i?s.cpu||0:s.player||0}</small><b>${s.last?['✊','✋','✌'][s.last[i]]:'?'}</b>${s.last?['Rock','Paper','Scissors'][s.last[i]]:'Ready'}</div>`).join('<strong>VS</strong>')}</div>`,opt('Rock','Paper','Scissors')]
   case 'mines': return [tileGrid(range(25).map(i=>({text:s.mines?.includes(i)?'✹':s.open?.includes(i)?'◆':'·',cls:s.mines?.includes(i)?'danger':s.open?.includes(i)?'revealed':''})),5,selection),s.open?.length?move('Collect','Collect ('+(s.open.length+1)+'×)'):'']
   case 'memory': return [tileGrid((s.board||range(12).map(()=>null)).map((x,i)=>({text:x===null?'▧':icons[x],cls:s.matched?.includes(i)?'revealed':''})),4,selection)+read((s.flips||0)+'/16 flips'), '']
   case 'puzzle': return [tileGrid((s.board||[1,2,3,4,6,0,7,5,8]).map(x=>({text:x||'',cls:x?'':'blank',label:x?'Tile '+x:'Empty'})),3,selection)+read((s.moves||0)+' moves'),'']
@@ -197,7 +243,10 @@ function renderBoard(id,s,playing){
    const player=snake?[s.player||0]:s.player||[0,0]
    const cpu=snake?[s.cpu||0]:s.cpu||[0,0]
    const links={3:'↗',8:'↗',15:'↗',17:'↘',22:'↘',24:'↗',29:'↘',33:'↘'}
-   return [`<div class="track">${range(snake?37:17).map(i=>`<span class="${player.includes(i)?'player':cpu.includes(i)?'cpu':''}">${i}${snake&&links[i]?links[i]:''}${player.includes(i)?'●':''}${cpu.includes(i)?'◦':''}</span>`).join('')}</div>`+read(snake?(s.rolls?'Dice '+s.rolls.join(' / '):'Race to 36'):'Die '+(s.roll||'⚄')+' · Home at 16'),snake?move('Roll'):opt('Move token A','Move token B')]
+   const squareOrder=snake?range(36).map(i=>36-Math.floor(i/6)*6-(Math.floor(i/6)%2?5-i%6:i%6)):range(16,1)
+   const pos=(v)=>v.map(n=>n===0?'Start':n).join(' · ')
+   return [`<div class="race"><div><strong>You</strong> ${pos(player)} <strong>CPU</strong> ${pos(cpu)}</div><div class="track" style="--race:${snake?6:4}">${squareOrder.map(i=>`<span class="${player.includes(i)?'player':cpu.includes(i)?'cpu':''}">${i}${snake&&links[i]?links[i]:''}<b>${player.map((x,j)=>x===i?(snake?'●':j?'B':'A'):'').join('')}${cpu.includes(i)?'◆':''}</b></span>`).join('')}</div></div>`+read(snake?(s.rolls?'Dice '+s.rolls.join(' / '):'Race to 36'):'Die '+(s.roll||'⚄')+' · Home at 16'),snake?move('Roll'):[0,1].map(i=>player[i]<16?move(i,'Move token '+(i?'B':'A')):'').join('')]
+
   }
   default:return simple('◈')
  }
@@ -218,17 +267,18 @@ function pilotControls(round){
 }
 function gamePage(){
  const {game,round,demo,recent}=current
+ if(game.template==='aviator-spribe'&&(!round||round.state.engine))return airGame(game,round,recent,current.last)
  const state=round?.state||samples[game.template]?.[0]||demo
  const active=round&&!round.done
  const special=packBoard(game.template,state,active)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}${!me?button('Try without an account','data-demo'):''}${game.template==='teen-patti'?preferences(true):''}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small>${['teen-patti','patti-duel','open-cards'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
  if(practice&&id==='profile')return '<section class="panel"><h1>Demo · '+me.pts+' PTS</h1><p>Practice only. Refresh clears your session.</p>'+button('Exit demo','data-logout','gold')+'</section>'
  if(!me)return `<section class="panel"><h1>${esc(id[0].toUpperCase()+id.slice(1))}</h1><p>Log in to view your account.</p>${button('Log in','data-login','gold')}</section>`
  if(id==='history')return `<h1>Game history</h1>${pickHistory()}<div class="panel">${profile.history.map(x=>`<div class="scoreline"><div><a href="#game/${esc(x.game)}">${esc(lobby.games.find(g=>g.id===x.game)?.name||x.game)}</a><br><small class="muted">${esc(date(x.at))}</small></div><span>${x.done?(outcome(x)):'In progress'}</span></div>`).join('')||'No rounds played yet.'}</div>`
- if(id==='points')return `<h1>Points</h1><div class="stats"><div class="panel"><strong>${me.pts} PTS</strong>Available balance</div></div><div class="panel"><h2>Transactions</h2>${profile.ledger.map(x=>`<div class="scoreline"><div>${esc(x.reason)}<br><small class="muted">${esc(date(x.at))}</small></div><div>${x.delta>0?'+':''}${x.delta} PTS<br><small>Balance ${x.balance}</small></div></div>`).join('')||'No point transactions yet.'}</div>`
+ if(id==='points')return `<h1>Points</h1><p>Free practice only. No purchase, transfer or redemption.</p>${!practice&&me.pts<100?button('Refill to 1,000 PTS','data-refill','gold'):''}<div class="stats"><div class="panel"><strong>${me.pts} PTS</strong>Available balance</div></div><div class="panel"><h2>Transactions</h2>${profile.ledger.map(x=>`<div class="scoreline"><div>${esc(x.reason)}<br><small class="muted">${esc(date(x.at))}</small></div><div>${x.delta>0?'+':''}${x.delta} PTS<br><small>Balance ${x.balance}</small></div></div>`).join('')||'No point transactions yet.'}</div>`
  return `<div class="panel"><div class="profile-avatar">${esc(me.avatar)}</div><h1>${esc(me.username)}</h1><p class="muted">Player ID ${esc(me.id)}</p><div class="actions">${['⚡','👑','🎯','🦊','🐉','⭐'].map(i=>button(i,`data-avatar="${i}"`)).join('')}</div><div class="stats"><div class="panel"><strong>${me.pts}</strong>PTS</div><div class="panel"><strong>${profile.stats.wins}</strong>Wins</div><div class="panel"><strong>${profile.stats.losses}</strong>Losses</div></div><h2>Achievements</h2><p>${profile.stats.wins>=10?'🏆 Ten wins':profile.stats.wins?'🥇 First win':profile.history.length?'🎮 First round':'Play a round to start earning achievements.'}</p><h2>Favourite games</h2>${profile.favorites.length?cards(lobby.games.filter(g=>profile.favorites.includes(g.id))):'<p class="muted">No favourites yet.</p>'}<form data-password><h2>Change password</h2><label>Current password<input name="old" type="password" required></label><label>New password<input name="password" type="password" minlength="10" required></label><button class="gold">Change password</button></form><p>${button('Log out','data-logout')}</p></div>`
 }
 let feedTab='All'
@@ -384,6 +434,10 @@ async function loadFixtures(version){
 async function render(){
  const id=route(), version=++page
  if(!lobby)lobby=await api('/lobby')
+ for(const g of lobby.games)if(!categories.includes(g.category))categories.push(g.category)
+
+ if(!id.startsWith('game/'))current=null
+ document.querySelectorAll('#rail a').forEach(x=>x.classList.toggle('selected',x.hash==='#'+id))
  if(id==='home'||id==='cricket'||id.startsWith('match/'))await loadFixtures(version)
  if(me)profile=await api('/profile')
  const allGames=id==='games'||id.startsWith('games/')
@@ -422,17 +476,23 @@ async function render(){
   else link.removeAttribute('aria-current')
  }
 }
-async function safely(fn){try{await fn()}catch(e){if(e.status===401)signIn();else toast(e.message)}}
+async function safely(fn){try{await fn()}catch(e){if(e.status===401)signIn();else toast(e.message==='Failed to fetch'?'Connection interrupted. Reconnect and try again.':e.message)}}
 function routeRender(){render().catch(e=>main.innerHTML=`<div class="panel error">${esc(e.message)}</div>`)}
-window.onhashchange=()=>{slip.close();feedTab='All';window.scrollTo(0,0);routeRender()}
+window.onhashchange=()=>{search=studio='';category='Popular Games';slip.close();feedTab='All';window.scrollTo(0,0);routeRender()}
 async function play(){
- if(!me)return signIn(async()=>{await render();await play()})
+ if(!me){
+  const intent=document.querySelector('#stake')?.value
+  return signIn(async()=>{await render();const input=document.querySelector('#stake');if(input&&intent)input.value=intent;await play()})
+ }
  if(pending)return
  pending=true
  try{
   const target=current
-  const round=await api('/game/'+target.game.id+'/start',{stake:100,request:crypto.randomUUID()})
+  const stake=Number(document.querySelector('#stake')?.value??100)
+  if(!Number.isInteger(stake)||stake<100||stake>10000)throw Error('Choose 100–10,000 PTS.')
+  const round=await api('/game/'+target.game.id+'/start',{stake,request:target.request??=crypto.randomUUID()})
   if(current!==target||route()!=='game/'+target.game.id)return identity()
+  target.request=null
   current.round=round
   selection=undefined;main.innerHTML=gamePage();await identity()
  }finally{pending=false}
@@ -443,13 +503,19 @@ async function makeMove(move){
  const id=current.round.id
  try{
   const value=await api('/round/'+id,{version:current.round.version,move})
-  if(!route().startsWith('game/')||current.round?.id!==id)return
-  current.round=value;selection=undefined;main.innerHTML=gamePage()
+  if(!route().startsWith('game/')||current?.round?.id!==id)return
+  current.round=value
+  if(value.done){
+   ping(value.reward?850:300)
+   if(me)profile=await api('/profile')
+   if(current?.round!==value||route()!=='game/'+value.game)return
+  }
+  selection=undefined;main.innerHTML=gamePage()
   if(value.done){
    await identity()
-   if(current.round?.id===id&&route()==='game/'+current.game.id){
+   if(current?.round?.id===id&&route()==='game/'+current.game.id){
     const fresh=await api('/game/'+current.game.id)
-    if(current.round?.id===id&&route()==='game/'+current.game.id){
+    if(current?.round?.id===id&&route()==='game/'+current.game.id){
      current.recent=fresh.recent
      const panel=main.querySelector('.game-layout aside')
      if(panel){
@@ -465,6 +531,9 @@ async function makeMove(move){
 main.onclick=e=>safely(async()=>{
  const target=e.target.closest('button');if(!target)return
  const d=target.dataset
+ if('demo' in d){refreshAfterLogin=async()=>{await render();await play()};document.getElementById('demo-login').click();return}
+ if('clear' in d){search=studio='';category='Popular Games';if(route().startsWith('games/'))location.hash='games';else routeRender();return}
+ if('refill' in d){await api('/refill',{});await identity();await render()}
  if(d.banner!==undefined){banner=+d.banner;main.innerHTML=home(false)}
  if(d.category){
   if(route().startsWith('games'))location.hash=d.category==='Popular Games'?'games':'games/'+encodeURIComponent(d.category)
@@ -494,7 +563,7 @@ main.onclick=e=>safely(async()=>{
  }
  if('favorite' in d){await api('/favorite',{game:current.game.id,on:!profile.favorites.includes(current.game.id)});profile=await api('/profile');main.innerHTML=gamePage()}
  if(d.avatar){await api('/avatar',{avatar:d.avatar});await identity();await render()}
- if('logout' in d){await api('/logout',{});await identity();profile=null;location.hash='home';await render()}
+ if('logout' in d){await api('/logout',{});socket.disconnect().connect();await identity();profile=null;location.hash='home';await render()}
  if(d.predict)choose(d.predict,d.side)
  if(d.refresh!==undefined)await render()
  if(d.feed){
@@ -516,17 +585,38 @@ setInterval(()=>{
  el.textContent=left?left+' seconds left':'Time expired'
  if(!left&&!pending)safely(()=>makeMove(null))
 },1000)
+let skipConnect=false
 const socket=io()
 socket.on('refresh',type=>{
+ if(type==='demo-reset'&&practice){
+  practice=null;profile=null;current=null
+  identity().then(routeRender).catch(()=>{})
+  toast('Demo session reset. Start another practice session.')
+ }
+ if(type==='progress'&&me&&!practice){
+  identity().then(async()=>{
+   if(['history','profile','points'].includes(route()))return routeRender()
+   if(!current||pending||route()!=='game/'+current.game.id)return
+   const previous=current,next=await api('/game/'+current.game.id)
+   if(previous!==current||pending||route()!=='game/'+previous.game.id)return
+   const record=next.round||next.last
+   if(!record||previous.round?.id===record.id&&previous.round.version>=record.version)return
+   if(!previous.round&&!next.round&&next.last?.id===previous.last?.id)return
+   current={...next,round:record};selection=undefined
+   main.innerHTML=gamePage()
+  }).catch(()=>{})
+ }
+
  if(type==='matches'&&/^(home|cricket|match\/)/.test(route())||type==='lobby'){
   if(type==='lobby')lobby=null
   routeRender()
  }
+ if(type==='results'&&me&&['history','profile'].includes(route()))routeRender()
  if(type==='points'&&me)identity().then(()=>{if(['points','history'].includes(route()))routeRender()}).catch(()=>{})
  if(type==='matches'&&practice&&!/^(home|cricket|match\/)/.test(route()))api('/matches').then(()=>{if(['points','history','profile'].includes(route()))routeRender()}).catch(()=>{})
  if(type==='matches'&&me&&route()==='history')routeRender()
 })
-socket.on('connect',()=>{if(lobby){lobby=null;identity().then(routeRender).catch(()=>{})}})
+socket.on('connect',()=>{if(lobby&&!pending&&!dialog.open&&!skipConnect){lobby=null;identity().then(routeRender).catch(()=>{})}})
 setInterval(()=>{
  if(route().startsWith('match/')&&fixtures.some(m=>m.challenges.some(q=>q.cutoff&&['open','suspended'].includes(q.status)&&Date.parse(q.cutoff)<=Date.now()))){
   routeRender()
@@ -583,11 +673,16 @@ function runDealer(table){
  const demo=!!table.closest('.demo')
  const controls=table.closest('.game-area').querySelectorAll('.choices button')
  const cards=[...table.querySelectorAll('.poker')]
- const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+ const still=!motion||matchMedia('(prefers-reduced-motion: reduce)').matches
  film.muted=true
  if(still||!table.classList.contains('dealing')){
+  if(!still&&table.querySelector('.winner')){
+   film.addEventListener('loadedmetadata',()=>{film.style.objectPosition='50% 19%';film.currentTime=4.3;film.play().catch(()=>{})},{once:true})
+   ping(820)
+   return
+  }
   table.classList.remove('dealing')
-  if(!still)film.addEventListener('loadedmetadata',()=>{film.currentTime=3.2},{once:true})
+  if(!still)film.addEventListener('loadedmetadata',()=>{film.style.objectPosition='50% 35%';film.currentTime=3.2},{once:true})
   return
  }
  const positions=[[.49,.86],[.18,.77],[.16,.77],[.58,.79],[.37,.75],[.12,.71],[.15,.74],[.16,.74],[.22,.72],[.22,.69],[.24,.7],[.28,.7]]
@@ -612,16 +707,18 @@ function runDealer(table){
   if(now-started>4900&&!demo){finish();film.pause();return}
   if(!film.currentTime&&now-started>700)offline=true
   const time=offline?(now-started)/1000%7.95:film.currentTime
-  const focus=.69-.42*Math.min(1,time/5)
+  const focus=.65-.48*Math.min(1,time/5)
   film.style.objectPosition='50% '+focus*100+'%'
   if(time<previous-.5)reset()
+  if(time<3.95)label.textContent=time<.28?'Shuffling…':'Dealing · '+Math.ceil(3.95-time)+'s'
   previous=time
   while(last<11&&time>=.14+(last+1)*.31){
    const n=++last,el=cards[order[n%4]*3+Math.floor(n/4)]
-   const rect=el.getBoundingClientRect(),src=hand.getBoundingClientRect()
+   const rect=el.getBoundingClientRect(),src=film.getBoundingClientRect()
    const [x,y]=positions[n]
    const dx=src.left+src.width*x-rect.left-rect.width/2
    const dy=src.top+src.height*focus+src.width*16/9*(y-focus)-rect.top-rect.height/2
+   if(!demo)ping(360+n*20)
    el.style.visibility='visible'
    el.animate([{transform:'translate('+dx+'px,'+dy+'px) scale(.35) rotate(-45deg)',opacity:.55},{transform:'translate(0,0) scale(1) rotate(0)',opacity:1}],{duration:380,easing:'cubic-bezier(.18,.6,.28,1)'})
   }

@@ -159,3 +159,40 @@ body:has(#admin) header{background:#101f38;box-shadow:0 2px 10px #12284420}
 #admin .revision form{margin:0;box-shadow:none}
 #admin .revision .gold{width:100%}
 #admin button:focus-visible,#admin summary:focus-visible{outline:3px solid #478af9;outline-offset:2px}
+
+:root,body:has(#admin){color-scheme:dark;--bg:#0d0e12;--panel:#191a21;--text:#f2f1f4;--dim:#adafbe;--edge:#30323e;--gold:#efbe77;background:var(--bg);color:var(--text);font-family:Inter,system-ui,sans-serif}
+body:has(#admin) header{background:#14151b;border-bottom:1px solid #2a2c35;box-shadow:none}
+body:has(#admin) header .mark{background:#d92441;color:#fff}
+body:has(#admin) header .brand{color:white}
+body:has(#admin) header button,#admin :is(button,input,select){background:#23242d;color:#f5f4f8;border-color:#393b47}
+#admin input:not([type=checkbox]),#admin select{background:#111218}
+body #admin :is(h1,h2,h3,strong,label,summary){color:#faf9fd}
+body #admin :is(.panel,.admin-nav,.admin-actions a,.section-intro,.desk-match,.wallet,.person-row,.people article,.managed,.markets .managed,.ratebox,.role-help,.revision,.preview){background:#191a21;color:var(--text);border-color:var(--edge);box-shadow:none}
+body #admin :is(.people article,.markets .managed,.preview,.role-help,.ratebox,.revision){background:#21222a;border:1px solid #373843}
+body #admin .admin-actions a{border-left:3px solid #e43149;padding:18px}
+body #admin :is(.admin-nav a,.chips button,.people .chips button,.managed button){color:#dddde7;background:#252631;border-color:#393947}
+body #admin .admin-nav a{background:transparent}
+body #admin .admin-nav a[aria-current],body #admin .chips [aria-pressed=true],body #admin .gold,body #admin .shortcuts button:first-child{background:#bf2139;color:white;border-color:#bf2139}
+body #admin .gold:hover,body #admin .admin-nav a:hover{background:#95162b}
+body #admin :is(.ratehead output,.ratebar strong,.person-row b,.role-help b,.stats strong,.eyebrow,.section-intro span,.preview,.admin-actions a:after,.revision summary){color:#f5c680}
+body #admin :is(small,.muted,.section-intro p){color:#b8bac7}
+body #admin :is(td,th){color:#e6e6ed;background:#191a21;border-color:#32343f}
+body #admin th{background:#252630}
+body #admin .form-error{color:#ff94a1}
+body #admin .health{color:#6ed6ac}
+#admin .insights{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;margin:8px 0 16px}
+#admin .insights .panel{margin:0}
+#admin .bars{display:flex;justify-content:space-around;align-items:end;min-height:155px;margin-bottom:14px;gap:4px;font-size:13px}
+#admin .bars div{display:grid;text-align:center;gap:6px}
+#admin .bars small{font-size:10px}
+#admin .bars i{background:#ed4259;border-radius:5px 5px 1px 1px}
+#admin .leader{display:flex;justify-content:space-between;border-top:1px solid var(--edge);gap:8px;padding:6px 0;font-size:14px;overflow-wrap:anywhere}
+#admin .leader b{color:#f3c478}
+#admin .stats{grid-template-columns:repeat(4,1fr);gap:12px}
+#admin .stats .panel{padding:16px;font-size:13px}
+#admin .stats strong{font-size:26px}
+#admin .admin-nav{max-height:calc(100vh - 110px);overflow:auto}
+.folded #admin .admin-nav,body:has(.admin-login) #fold{display:none}
+.folded #admin{padding-left:20px}
+#admin [hidden]{display:none!important}
+@media(max-width:760px){#admin .insights{grid-template-columns:minmax(0,1fr)}#admin .stats{grid-template-columns:repeat(2,minmax(0,1fr))}#admin .stats .panel{margin:0}#admin .stats{margin-bottom:14px}#admin .panel{padding:14px}#admin .admin-nav{top:55px}#admin .bars small{font-size:9px}}

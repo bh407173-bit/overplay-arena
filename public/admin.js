@@ -1,7 +1,7 @@
 const app=document.querySelector('#admin'),logout=document.querySelector('#logout')
 const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const attr=esc
-let dashboard,matches,toastTimer
+let dashboard,matches,toastTimer,listPage=0
 function toast(text){const el=document.querySelector('#toast');el.textContent=text;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.textContent='',4000)}
 async function api(path,body){
  const r=await fetch('/api'+path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
@@ -21,7 +21,12 @@ const request=()=>crypto.randomUUID()
 function login(){
  dashboard=null
  logout.hidden=true
- app.innerHTML=`<div class="admin-login"><div class="eyebrow">OverPlay Arena</div>${form('Admin sign in','/login',input('Username','username')+input('Password','password','password'),'Sign in')}<p class="muted">Staff access only · Use your assigned account.</p></div>`
+ app.innerHTML=`<div class="admin-login"><div class="eyebrow">OverPlay Arena</div>${form('Admin sign in','/login',input('Username','username')+input('Password','password','password')+'<button type="button" id="showpass">Show password</button>','Sign in')}<p class="muted">Staff access only · Use your assigned account.</p></div>`
+ app.querySelector('#showpass').onclick=e=>{
+  const field=app.querySelector('[name=password]')
+  field.type=field.type==='password'?'text':'password'
+  e.target.textContent=field.type==='password'?'Show password':'Hide password'
+ }
  app.querySelector('[name=username]').autocomplete='username'
  app.querySelector('[name=password]').autocomplete='current-password'
 }
@@ -188,10 +193,24 @@ app.onclick=async e=>{
    field.value=crypto.randomUUID().replaceAll('-','').slice(0,18)
    field.type='text';field.select()
   }
-  if(d.grant){btn.form.elements.amount.value=d.grant;delete btn.form.dataset.request}
+  if(d.page){listPage+=Number(d.page);filterList()}
+  if(d.resetDemo&&confirm('End all temporary demos? Registered accounts and history stay unchanged.')){
+   await api('/demo-reset',{});toast('Temporary demos reset.')
+  }
+  if(d.personId){
+   const row=dashboard.players.find(x=>x.id===d.personId),data=await api('/person/'+d.personId)
+   if(!btn.isConnected)return
+   const el=document.querySelector('#person-report')
+   el.hidden=false
+   el.innerHTML=`<h2>${esc(row.username)} · ${row.pts} PTS</h2><code>${esc(row.id)}</code>
+    <h3>Practice ledger</h3>${table(['Time','Activity','Change','Balance'],data.ledger.map(x=>[date(x.at),x.reason,x.delta,x.balance]))}
+    <h3>Game sessions</h3>${table(['Time','Game','Entry','Return'],data.rounds.map(x=>[date(x.at),x.game,x.stake,x.done?x.reward:'Playing']))}
+    <h3>Recent sign-ins</h3>${table(['Time','Site'],data.logins.map(x=>[date(x.at),x.surface]))}`
+   el.scrollIntoView({block:'center'})
+  }
   if(d.duplicate){
    const dest=app.querySelector('[data-endpoint="/catalog"]')
-   for(const key of ['template','duration','art'])dest.elements[key].value=btn.form.elements[key].value
+   for(const key of ['template','duration','art','description','category'])dest.elements[key].value=btn.form.elements[key].value
    dest.elements.name.value=btn.form.elements.name.value+' copy'
    dest.elements.id.value=d.duplicate.slice(0,30)+'-'+request().slice(0,6)
    dest.elements.enabled.checked=false
@@ -205,10 +224,6 @@ app.onclick=async e=>{
    if(f.elements.status)field.value=dashboard.players.find(p=>p.username===name).suspended?'active':'suspended'
    else field.value=''
    field.focus()
-  }
-  if(d.history){
-   const field=app.querySelector('[name=findTransfer]')
-   field.value=d.history;filterList();field.focus()
   }
   if(d.csv){
    const rows=[...app.querySelectorAll('.transfer-list tr:not([hidden])')]
@@ -268,17 +283,22 @@ app.onclick=async e=>{
  }catch(err){toast(err.message)}
 }
 
-function wallet(d){
- return d.user.role==='operator'?`<section class="wallet"><span>Available to distribute</span><strong>${d.user.pts} PTS</strong>${d.players.length} players · ${d.players.reduce((n,p)=>n+Number(p.received),0)} PTS sent</section>`:''
+function wallet(d){return d.user.role==='operator'?'<p>Assigned players · '+d.players.length+'</p>':''}
+function analytics(d){
+ const a=d.analytics
+ if(!a)return ''
+ const max=Math.max(...a.daily.map(x=>x.plays),1)
+ return `<div class="insights"><section class="panel"><h2>Activity · 7 days</h2><div class="bars">${a.daily.map(x=>`<div><b>${x.plays}</b><i style="height:${Math.max(2,x.plays*100/max)}px"></i><small>${x.day.slice(5)}</small></div>`).join('')}</div><small>Rounds per day · ${a.daily.at(-1).people} players today</small></section>
+ <section class="panel"><h2>Most played</h2>${a.games.map(x=>`<div class="leader"><span>${esc(d.games.find(g=>g.id===x.game)?.name||x.game)}</span><b>${x.plays}</b></div>`).join('')||'<small>No recorded rounds.</small>'}</section></div>`
 }
 function directory(users){
  return `<section class="panel directory"><h2>Directory · ${users.length}</h2>
- ${fieldPair(input('Search username or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
+ ${fieldPair(input('Search username, ID or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
  <small id="found"></small><div class="people">${users.map(p=>`<article data-person="${esc(p.username)}">
  <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
- <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · ${p.received} PTS allocated</small>
+ <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · ${esc(p.id)}</small>
  <small>Created by ${esc(p.creator||'Owner')}</small>
- <div class="chips">${!p.suspended&&p.role!=='game_change'?chip('Send PTS','jump','/points'):''}${dashboard.user.role==='admin'&&p.role!=='game_change'?chip('Deduct PTS','jump','/deduct'):''}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}${chip('Transfers','history',p.username)}</div></article>`).join('')}</div></section>`
+ <div class="chips">${chip('View activity','person-id',p.id)}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}</div></article>`).join('')}</div><div class="chips">${chip('Previous','page','-1')}${chip('Next','page','1')}</div></section><section id="person-report" class="panel" hidden></section>`
 }
 function filterList(){
  const val=name=>app.querySelector('[name="'+name+'"]')?.value.toLowerCase().trim()||''
@@ -287,10 +307,15 @@ function filterList(){
  const index=new Map((dashboard.players||[]).map(x=>[x.username,x]))
  for(const el of app.querySelectorAll('[data-person]')){
   const p=index.get(el.dataset.person)
-  el.hidden=!(p.username+' '+(p.creator||'')).toLowerCase().includes(query)||!(scope==='all'||scope===p.role||scope==='active'&&!p.suspended||scope==='paused'&&p.suspended||scope==='zero'&&!p.pts)
-  if(!el.hidden)count++
+  el.hidden=!(p.username+' '+p.id+' '+(p.creator||'')).toLowerCase().includes(query)||!(scope==='all'||scope===p.role||scope==='active'&&!p.suspended||scope==='paused'&&p.suspended||scope==='zero'&&!p.pts)
+  if(!el.hidden){el.hidden=Math.floor(count/10)!==listPage;count++}
  }
- if(app.querySelector('#found'))app.querySelector('#found').textContent=count+' accounts shown'
+ if(app.querySelector('#found')){
+  if(listPage>0&&listPage*10>=count){listPage=0;return filterList()}
+  app.querySelector('#found').textContent=count+' accounts · Page '+(listPage+1)+' of '+Math.max(1,Math.ceil(count/10))
+  app.querySelector('[data-page="-1"]').disabled=listPage===0
+  app.querySelector('[data-page="1"]').disabled=count<=(listPage+1)*10
+ }
  app.querySelectorAll('.transfer-list tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(val('findTransfer')))
  for(const f of app.querySelectorAll('[data-endpoint="/catalog"]')){
   const id=f.elements.id.defaultValue,enabled=f.elements.enabled.checked
@@ -306,40 +331,36 @@ function paint(){
  let content=''
  if(tab==='accounts'||tab==='staff'){
   const staff=tab==='staff'
-  const role=staff?select('Staff access','role',[['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their players and distribute their available PTS.<br><b>Game Change</b> manages games, cricket and result corrections. Only the owner can fund sub-admins.</p>`:hidden('role','player')
+  const role=staff?select('Staff access','role',[['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their own players.<br><b>Game Change</b> manages game settings and cricket scoring. Individual results are read-only.</p>`:hidden('role','player')
   const users=d.players.filter(p=>staff?['operator','game_change'].includes(p.role):p.role==='player')
   const debit=users.filter(p=>p.role!=='game_change')
   const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
   const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Staff management':'User management'}</h1><p>${staff?'Create sub-admins and Game Change accounts. Manage staff access and allocate PTS.':'Find a player, adjust points or manage access.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Create admin':'＋ New player','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Transfers','focus','findTransfer')}</div>${directory(users)}<div class="forms">
+  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Staff management':'User management'}</h1><p>${staff?'Create sub-admins and Game Change accounts. Manage staff access.':'Find a player, inspect activity or manage access.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Create admin':'＋ New player','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Legacy records','focus','findTransfer')}</div>${directory(users)}<div class="forms">
   ${form(staff?'Create staff account':'Create player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
-  ${active.length?form(owner?'Grant virtual points':'Send PTS','/points',chooseUser(active)+input('Virtual PTS','amount','number')+'<div class="chips">'+[50,100,250,500].map(n=>chip(n,'grant',n)).join('')+'</div>','Send PTS'):''}
-  ${owner&&debit.length?form('Deduct virtual points','/deduct',chooseUser(debit)+input('PTS to remove','amount','number')+input('Reason shown in history','reason'),'Deduct PTS'):''}
   ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
-  <section class="panel transfer-list"><h2>Recent transfers</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
+  <section class="panel transfer-list"><h2>Historical adjustments</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
   const templates=[...new Set(d.games.map(g=>g.template))].map(k=>[k,d.games.find(x=>x.id===k)?.name||k])
-  const fields=g=>input('Game ID','id','text',g.id)+select('Template','template',templates,g.template)+input('Display name','name','text',g.name)+input('Homepage position','position','number',g.position)+check('Enabled','enabled',g.enabled)+input('Available from','starts','datetime-local',localDate(g.starts),true)+input('Available until','ends','datetime-local',localDate(g.ends),true)+input('Round duration (seconds)','duration','number',g.duration_seconds||'',true)+`<input name="art" type="hidden" value="${attr(g.art||'')}">`+image('Thumbnail')+(g.id?chip('Duplicate as draft','duplicate',g.id):'')
+  const fields=g=>input('Game ID','id','text',g.id)+select('Template','template',templates,g.template)+input('Display name','name','text',g.name)+input('Category','category','text',g.category||'',true)+input('Description & rules','description','text',g.description||'',true)+input('Homepage position','position','number',g.position)+check('Enabled','enabled',g.enabled)+input('Available from','starts','datetime-local',localDate(g.starts),true)+input('Available until','ends','datetime-local',localDate(g.ends),true)+input('Round duration (seconds)','duration','number',g.duration_seconds||'',true)+`<input name="art" type="hidden" value="${attr(g.art||'')}">`+image('Thumbnail')+(g.id?chip('Duplicate as draft','duplicate',g.id):'')
   content=`<h1>Games</h1>${fieldPair(input('Search title or ID','findGame','search','',true),select('Availability','availability',[['all','All games'],['on','Enabled'],['off','Disabled']]))}<div class="forms">${form('Create from template','/catalog',fields({position:d.games.length,enabled:true}),'Create')}${d.games.map(g=>form(g.name,'/catalog',fields(g))).join('')}</div>`
  }else if(tab==='lobby'&&owner){
   const banners=d.settings.banners||[]
-  content=`<h1>Lobby settings</h1>${form('Announcements and carousel','/settings',check('Maintenance mode','maintenance',d.settings.maintenance)+input('Announcement','announcement','text',d.settings.announcement||'',true)+range(3).map(i=>{const b=banners[i]||{};return `<fieldset><legend>Banner ${i+1}</legend>${input('Title','title'+i,'text',b.title||'',true)}${input('Subtitle','subtitle'+i,'text',b.subtitle||'',true)}${select('Game','game'+i,d.games.map(g=>[g.id,g.name]),b.game)}<input name="art${i}" type="hidden" value="${attr(b.art||'')}"><label>Banner image<input type="file" name="banner${i}" accept="image/png,image/jpeg,image/webp"></label></fieldset>`}).join(''))}`
+  content=`<h1>Lobby settings</h1><details class="panel"><summary>Demo sessions</summary><p>Reset temporary practice points and rounds on all guest devices. Registered accounts are unaffected.</p>${chip('Reset all demos','reset-demo','1')}</details>${form('Announcements and carousel','/settings',input('Brand','brand','text',d.settings.brand||'OverPlay Arena')+check('Maintenance mode','maintenance',d.settings.maintenance)+input('Announcement','announcement','text',d.settings.announcement||'',true)+range(3).map(i=>{const b=banners[i]||{};return `<fieldset><legend>Banner ${i+1}</legend>${input('Title','title'+i,'text',b.title||'',true)}${input('Subtitle','subtitle'+i,'text',b.subtitle||'',true)}${select('Game','game'+i,d.games.map(g=>[g.id,g.name]),b.game)}<input name="art${i}" type="hidden" value="${attr(b.art||'')}"><label>Banner image<input type="file" name="banner${i}" accept="image/png,image/jpeg,image/webp"></label></fieldset>`}).join(''))}`
  }else if(tab==='results'){
-  const completed=d.rounds.filter(r=>r.done)
-  const options=completed.map(r=>[r.id,[date(r.at),r.username,r.game,r.won===null?'Returned':r.won?'Win':'Loss',r.reward+' PTS',r.id.slice(0,8)].join(' · ')])
-  content='<h1>Correct a result</h1><p>Review recent completed rounds. Your reason, original result and point adjustment are recorded in the owner’s audit log. Players see the correction in History.</p>'+
-   (options.length?form('Completed rounds','/results',select('Round','round',options)+select('Corrected result','result',[['refund','Void and refund stake'],['win','Win'],['loss','Loss']])+input('Total reward in PTS for a win, including stake','reward','number','',true)+input('Reason for correction','reason'),'Review correction'):'<p>No completed rounds in recent activity.</p>')
+  content=`<h1>Game sessions</h1><div class="panel"><p>Read only · Game outcomes are calculated by the server.</p>${table(['Time','Game','Player','Entry','Result','Return','Round ID'],d.rounds.map(r=>[date(r.at),r.game,r.username,r.stake,!r.done?'Active':r.won===null?'Returned':r.won?'Won':'Lost',r.reward,r.id]))}</div>`
  }else if(tab==='logs'&&owner){
-  content=`<h1>Audit and history</h1><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username,x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
+  content=`<h1>Audit and history</h1><section class="panel"><h2>Security & server events</h2>${table(['Time','Service','Event','Details'],d.analytics.incidents.map(i=>[date(i.at),i.surface,i.event,i.detail]))}</section><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username,x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
  }else{
   const shortcuts=[]
   if(owner)shortcuts.push(['Staff','Staff management','Create sub-admins and Game Change accounts'])
-  if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players & transfers',owner?'Create players, grant or deduct PTS':'Set up a player account'])
-  if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Correct a round with a reason'])
+  if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players',owner?'Create players and review activity':'Set up a player account'])
+  if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Inspect recent game sessions'])
   content=`<h1>Overview</h1>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
-  ${d.totals?`<div class="stats">${Object.entries(d.totals).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
+  ${d.totals?`<div class="stats">${Object.entries({Players:d.totals.players,Rounds:d.totals.rounds,'Active · 5 min':d.analytics.live.active,'Sessions · 5 min':d.analytics.live.online}).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
+  ${d.analytics?'<small class="health">● API responding &nbsp; · &nbsp; Database connected</small>':''}${analytics(d)}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
   <details class="admin-security panel"><summary>Change my password</summary>
    <form data-endpoint="/password">
@@ -352,6 +373,13 @@ function paint(){
   </details>`
  }
  app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(x)}</a>`).join('')}</nav>${content}`
+ app.querySelectorAll('.responsive-table').forEach(t=>{
+  const field=document.createElement('input')
+  field.type='search';field.placeholder='Search records';field.setAttribute('aria-label','Search records')
+  field.oninput=()=>t.querySelectorAll('tbody tr').forEach(r=>r.hidden=!r.textContent.toLowerCase().includes(field.value.toLowerCase()))
+  if(!t.closest('.transfer-list'))t.before(field)
+ })
+ listPage=0;filterList()
  preview()
 }
 const range=n=>Array.from({length:n},(_,i)=>i)
@@ -385,14 +413,6 @@ app.onsubmit=async e=>{
    toast('Password changed. Sign in again.')
    return
   }
-  if(endpoint==='/results'){
-   const row=dashboard.rounds.find(x=>x.id===b.round)
-   const reward=b.result==='refund'?row.stake:b.result==='win'?Number(b.reward):0
-   if(!confirm(row.username+' · '+row.game+' · '+b.result+'\nReward '+row.reward+' → '+reward+' PTS\nBalance change '+(reward-row.reward)+' PTS\nApply this correction?'))return
-   b.request=f.dataset.request||=request()
-   b.version=row.version
-   b.reward=reward
-  }
   for(const key of ['marketGate','matchGate','rate10','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
   if(endpoint==='/challenge/revise'&&!confirm('Replace with '+b.target+'+ at '+(b.rate10/10).toFixed(1)+'×? Old picks remain unchanged.'))return
@@ -400,14 +420,6 @@ app.onsubmit=async e=>{
    b.rows=batchRows(f)
    if(!b.rows.length)throw Error('Add an over.')
    if(!confirm('Innings '+b.innings+' · '+(b.measure==='total'?'Cumulative totals':'Single overs')+'\n'+b.rows.map(x=>'Over '+x.over+' · '+x.target+'+ runs').join('\n')+'\nPublish all?'))return
-  }
-  if(endpoint==='/deduct'){
-   if(!confirm('Remove '+b.amount+' PTS from '+b.username+'? This is logged.'))return
-   b.request=f.dataset.request||=request()
-  }
-  if(endpoint==='/points'){
-   if(!confirm('Send '+b.amount+' virtual PTS to '+b.username+'?'))return
-   b.request=f.dataset.request||=request()
   }
   if(['/account/reset','/account/status'].includes(endpoint)&&!confirm((endpoint==='/account/reset'?'Reset password for':b.status==='active'?'Reactivate':'Suspend')+' '+b.username+'?'))return
   if(endpoint==='/account/status')b.suspended=b.status==='suspended'
@@ -422,7 +434,7 @@ app.onsubmit=async e=>{
    b.maintenance=b.maintenance==='on'
    b.banners=[]
    for(let i=0;i<3;i++)if(b['title'+i])b.banners.push({title:b['title'+i],subtitle:b['subtitle'+i],game:b['game'+i],art:await upload(b['banner'+i])||b['art'+i]||null})
-   for(const key of Object.keys(b))if(!['maintenance','announcement','banners'].includes(key))delete b[key]
+   for(const key of Object.keys(b))if(!['brand','maintenance','announcement','banners'].includes(key))delete b[key]
   }
   const response=await api(endpoint,b)
   if(endpoint==='/match'){selectedMatch=response.id;deskTab='questions';kind='over'}
@@ -447,3 +459,22 @@ updates.on('refresh',type=>{
 })
 app.addEventListener('input',e=>{if(e.target.form)e.target.form.dataset.dirty='true'})
 app.addEventListener('click',e=>{if(e.target.closest('[data-runs]'))e.target.form.dataset.dirty='true'})
+
+document.querySelector('#fold').onclick=()=>document.body.classList.toggle('folded')
+let refreshTimer
+function queueStats(){
+ if(!dashboard||!['','#dashboard','#results'].includes(location.hash))return
+ clearTimeout(refreshTimer)
+ refreshTimer=setTimeout(async()=>{
+  if(!dashboard||!['','#dashboard','#results'].includes(location.hash)||app.querySelector('form:focus-within,form[data-dirty],input:focus,details[open]'))return
+  try{
+   const next=await api('/dashboard')
+   if(next.user.id!==dashboard?.user.id)return
+   dashboard=next
+   if(['','#dashboard','#results'].includes(location.hash)&&!app.querySelector('input:focus,details[open]'))paint()
+  }catch(e){if(e.status===401)login()}
+ },800)
+}
+updates.on('refresh',queueStats)
+updates.on('connect',queueStats)
+setInterval(queueStats,45000)

@@ -1,36 +1,87 @@
-# OverPlay Arena verification
+# OverPlay Arena verification · 13 December 2026
 
-Tests ran against disposable accounts in an isolated PostgreSQL 18.7 instance. The admin and player servers ran in separate Node processes. The tests also restarted the player server and reconciled persisted point balances with all ledger entries.
+Tested locally using a fresh PostgreSQL 18 test database, separate Node services, randomized accounts and Chromium. Additional screenshot and multi-session checks used the development PGlite service. No production user records, cookies or passwords are in this report.
 
-## Checks passed
+## Results
 
-- For all 30 games, checked the guest API, correct template, authenticated start, first move, request replay and resumption for unfinished rounds.
-- For the 18 games below, opened the game screen and played a move at a 390 by 844 CSS pixel viewport in Chromium. Checked page width before and after the move. Also tested a guest login from Memory, a card flip, state after refresh, three mobile columns, five desktop columns, admin sign-in and the Results form.
-- Tested parallel players, access to another player's round, operator restrictions, duplicate grants, account suspension, session revocation, cricket scoring, favourites and avatars.
-- Tested an owner refund, rejection of an empty reason and an active round, an operator denial, simultaneous correction retries, a stale update, player history, the ledger difference and the audit entry.
+- All 33 templates passed guest preview, authenticated start, a legal move, replay or recovery checks and mobile interaction. The browser tests exercise representative moves. They do not enumerate every possible game or end state.
+- Flight Multiplier passed 200 generated timing cases, early collect rejection, duplicate and simultaneous requests, launch and deadline boundaries, seed disclosure after completion, live collection and refresh during countdown. Practice points were debited once. Store and ledger totals agreed after a PostgreSQL restart.
+- Account tests passed registration, duplicate registration, wrong password, logout, password rotation, staff permissions, session revocation and suspension. Attempts to transfer or deduct scores and to edit individual game results were rejected. Demo access, replay, overdraft, reset and early collection checks passed.
+- Browser checks passed lobby search, studio filtering, sidebar collapse, avatar and favourite API changes, mobile game previews, timed flight collection, a memory turn on a second browser session, reconnection, history, simulated dealer playback, card reveal and expanded table mode. The final dealer framing and larger card layouts were rechecked on all six widths.
+- Cricket tests passed scheduling, toss, targets, multipliers, stale slips, simultaneous picks, Stop All, resumption, next-ball locking, corrected scores, separate settlements on 8+ and 12+ targets, refunds, commentary and audit history.
+- Admin checks included owner and restricted staff login, staff creation, password change, user lookup, account activity, charts, session records, cricket management and catalogue editor display. The API and PostgreSQL connection are checked by /health. The dashboard defines active sessions as those seen within five minutes.
+- Layout checks covered 360, 390, 430, 768, 1024 and 1440 CSS pixels in Chromium, including 198 game preview width checks. Selected screenshots were reviewed and the mobile navigation, hero cropping, card sizes and recorded dealer framing were adjusted.
+- The JavaScript build check passed. npm audit --omit=dev returned zero known vulnerabilities at test time. No independent penetration test, long-duration load test, physical iPhone/Android or Safari run was performed.
 
-## Tested routes
+## Boundaries
 
-Open these fragments on the player origin.
+Practice only. There are no payment or transfer routes that move value. Historical adjustments remain visible. Free starter and refill amounts are system credits. Password recovery is staff-assisted. Email verification and external sports data are not configured. Recorded dealer footage was inherited from the project with Pexels attribution in the README. The video is prerecorded and the cards and state labels are animated independently. The classic card table expands within the browser window.
 
-| Pack title | Route | Pack title | Route |
-| --- | --- | --- | --- |
-| Aviator | `#game/flight` | Spribe variant | `#game/aviator-spribe` |
-| Cricket | `#game/cricket` | Teen Patti | `#game/teen-patti` |
-| K3 | `#game/k3` | 5D | `#game/5d` |
-| Mines | `#game/mines` | Plinko | `#game/plinko` |
-| Limbo | `#game/limbo` | Chicken Road 2 | `#game/chicken-road-2` |
-| Vortex | `#game/vortex` | Dragon Tiger | `#game/dragon-tiger` |
-| Blackjack | `#game/blackjack` | Roulette variant | `#game/spin` |
-| Slots | `#game/slots` | Fishing | `#game/fishing` |
-| Coin Flip | `#game/coinflip` | Tower | `#game/tower` |
+Active sessions, recent rounds and log views are bounded or paginated in the UI. The directory still loads the staff-visible account list before pagination. Rate limits and demo sessions are process-local. Multi-replica hosting would require a shared limiter and temporary store. No managed production backup, data restoration, comprehensive performance benchmark, external identity provider or email delivery was tested. Production data was not used for QA. See DEPLOYMENT_REPORT.md for backup and restore steps.
 
-Additional API coverage included TRX, Rummy, Ludo, Snakes and Ladders, Chess, Rock Paper Scissors, Super Over, Penalty Shootout, Fruit Matching, Memory, Number Puzzle and Wheel Challenge.
+## Per-game checks
 
-## December 12, 2026 deployment
+The following list is generated from the successful integration run. Each listed game was also exercised in the browser.
 
-Both Render services went live with PostgreSQL. On the initial release both health queries returned HTTP 200. At 390 × 844 in Chromium all 30 public demo pages opened with instructions, the guest Memory Play button opened the login dialog, and Socket.IO connected. The admin sign-in page loaded. An anonymous admin dashboard request returned 401. The player service returned 404 for the admin dashboard and admin script, and the admin service returned 404 for the player script and lobby.
+- k3
+- 5d
+- flight
+- spin
+- trx
+- fishing
+- rummy
+- ludo
+- mines
+- plinko
+- snakes
+- chess
+- rps
+- cricket
+- super-over
+- penalty
+- fruit
+- memory
+- puzzle
+- wheel
+- aviator-spribe
+- teen-patti
+- limbo
+- chicken-road-2
+- vortex
+- dragon-tiger
+- blackjack
+- slots
+- coinflip
+- tower
+- patti-duel
+- open-cards
+- andar-bahar
 
-The guest motion update was tested on an isolated database using Chromium. Eleven scripted demos were checked for changing board contents. Password confirmation, password change, session invalidation and signing in with the new admin password passed locally. These checks use disposable accounts. No production password or user data is included.
+## Files changed relative to e61a6de
 
-Tests do not cover every outcome, complete rounds for every multi-turn game, physical iOS or Android devices, or authenticated actions on the production services. No accounts from the previous host were migrated.
+- .env.example
+- DEPLOYMENT_REPORT.md
+- README.md
+- flight.cjs
+- games.cjs
+- pack.cjs
+- package.json
+- public/admin.html
+- public/admin.js
+- public/art/studio.webp
+- public/desk.css
+- public/pack.js
+- public/player.html
+- public/player.js
+- public/premium.css
+- public/studio.js
+- render.yaml
+- schema.sql
+- server.cjs
+- test/browser.cjs
+- test/cricket.cjs
+- test/integration.cjs
+- test/smoke.cjs
+- test/timing.cjs
+- test/visual.cjs
+- verification/REPORT.md

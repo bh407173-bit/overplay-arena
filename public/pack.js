@@ -11,13 +11,21 @@ function packBoard(id,s,active){
  const bank=s.level?move('Collect','Collect '+mult):''
  const symbol=(value,cls='')=>'<div class="mascot '+cls+'">'+esc(value)+'</div>'
  switch(id){
+  case 'andar-bahar':{
+   const side=n=>s.drawn?.filter((x,i)=>i%2===n).slice(-3)||[null]
+   return scene('river', '<strong>Middle card</strong>'+deck([s.middle])+'<div class="duel-row"><div>Andar'+deck(side(0))+'</div><div>Bahar'+deck(side(1))+'</div></div>',s.drawn?['Andar','Bahar'][s.winner]+' · '+s.drawn.length+' cards':'Choose the first match',opt('Andar','Bahar'))
+  }
+  case 'patti-duel':case 'open-cards':{
+   const open=id==='open-cards',names=open?['Top','Bottom']:['Red','Blue']
+   return scene(open?'study':'redblue',s.hands.map((h,i)=>'<div class="rowhand"><b>'+names[i]+'</b>'+deck(h)+'<strong>'+esc(s.labels?.[i])+'</strong></div>').join(''),s.labels?s.winner===2?'Level hands':names[s.winner]+' wins':open?'Find the stronger hand':'Choose a seat',opt(...names))
+  }
   case 'blackjack':
    return scene('felt','<strong>Dealer '+(s.dealerTotal??'')+'</strong>'+deck(s.dealer)+deck(s.hand),
     'Your hand · '+s.total+(s.total>21?' · Bust':''),s.total===21?move('Stand'):moves(['Hit','Stand']))
   case 'teen-patti':{
    const seats=s.hands.map((cards,i)=>'<div class="seat '+(s.winners?.includes(i)?'winner':'')+'"><b>'+['You','Ravi','Sneha','Arjun'][i]+'</b>'+deck(cards)+esc(s.labels?.[i])+'</div>')
    const dealing=!s.seen&&!s.winners
-   const table='<div class="host-film"><video muted playsinline preload="auto" poster="/card-studio/poster.jpg" src="/card-studio/dealer.mp4"></video><span>Recorded dealer</span></div>'+
+   const table='<div class="host-film"><video muted playsinline preload="metadata" poster="/card-studio/poster.jpg" src="/card-studio/dealer.mp4"></video><span>Simulated · recorded</span></div>'+
     '<div class="seats">'+seats.join('')+'</div>'
    return scene('patti'+(dealing?' dealing':''),table,s.folded?'You folded':s.winners?'Best hand · '+s.labels[s.winners[0]]:s.seen?'Your cards · Choose Show or Fold':'Teen Patti · Four seats',moves(s.seen?['Show','Fold']:['Peek','Show']))
   }
@@ -70,7 +78,7 @@ function packBoard(id,s,active){
    return scene('felt','<div class="'+(dice?'cubes':'globe')+'">'+row+'</div>',dice?(s.dice?'Sum '+s.dice.reduce((a,b)=>a+b):'Choose a sum'):'Pick a digit in the draw',moves(dice?range(16,3):range(10)))
   }
   case 'cricket':
-   return scene('pitch',symbol('🏏')+'<span class="delivery"></span>',s.runs+'/'+s.wickets+' · '+s.balls+'/6 balls · Target 14',opt('Defend','Drive','Loft'))
+   return scene('pitch','<div class="innings"><b>'+s.runs+'<small> / 14</small></b><div>'+range(6).map(i=>'<i class="'+(i<s.balls?'bowled':'')+'"></i>').join('')+'</div><strong>'+(s.last===undefined?'First delivery':s.last===-1?'Wicket':s.last+' runs')+'</strong></div><span class="delivery"></span>',s.runs+'/'+s.wickets+' · '+s.balls+'/6 balls · Target 14',opt('Defend','Drive','Loft'))
   case 'fishing':
    return scene('ocean','<div class="shoal">'+range(3).map((i)=>'<span>'+(s.fish===undefined?['🐠','🐟','🐡'][i]:s.fish===i?'🐟':s.lane===i?'🫧':'≈')+'</span>').join('')+'</div>','Cast into a lane',opt('Left','Center','Right'))
   case 'mines':case 'plinko':case 'spin':{

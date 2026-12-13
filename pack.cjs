@@ -3,12 +3,15 @@ const previousAliases={
  'aviator-spribe':'flight','teen-patti':'rummy',limbo:'wheel','chicken-road-2':'flight',
  vortex:'spin','dragon-tiger':'spin',blackjack:'rummy',slots:'spin',coinflip:'spin',tower:'flight'
 }
-const supports=id=>Object.hasOwn(previousAliases,id)
+const variants=['patti-duel','andar-bahar','open-cards']
+const supports=id=>variants.includes(id)||Object.hasOwn(previousAliases,id)
 function draw(n){
  const deck=Array.from({length:52},(_,i)=>i)
  return Array.from({length:n},()=>deck.splice(randomInt(deck.length),1)[0])
 }
 function init(id){
+ if(id==='andar-bahar')return {middle:randomInt(52)}
+ if(variants.includes(id)){const d=draw(6);return {hands:[d.slice(0,3),d.slice(3)]}}
  switch(id){
   case 'blackjack':{
    const [one,two,up,down]=draw(4)
@@ -29,6 +32,7 @@ function total(hand){
  return aces&&score<=11?score+10:score
 }
 function view(id,s,done){
+ if(id==='patti-duel'&&!done)return {hands:[[null,null,null],[null,null,null]]}
  if(id==='blackjack')return {hand:s.hand,total:total(s.hand),dealer:done?s.dealer:[s.dealer[0],null],dealerTotal:done?total(s.dealer):null,push:s.push}
  if(id==='teen-patti'&&!done)return {seen:s.seen,hands:s.hands.map((hand,i)=>i===0&&s.seen?hand:[null,null,null])}
  return s
@@ -49,6 +53,18 @@ function end(state,multiple){
 }
 function check(ok){if(!ok)throw new Error('Choose an available move.')}
 function step(id,s,a){
+ if(variants.includes(id)){
+  check(a===0||a===1)
+  if(id==='andar-bahar'){
+   const d=draw(52).filter(n=>n!==s.middle)
+   const ix=d.findIndex(n=>n%13===s.middle%13)
+   return end({...s,drawn:d.slice(0,ix+1),winner:ix%2,pick:a},ix%2===a?2:0)
+  }
+  const ranks=s.hands.map(rank)
+  const delta=ranks[0].value-ranks[1].value
+  const winner=delta>0?0:delta<0?1:2
+  return end({...s,labels:ranks.map(r=>r.name),winner,pick:a},winner===2?(id==='open-cards'?2:1):winner===a?2:0)
+ }
  switch(id){
   case 'teen-patti':{
    if(a==='Peek'&&!s.seen){s.seen=true;return {state:s}}

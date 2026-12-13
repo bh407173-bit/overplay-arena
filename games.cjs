@@ -22,7 +22,7 @@ const rows = [
  ['memory','Memory Cards','Card Games','▦','Find all six pairs within 16 flips.'],
  ['puzzle','Number Puzzle','Number Puzzles','▩','Slide tiles to restore the numbered board.'],
  ['wheel','Wheel Challenge','Arcade','✺','Pick one of six numbered wheel segments.'],
- ['aviator-spribe','Aviator Spribe','Arcade','✈','Choose Boost to climb two stages or Glide for one. Land before the flight ends.','aviator.png'],
+ ['aviator-spribe','Flight Multiplier','Arcade','✈','Start a timed flight. Collect after launch and before the flight ends. The server receives your action before awarding PTS. Every flight lasts 1.8 to 17.799 seconds.','aviator.png'],
  ['teen-patti','Teen Patti','Card Games','♠','Play three cards against three virtual seats. Peek, then show or fold. Trail beats pure sequence, sequence, flush, pair and high card. A-K-Q is highest, A-2-3 lowest.'],
  ['limbo','Limbo','Arcade','🚀','Choose a target. If the rocket reaches it, collect the target multiplier.'],
  ['chicken-road-2','Chicken Road 2','Arcade','🐔','Cross up to ten lanes. Each has a 20% risk of collision. Collect between crossings.'],
@@ -32,6 +32,9 @@ const rows = [
  ['slots','Slots','Arcade','🎰','Spin three reels. A pair returns 2×, a triple 10×, three diamonds 20× and three sevens 50×.'],
  ['coinflip','Coin Flip','Arcade','🪙','Call heads or tails. Collect after a correct call or continue your streak for up to eight flips.'],
  ['tower','Tower','Arcade','🏰','Pick one of three tiles on each floor. Avoid the trap, then collect or climb up to eight floors.']
+,['patti-duel','Teen Patti 20–20','Card Games','','Choose either seat before reveal. Best three-card hand wins 2×. Ties return the entry.'],
+ ['open-cards','Open Cards','Card Games','','Compare the face-up hands and pick the stronger one. Either is valid on a tie. A correct pick returns 2×.'],
+ ['andar-bahar','Andar Bahar','Card Games','','Choose a side. Cards alternate from Andar. The first card matching the middle rank wins 2×.']
 ]
 const pack = require('./pack.cjs')
 const games = Object.fromEntries(rows.map(([id,name,category,icon,help,art])=>[id,{id,name,category,icon,help,art}]))
@@ -63,6 +66,7 @@ function fruitBoard(){
  return board
 }
 function init(id){
+ if(id==='aviator-spribe')return require('./flight.cjs').create()
  if(pack.supports(id))return pack.init(id)
  switch(id){
   case 'flight': return {level:0}
@@ -94,6 +98,7 @@ function init(id){
  }
 }
 function view(id,s,done){
+ if(s.engine==='sky1')return require('./flight.cjs').view(s)
  if(pack.supports(id))return pack.view(id,s,done)
  const {mines,deck,...rest}=s
  if(id==='memory') return {...rest,board:deck.map((v,i)=>s.open.includes(i)||s.matched.includes(i)?v:null)}
@@ -106,6 +111,7 @@ function requireChoice(options,choice){
  if(!options.includes(choice)) throw new Error('Choose a valid move.')
 }
 function step(id,s,a){
+ if(s.engine==='sky1')return require('./flight.cjs').step(s,a)
  if(pack.supports(id))return pack.step(id,s,a)
  switch(id){
   case 'k3': {

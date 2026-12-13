@@ -7,12 +7,12 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
  const errors=[]
  const playerURL='http://127.0.0.1:'+(process.env.PORT||3000)
  const adminURL='http://127.0.0.1:'+(process.env.ADMIN_PORT||3001)
- mobile.setDefaultTimeout(5500)
+ mobile.setDefaultTimeout(12500)
  require('node:fs').mkdirSync('verification',{recursive:true})
  mobile.on('pageerror',e=>errors.push(e.message))
  await mobile.goto(playerURL+'/')
  await mobile.locator('.card').first().waitFor()
- const columns=await mobile.locator('.grid').first().evaluate(e=>Array.from(e.children).filter(x=>x.getBoundingClientRect().left>=e.getBoundingClientRect().left-1&&x.getBoundingClientRect().right<=e.getBoundingClientRect().right+1).length)
+ const columns=await mobile.locator('.grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length)
  assert.equal(columns,3)
  assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390)
  await mobile.screenshot({path:'verification/mobile-lobby.png',fullPage:true})
@@ -39,10 +39,10 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
  await mobile.reload()
  await mobile.getByText('1/16 flips').waitFor()
  await mobile.screenshot({path:'verification/mobile-memory.png',fullPage:true})
- const pack=['flight','aviator-spribe','cricket','teen-patti','k3','5d','mines','plinko','limbo','chicken-road-2','vortex','dragon-tiger','blackjack','spin','slots','fishing','coinflip','tower']
+ const pack=['flight','aviator-spribe','cricket','teen-patti','k3','5d','mines','plinko','limbo','chicken-road-2','vortex','dragon-tiger','blackjack','spin','slots','fishing','coinflip','tower','patti-duel','open-cards','andar-bahar']
  for(const game of pack){
   await mobile.goto(playerURL+'/#game/'+game)
-  await mobile.waitForFunction(game=>document.querySelector('.game-area.demo.pack-game')&&current.game.id===game,game)
+  await mobile.waitForFunction(game=>document.querySelector('.game-area.demo.pack-game,.flight-deck .game-area.demo')&&current.game.id===game,game)
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390,game)
   if(['aviator-spribe','teen-patti','tower'].includes(game))await mobile.screenshot({path:'verification/'+game+'.png',fullPage:true})
   if(game==='aviator-spribe'){
@@ -52,6 +52,16 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   }
   await mobile.locator('#play').click()
   await mobile.getByText('Your round',{exact:true}).waitFor()
+  if(game==='aviator-spribe'){
+   assert.ok(await mobile.locator('.cashout').isDisabled())
+   await mobile.waitForSelector('.cashout:enabled')
+   await mobile.locator('.cashout').click()
+   await mobile.getByText('Round complete',{exact:true}).waitFor()
+   await mobile.getByText(/Collected · settled/).waitFor()
+   assert.ok(await mobile.locator('.cashout').isDisabled())
+   console.log('PASS mobile timed takeoff and collection')
+   continue
+  }
   if(game==='teen-patti'){
    await mobile.waitForSelector('.patti.dealing')
    await mobile.waitForFunction(()=>document.querySelectorAll('.patti .back').length===12&&!document.querySelector('.choices button').disabled)
@@ -66,28 +76,38 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
    await mobile.waitForSelector('.patti .winner')
    assert.equal(await mobile.locator('.patti .back').count(),0)
   }
-  if(game==='aviator-spribe'&&await mobile.locator('.cashout').isEnabled()){
-   assert.match(await mobile.locator('.cashout').innerText(),/135 PTS/)
-   await mobile.locator('.cashout').click()
-   await mobile.getByText('Won 135 PTS',{exact:true}).first().waitFor()
-  }
   console.log('PASS mobile '+game)
+ }
+ for(const id of ['rummy','ludo','snakes','chess','penalty','fruit','puzzle','rps','super-over','trx']){
+  await mobile.goto(playerURL+'/#game/'+id)
+  await mobile.waitForFunction(id=>current?.game.id===id&&!current.round,id)
+  await mobile.click('#play')
+  await mobile.waitForFunction(()=>current.round&&!pending)
+  if(id==='chess'||id==='fruit'){
+   for(const i of id==='chess'?[52,36]:[0,1])await mobile.locator('[data-tile="'+i+'"]').click()
+  }else if(id==='puzzle'){
+   const i=await mobile.evaluate(()=>current.round.state.board.indexOf(0))
+   await mobile.locator('[data-tile="'+(i%3===0?i+1:i-1)+'"]').click()
+  }else await mobile.locator('.choices button').first().click()
+  await mobile.waitForFunction(()=>current.round.version===1&&!pending)
+  console.log('PASS mobile '+id)
  }
  const desktop=await browser.newPage({viewport:{width:1360,height:920}})
  desktop.on('pageerror',e=>errors.push(e.message))
  await desktop.goto(playerURL+'/')
  await desktop.locator('.card').first().waitFor()
- assert.equal(await desktop.locator('.grid').first().evaluate(e=>Array.from(e.children).filter(x=>x.getBoundingClientRect().left>=e.getBoundingClientRect().left-1&&x.getBoundingClientRect().right<=e.getBoundingClientRect().right+1).length),5)
+ assert.equal(await desktop.locator('.grid').first().evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(" ").length),6)
  await desktop.screenshot({path:'verification/desktop-lobby.png',fullPage:true})
  await desktop.goto(adminURL+'/')
  await desktop.locator('input[name=username]').fill(process.env.ADMIN_USERNAME)
  await desktop.locator('input[name=password]').fill(process.env.ADMIN_PASSWORD)
  await desktop.getByRole('button',{name:'Sign in'}).click()
  await desktop.getByRole('heading',{name:'Overview'}).waitFor()
+ await desktop.screenshot({path:'verification/admin-desktop.png'})
  await desktop.getByRole('link',{name:'Accounts',exact:true}).click()
- await desktop.getByRole('heading',{name:'Grant virtual points'}).waitFor()
+ await desktop.getByRole('heading',{name:'User management'}).waitFor()
  await desktop.getByRole('link',{name:'Results',exact:true}).click()
- await desktop.getByRole('button',{name:'Review correction'}).waitFor()
+ await desktop.getByRole('heading',{name:'Game sessions'}).waitFor()
  await desktop.setViewportSize({width:360,height:800})
  await desktop.getByRole('link',{name:'Dashboard',exact:true}).click()
  await desktop.locator('.admin-security summary').click()

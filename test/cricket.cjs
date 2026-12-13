@@ -11,15 +11,11 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  assert.deepEqual((await wallet()).players.map(x=>x.username),[name])
  const own='staff_'+randomUUID().slice(0,8)
  await ok(operator,'/account',{username:own,password})
- await ok(admin,'/points',{username:(await wallet()).user.username,amount:50,request:randomUUID()})
- const send={username:own,amount:35,request:randomUUID()}
- await Promise.all([ok(operator,'/points',send),ok(operator,'/points',send)])
- assert.equal((await wallet()).user.pts,15)
- assert.equal((await operator('/points',{...send,request:randomUUID()})).status,409)
- assert.equal((await wallet()).players.find(p=>p.username===own).pts,35)
+ assert.equal((await operator('/points',{username:own,amount:35,request:randomUUID()})).status,403)
+ assert.equal((await wallet()).players.find(p=>p.username===own).pts,1000)
  await ok(operator,'/account/reset',{username:own,password})
  await ok(operator,'/account/status',{username:own,suspended:true})
- assert.equal((await wallet()).transfers.length,2)
+ assert.equal((await wallet()).transfers.length,0)
  assert.equal((await operator('/matches')).status,403)
  assert.equal((await operator('/account',{role:'game_change',username:'forbidden',password})).status,403)
  for(const path of ['match','ball','challenge','challenge/status','toss','results','media','catalog','points','account/status','account/reset','settings']){
@@ -30,8 +26,8 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  }
  const dash=await ok(manager,'/dashboard')
  assert.equal(dash.logs.length+dash.players.length+dash.loginHistory.length,0)
- assert.equal(dash.games.length,30)
- assert.equal((await manager('/results',{})).status,400)
+ assert.equal(dash.games.length,33)
+ assert.equal((await manager('/results',{})).status,403)
  const fixture={home:'Bengal',away:'Delhi',format:'T10',overs:10,starts:new Date(Date.now()+360000).toISOString()}
  const {id:match}=await ok(manager,'/match',fixture)
  const read=async(c=guest,id=match)=>(await ok(c,'/matches?id='+id))[0]
@@ -52,7 +48,7 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  assert.equal((await guest('/predict',pick(over,'yes'))).status,401)
  const noFunds=client(p)
  await ok(noFunds,'/login',{username:name,password})
- assert.equal((await noFunds('/predict',pick(over,'yes'))).status,409)
+ assert.equal((await noFunds('/predict',pick(over,'yes',{stake:1100}))).status,409)
  const same=pick(toss,'home')
  await Promise.all([ok(player,'/predict',same),ok(player,'/predict',same)])
  assert.equal(await points(),start-100)
