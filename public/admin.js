@@ -30,7 +30,7 @@ const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${attr(valu
 const fieldPair=(...fields)=>`<div class="pair">${fields.join('')}</div>`
 const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="${attr(value)}" aria-pressed="${active}">${esc(label)}</button>`
 const roleLabel=r=>({admin:'Owner',operator:'Sub-admin',game_change:'Game Change',player:'Player'})[r]
-const menu={over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match'}
+const menu={over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
 function schedule(){
  return form('Schedule a match','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
   fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Custom','Custom']]),input('Overs per innings','overs','number',20))+
@@ -43,11 +43,11 @@ function maker(m){
  const fields=hidden('match',m.id)+hidden('kind',kind)+
   `<div class="chips">${Object.entries(menu).map(([id,name])=>chip(name,'kind',id,kind===id)).join('')}</div>`+
   (global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
-    fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
-    fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='boundaries'?'Minimum boundaries':'Minimum runs','target','number',({total:200,boundaries:1,ball:1,fall:30})[kind]||8)))+
+    ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
+    fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
   '<div class="preview" id="question"></div>'+
   input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
-  `<small>${global?'Closes at the cutoff or when the result is entered.':kind==='total'?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} A correct pick returns 10 PTS including the 5 PTS entry.</small>`
+  `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entries are 1–100 PTS. Correct picks return twice the entry.</small>`
  return form('Create a challenge','/challenge',fields,'Publish challenge')
 }
 function preview(){
@@ -55,6 +55,7 @@ function preview(){
  if(!q)return
  const {innings:i,over:n,target:t,ball:b}=Object.fromEntries(new FormData(q.closest('form')))
  q.textContent=(i?'Innings '+i+'  ·  ':'')+({
+  runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
   over:`Over ${n} only • ${t}+ runs?`,total:`${t}+ runs by the end of over ${n}?`,toss:'Who will win the toss?',
   tie:'Will the scores finish level?',odd:`An odd total in over ${n}?`,ball:`Over ${n}, ball ${b} • ${t}+ runs?`,
   boundaries:`Over ${n} • ${t}+ boundaries?`,fall:`${t}+ runs at wicket ${b}?`
@@ -66,8 +67,8 @@ function published(m){
   <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
   <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
   ${q.note?`<small>${esc(q.note)}</small>`:''}
-  <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'?deskAction(q,'resume','Resume'):''}
-  ${!q.result?deskAction(q,'void','Void & refund'):''}</div></div>`).join('')}</section>`
+  <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
+  ${!q.result&&!q.locked?deskAction(q,'lock','Lock permanently'):''}${!q.result?deskAction(q,'void','Void & refund'):''}</div></div>`).join('')}</section>`
 }
 function scoring(m){
  const last=m.balls.at(-1),base=hidden('match',m.id)+hidden('revision',m.revision)
@@ -79,6 +80,7 @@ function scoring(m){
   `<div class="chips">${[0,1,2,3,4,5,6].map(r=>chip(r,'runs',r,(correct?last.runs:0)===r)).join('')}</div>`+
   hidden('runs',correct?last.runs:0)+select('Delivery','extra',[['legal','Legal ball'],['wide','Wide (+1)'],['no-ball','No-ball (+1)']],correct?last.extra:'legal')+
   '<small>Tap runs above. Wide and no-ball add one more run automatically.</small>'+check('Wicket','wicket',correct&&last.wicket)+
+  input('Striker · required for batter markets','batter','text',correct?last.batter:'',true)+check('Caught (also select Wicket)','caught',correct&&last.caught)+
   input('Commentary','commentary','text',correct?last.commentary:'',true)+
   (correct?input('Public reason','reason')+'<small>Recalculates scores and PTS. Changes appear in the audit log.</small>':''),
   correct?'Review correction':'Record ball')
@@ -92,6 +94,7 @@ function desk(){
  <div id="fresh" hidden>Scores or questions changed. Refresh before saving.</div>
  <details class="panel schedule" ${!m?'open':''}><summary>＋ Schedule a match</summary>${schedule()}</details>
  ${!m?'':`<div class="desk-match">${select('Fixture','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
+  ${!m.winner?`<button class="gate" type="button" data-gate="${m.gate}" data-id="${m.id}">${m.stopped?'Stopped · Resume predictions':'Stop all predictions'}</button><small>Applies to this fixture. Scoring continues. Individually suspended markets stay paused.</small>`:''}
  <div class="eyebrow">${esc(m.status)} · ${esc(m.format)} · ${m.overs} OVERS</div>
  ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
  <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
@@ -124,7 +127,14 @@ app.onclick=async e=>{
   if(d.reload)await load()
   if(d.desk){deskTab=d.desk;paint()}
   if(d.kind){kind=d.kind;btn.form.outerHTML=maker(matches.find(m=>m.id===selectedMatch));preview()}
+  if(d.gate!==undefined){
+   const m=matches.find(x=>x.id===d.id)
+   if(m.stopped&&!confirm('Resume eligible markets?'))return
+   await api('/match/gate',{match:m.id,stop:!m.stopped,gate:Number(d.gate)})
+   await load()
+  }
   if(d.action){
+   if(d.action==='lock'&&!confirm('Permanently close entries? Existing picks will settle from scores.'))return
    const reason=d.action==='void'?prompt('Public reason for cancelling and refunding all picks'):''
    if(d.action==='void'&&!reason)return
    await api('/challenge/status',{match:selectedMatch,action:d.action,challenge:d.question,reason})
@@ -237,7 +247,7 @@ app.onsubmit=async e=>{
   }
   if(endpoint==='/account/status')b.suspended=b.status==='suspended'
   if(endpoint==='/ball'){
-   b.wicket=b.wicket==='on'
+   b.wicket=b.wicket==='on';b.caught=b.caught==='on'
    b.correct=b.correct==='yes'
    b.commentary=b.commentary.trim()||[b.runs+' run(s)',b.extra==='legal'?'':b.extra,b.wicket?'Wicket':''].filter(Boolean).join(' · ')
   }

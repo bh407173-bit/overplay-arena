@@ -68,7 +68,7 @@ function fixtureBoard(limit=6){
  const matches=fixtures.filter(m=>m.status===status)
  if(status==='scheduled')matches.sort((a,b)=>a.starts.localeCompare(b.starts))
  const message=fixtureUnavailable?'Scores are temporarily unavailable.':{live:'No matches in play.',scheduled:'No fixtures scheduled yet.',completed:'No completed matches yet.'}[status]
- return `<section class="fixture-board" aria-labelledby="fixture-title"><div class="board-heading"><h2 id="fixture-title">Cricket fixtures</h2><a href="#cricket">Match centre</a></div><div class="board-tabs" aria-label="Filter fixtures">${Object.entries(fixtureTabs).map(([key,label])=>button(label,`data-fixture="${key}" aria-pressed="${status===key}"`,status===key?'active':'')).join('')}</div>${
+ return `<section class="fixture-board" aria-labelledby="fixture-title"><div class="board-heading"><h2 id="fixture-title">In-play · Cricket</h2><a href="#cricket">Match centre</a></div><div class="board-tabs" aria-label="Filter fixtures">${Object.entries(fixtureTabs).map(([key,label])=>button(label,`data-fixture="${key}" aria-pressed="${status===key}"`,status===key?'active':'')).join('')}</div>${
   matches.length?matches.slice(0,limit).map(m=>{
    const cell=(innings,label,cls)=>{
     const s=score(m,innings)
@@ -86,7 +86,7 @@ function home(all){
  const notices=(lobby.settings.maintenance?'<p class="notice">Maintenance is in progress. Game browsing is available.</p>':'')+(lobby.settings.announcement?`<p class="notice">${esc(lobby.settings.announcement)}</p>`:'')
  const gamesSection=`<div class="categories" aria-label="Game categories">${categories.map(c=>button(c,`data-category="${esc(c)}" aria-pressed="${c===category}"`,c===category?'active':'')).join('')}</div><div class="section-heading"><h2>${all&&category==='Popular Games'?'All games':esc(category)}</h2>${category==='Cricket'?'<a href="#cricket">Live scores</a>':!all?'<a href="#games">View all</a>':''}</div>${filtered.length?cards(filtered):'<p class="muted">No games in this section yet.</p>'}`
  if(all)return notices+gamesSection
- return `<div class="lobby-layout"><div>${hero()}${notices}${fixtureBoard()}${gamesSection}</div><aside class="arena-links"><h2>Browse the arena</h2><a href="#cricket">Cricket match centre</a><a href="#games">All games</a><a href="#games/Arcade">Arcade</a><a href="#games/Virtual%20Sports">Virtual sports</a><a href="#history">Game history</a></aside></div>`
+ return `<div class="lobby-layout"><div>${notices}${fixtureBoard()}${hero()}${gamesSection}</div><aside class="arena-links"><h2>Browse the arena</h2><a href="#cricket">Cricket match centre</a><a href="#games">All games</a><a href="#games/Arcade">Arcade</a><a href="#games/Virtual%20Sports">Virtual sports</a><a href="#history">Game history</a></aside></div>`
 }
 const icons=['🍒','🍇','🍉','🍋','🍊','🍓']
 function tileGrid(cells,cols,selected,cls=''){
@@ -152,7 +152,7 @@ function userSection(id){
  return `<div class="panel"><div class="profile-avatar">${esc(me.avatar)}</div><h1>${esc(me.username)}</h1><p class="muted">Player ID ${esc(me.id)}</p><div class="actions">${['⚡','👑','🎯','🦊','🐉','⭐'].map(i=>button(i,`data-avatar="${i}"`)).join('')}</div><div class="stats"><div class="panel"><strong>${me.pts}</strong>PTS</div><div class="panel"><strong>${profile.stats.wins}</strong>Wins</div><div class="panel"><strong>${profile.stats.losses}</strong>Losses</div></div><h2>Achievements</h2><p>${profile.stats.wins>=10?'🏆 Ten wins':profile.stats.wins?'🥇 First win':profile.history.length?'🎮 First round':'Play a round to start earning achievements.'}</p><h2>Favourite games</h2>${profile.favorites.length?cards(lobby.games.filter(g=>profile.favorites.includes(g.id))):'<p class="muted">No favourites yet.</p>'}<form data-password><h2>Change password</h2><label>Current password<input name="old" type="password" required></label><label>New password<input name="password" type="password" minlength="10" required></label><button class="gold">Change password</button></form><p>${button('Log out','data-logout')}</p></div>`
 }
 let feedTab='All'
-const groups={winner:'Match winner',tie:'Match winner',toss:'Toss',over:'Over session',total:'Session runs',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball by ball',fall:'Fall of wicket'}
+const groups={runs:'W/P Market',fours:'W/P Market',pair:'W/P Market',caught:'Extra Market',winner:'Match winner',tie:'Match winner',toss:'Toss',over:'Sessions',total:'Sessions',odd:'Odd/Even',boundaries:'Extra Market',ball:'Ball by ball',fall:'W/P Market'}
 const sideName=(m,side)=>({home:m.home,away:m.away,yes:'Yes',no:'No',refund:'Refund'})[side]
 function pickHistory(){
  if(!profile.cricket?.length)return ''
@@ -183,35 +183,36 @@ function scoreboardCard(m){
  ${m.balls.length?`<div class="strip"><small>Recent</small>${m.balls.slice(-6).map(ballMark).join('')}</div>`:''}</div>`
 }
 function pickRow(m,q){
- const sides=q.teams?['home','away']:['yes','no']
+ const sides=q.teams?['home','away']:['no','yes']
  const label=q.title.replace(/^Innings [12] · /,'')
  const context=q.innings?`Innings ${q.innings}${m.toss||m.balls.length?' · '+esc(m[m.scores[q.innings-1].team]):''}`:''
  const open=q.status==='open'
- const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):q.kind==='total'?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
+ const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):['total','runs','fours','caught'].includes(q.kind)?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
  return `<div class="market-row" data-market="${q.kind}">
  <div class="question">${context?`<small>${context}</small>`:''}<strong>${esc(label)}</strong>
  <small class="${q.status}">${esc(info)}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
- <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${esc(sideName(m,side))}</button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':''}</div></div>`
+ <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${esc(sideName(m,side))}<small>${q.target?(side==='yes'?q.target+'+':'≤ '+(q.target-1)):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
 }
 function marketFeed(m){
  const types=['All',...new Set(m.challenges.map(q=>groups[q.kind])),'Commentary']
  if(!types.includes(feedTab))feedTab='All'
  const tabs=types.map(x=>button(x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
- const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
+ const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
  const shelves=types.slice(1,-1).filter(x=>feedTab==='All'||feedTab===x).map(group=>{
   const rows=m.challenges.filter(q=>groups[q.kind]===group)
-  return `<section class="market"><h2>${group}<small>${rows[0].teams?'Choose team':'Yes / No'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
+  return `<section class="market"><h2>${group}<small>${rows[0].teams?'Choose team':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
  }).join('')
  return `<div id="market-feed"><nav class="market-tabs" aria-label="Cricket markets">${tabs}</nav>
  ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:shelves}</div>`
 }
 function matchCard(m){
  return `<div class="cricket-layout"><div>${scoreboardCard(m)}
- <details class="pick-help"><summary>How to play · 5 PTS per pick</summary>
- <p>Choose a team or Yes / No. A correct answer returns 10 PTS including your 5 PTS. Switching before close is free.</p>
+ <details class="pick-help"><summary>How to play · 1–100 PTS per pick</summary>
+ <p>Choose a team or Yes / No. A correct answer returns twice your entry including the original PTS. Switching before close is free.</p>
  <p>8+ includes 8. Single overs count only that over. Sessions start at ball one of the innings. Both include extras and close on the first delivery of their interval or an earlier cutoff.</p>
  <p>Ball picks include any extras before that legal ball. Wides and no-balls add a penalty run. Boundary picks count fours and sixes off the bat. Wicket picks close at the previous wicket or target, whichever comes first. Wicket 1 closes when play begins.</p>
+ <p>Batter runs and boundaries count deliveries credited to that striker, excluding wides. An absent batter is refunded. Partnerships are numbered from one. Catches count across the innings.</p>
  <p>Incomplete intervals, missed wickets, voids and tied winner picks are refunded. Scores are entered by staff. PTS have no cash value.</p></details></div>
  ${marketFeed(m)}</div>`
 }
@@ -220,12 +221,25 @@ function choose(id,side){
  const m=fixtures.find(x=>'match/'+x.id===route()),q=m?.challenges.find(x=>x.id===id)
  if(!q||q.status!=='open')return toast('This pick has closed.')
  if(q.mine?.side===side)return toast('This is your current pick.')
- const b={match:m.id,challenge:id,side,stake:5,request:crypto.randomUUID(),version:q.mine?.version}
+ const b={match:m.id,challenge:id,side,stake:q.mine?.stake||5,gate:m.gate,marketGate:q.gate,request:crypto.randomUUID(),version:q.mine?.version}
  slip.innerHTML=`<form><button class="close" type="button" aria-label="Close">×</button>
  <small>${esc(m.home)} v ${esc(m.away)}</small><h2>${esc(q.title)}</h2><div class="slip-choice">${q.mine?esc(sideName(m,q.mine.side))+' → ':''}${esc(sideName(m,side))}</div>
- <p>${q.mine?'Switch for free before close.':'Entry 5 PTS · Correct pick returns 10 PTS.'}</p>
+ ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 1–100 PTS<input type="number" inputmode="numeric" min="1" max="100" required value="5"></label><div class="quick">${[1,5,10,20,25,50,75,100].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><p id="return">Correct pick returns 10 PTS</p>`:'<p>Choose your entry after login.</p>'}
+ <button type="button" id="cancelPick">Cancel</button>
  <button class="gold" type="submit">${me?q.mine?'Change pick':'Confirm · 5 PTS':'Log in to play'}</button><p class="form-error" role="alert"></p></form>`
  slip.querySelector('.close').onclick=()=>slip.close()
+ slip.dataset.market=id
+ slip.dataset.gate=m.gate+'-'+q.gate
+ slip.querySelector('#cancelPick').onclick=()=>slip.close()
+ const field=slip.querySelector('input')
+ if(field){
+  field.oninput=()=>{
+   b.stake=Number(field.value)
+   slip.querySelector('#return').textContent=field.validity.valid?'Correct pick returns '+2*b.stake+' PTS':'Choose 1–100 PTS'
+   slip.querySelector('[type=submit]').textContent='Confirm · '+b.stake+' PTS'
+  }
+  for(const btn of slip.querySelectorAll('[data-qty]'))btn.onclick=()=>{field.value=btn.dataset.qty;field.oninput()}
+ }
  slip.onsubmit=async e=>{
   e.preventDefault()
   if(!me){slip.close();return signIn(async()=>{await render();choose(id,side)})}
@@ -270,6 +284,10 @@ async function render(){
  }else if(id==='cricket')markup=cricket()
  else if(id.startsWith('match/')){
   const match=fixtures.find(m=>m.id===id.slice(6))
+  if(slip.open){
+   const q=match?.challenges.find(x=>x.id===slip.dataset.market)
+   if(q?.status!=='open'||slip.dataset.gate!==match.gate+'-'+q.gate){slip.close();toast('Market changed. Selection closed.')}
+  }
   markup=`<a class="breadcrumb" href="#cricket">← Cricket match centre</a>${match?matchCard(match):'<p class="panel">Match unavailable.</p>'}`
  }
  else if(['history','points','profile'].includes(id))markup=userSection(id)

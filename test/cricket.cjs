@@ -63,7 +63,7 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  await status('pause')
  assert.equal((await player('/predict',pick(odd,'yes'))).status,409)
  await status('resume')
- await ok(player,'/predict',pick(odd,'yes'))
+ await ok(player,'/predict',pick(odd,'yes',{marketGate:2}))
  await status('void','Question cancelled')
  assert.equal(await points(),start-5)
  assert.equal((await read()).challenges.find(x=>x.id===odd).result,'refund')
@@ -71,19 +71,34 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  assert.equal((await read(player)).challenges.find(x=>x.id===toss).mine.side,'away')
  assert.ok((await read()).challenges.every(x=>x.mine===null))
  console.log('PASS staff permissions, toss, change pick, simultaneous retry, no overdraft, suspension, refund and private history')
+ const stale=pick(over,'yes',{stake:12})
+ const gate=(stop,gate)=>ok(manager,'/match/gate',{match,stop,gate})
+ await gate(true,0)
+ assert.equal((await player('/predict',stale)).status,409)
+ await gate(false,1)
+ assert.equal((await player('/predict',stale)).status,409)
+ await ok(player,'/predict',{...stale,gate:2})
+ await gate(true,2)
+ assert.equal((await player('/predict',pick(over,'no',{gate:3,version:1}))).status,409)
+ await gate(false,3)
+ await ok(manager,'/challenge/status',{match,challenge:over,action:'lock'})
+ assert.equal((await second('/predict',pick(over,'no',{gate:4,marketGate:1}))).status,409)
+ console.log('PASS fixture stop, stale slips, switches and permanent lock')
  const live=(await ok(manager,'/match',{...fixture,overs:1,starts:new Date(Date.now()-1000).toISOString()})).id
  const q=await create('over',{match:live})
  const qs=await create('total',{match:live})
  const qb=await create('ball',{match:live,ball:1,target:2})
  const qf=await create('fall',{match:live,ball:1,target:6})
  const qbound=await create('boundaries',{match:live,target:1})
+ const extras=[]
+ for(const kind of ['runs','fours','caught','pair'])extras.push(await create(kind,{match:live,ball:1,batter:'R Singh',target:1}))
  const qlate=await create('over',{match:live,innings:2})
  const before=await points(),other=await points(second)
  await Promise.all([ok(player,'/predict',pick(q,'yes',{match:live})),ok(second,'/predict',pick(q,'no',{match:live}))])
  await ok(player,'/predict',pick(qlate,'no',{match:live}))
  let revision=0,expected=0
  const ball=async(runs,extra='legal',wicket=false,correct=false)=>{
-  await ok(manager,'/ball',{match:live,expected,revision,runs,extra,wicket,commentary:'Shot',correct,reason:correct?'Scorer review':null})
+  await ok(manager,'/ball',{match:live,expected,revision,runs,extra,wicket,commentary:'Shot',batter:'R Singh',caught:wicket,correct,reason:correct?'Scorer review':null})
   revision++
   if(!correct)expected++
  }
@@ -98,7 +113,7 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  await ball(4,'legal',true)
  assert.equal(await result(qf),'yes')
  for(const n of [0,0,0,2])await ball(n)
- for(const id of [qs,q,qbound])assert.equal(await result(id),'yes')
+ for(const id of [qs,q,qbound,...extras])assert.equal(await result(id),'yes')
  assert.equal(await points(),before)
  assert.equal(await points(second),other-5)
  await ball(1,'legal',false,true)

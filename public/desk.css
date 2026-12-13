@@ -92,3 +92,5 @@ input:focus-visible,select:focus-visible{outline-color:#455cf0}
 #admin .admin-actions a:hover{background:#f5f8ff}
 #toast{color:white;background:#182e55}
 @media(min-width:960px){#admin:has(.admin-nav){padding-left:232px;position:relative}#admin .admin-nav{position:absolute;left:24px;top:25px;width:184px;display:grid;padding:10px}#admin .admin-nav a{text-align:left;padding:13px 16px}}
+
+#admin .gate{width:100%;background:#b91939;color:white;font-weight:800;border:1px solid #ff899e;margin:0 0 6px;padding:13px}#admin .desk-match .eyebrow{margin-top:12px}

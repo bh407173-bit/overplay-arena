@@ -64,3 +64,20 @@ INSERT INTO cricket_picks(id,challenge,player,side,stake,reward,at)
 ALTER TABLE players ADD COLUMN IF NOT EXISTS creator uuid REFERENCES players;
 UPDATE players p SET creator=a.actor FROM activity a WHERE p.creator IS NULL AND p.role='player' AND a.action='account.create' AND a.detail->>'name'=p.username;
 CREATE TABLE IF NOT EXISTS allocations(id uuid PRIMARY KEY REFERENCES ledger,sender uuid REFERENCES players,recipient uuid REFERENCES players,amount int CHECK(amount>0),at timestamptz DEFAULT now());
+
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS stopped boolean NOT NULL DEFAULT false;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS gate integer NOT NULL DEFAULT 0;
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS gate integer NOT NULL DEFAULT 0;
+
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS batter text NOT NULL DEFAULT '';
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS caught boolean NOT NULL DEFAULT false;
+ALTER TABLE challenges ADD COLUMN IF NOT EXISTS batter text NOT NULL DEFAULT '';
+DO $markets$
+BEGIN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='challenges'::regclass AND conname='arena_market_kind') THEN
+  ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_kind_check;
+  ALTER TABLE challenges ADD CONSTRAINT arena_market_kind CHECK(kind IN ('winner','toss','tie','over','total','odd','boundaries','ball','fall','runs','fours','caught','pair'));
+  ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_match_kind_innings_over_no_ball_no_target_key;
+ END IF;
+END $markets$;
+CREATE UNIQUE INDEX IF NOT EXISTS market_definition ON challenges(match,kind,innings,over_no,ball_no,target,lower(batter));

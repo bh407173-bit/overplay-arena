@@ -24,11 +24,15 @@ The idempotent SQL in `schema.sql` initializes the schema and adds optional roun
 
 ## Games and data
 
-The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Owners and Game Change staff score cricket. A player can switch sides before lock for free. Each challenge costs 5 virtual PTS and a correct pick returns 10 PTS.
+The guest lobby exposes game instructions and labelled demonstrations. Players start independent server-authoritative rounds. The server checks turns and uses system randomness for chance mechanics. Start requests have unique IDs, moves have version numbers, and point deductions and payouts are committed alongside their records. Public history displays completed outcomes. Round state and move events are saved for audit. Owners and Game Change staff score cricket. A player can switch sides before lock for free. Each entry costs 1–100 virtual PTS and a correct pick returns twice the entry. Switches keep the original stake.
 
 The build uses five selected game thumbnails from the supplied ZIP. Gameplay and authentication are new implementations. Win Go and Big/Small are excluded. No payment, deposit or withdrawal routes exist. Virtual PTS have no monetary value.
 
 The data model starts fresh. It contains no production user, point or history import.
+
+## Cricket controls
+
+Stop all predictions pauses entries and switches on the selected fixture. Resume invalidates older slips and preserves individual suspensions. Lock permanently closes a question while scoring and settlement continue. The scorer must stop entries before a delivery if live information arrives before manual scoring. Confirm team, innings and target before publishing. Use identical striker names on questions and deliveries. Wides do not count towards batter runs. Enter 4 or 6 only for boundaries in this simplified scoring model.
 
 ## Staff accounts
 

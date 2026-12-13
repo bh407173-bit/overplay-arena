@@ -96,3 +96,38 @@
 .market-tabs{background:#fff;box-shadow:inset 0 -1px #d4dfde}
 .market-tabs button[aria-pressed=true]{background:#def5ef}
 .pitch{background:repeating-linear-gradient(116deg,#ffffff03 0 24px,transparent 24px 48px),linear-gradient(112deg,#092830,#106b64)}
+
+.arena-exchange{--ink:#102427;--bg:#eceaeb;--text:#171719;--panel:#fff;--edge:#e1dfe0}
+.arena-exchange header,.arena-exchange header:after,.arena-exchange .bottom{background:#102427}
+.arena-exchange .brand,.arena-exchange .brand small{color:#f6dc60}
+.arena-exchange .mark{background:#f6dc60;border-radius:50%}
+.arena-exchange #account,.arena-exchange .balance{border-radius:30px}
+.arena-exchange #account{background:white;border-color:white;color:#152528}
+.arena-exchange .exchange-nav{background:white;padding:5px 10px;gap:5px}
+.arena-exchange .exchange-nav a{background:#f4f3f3;color:#622944;border:1px solid #eceaea;border-radius:30px;padding:8px 13px;font-size:12px;text-transform:uppercase;letter-spacing:.02em}
+.arena-exchange .exchange-nav a[aria-current]{border-color:#182426;background:#f7f4f5;box-shadow:none}
+.arena-exchange .board-heading,.cricket-title,.market h2{background:#102427;color:white}
+.arena-exchange .board-heading a,.arena-exchange .board-heading h2{color:white}
+.arena-exchange .fixture-board{margin:0 0 12px;border-radius:5px}
+.arena-exchange .board-tabs button.active,.arena-exchange .market-tabs button[aria-pressed=true]{background:#102427;color:white;border-color:#102427}
+.arena-exchange .market-tabs{padding:6px 0;gap:4px;background:transparent}
+.arena-exchange .market-tabs button{border-radius:28px;border:0;background:white;color:#161616;font-size:13px}
+.market{border:0;margin-bottom:5px;border-radius:5px}
+.market h2{font-size:15px;padding:11px 10px}
+.market-row{grid-template-columns:minmax(0,1fr) 41%;padding:3px 2px 3px 11px;gap:4px;border-color:#eceaea}
+.question strong{font-weight:560;font-size:14px}
+.question small{font-size:11px;color:#566266}
+.answers{gap:2px}
+.arena-exchange .answers button{border-radius:2px;min-height:56px;border:0;font-size:14px;font-weight:600}
+.arena-exchange .answers button[data-side=no],.arena-exchange .answers button[data-side=away]{background:#facbd6;color:#241b21}
+.arena-exchange .answers button[data-side=yes],.arena-exchange .answers button[data-side=home]{background:#a6d8fd;color:#10212f}
+.answers button small{display:block;font-size:12px;margin-top:4px;font-weight:500}
+.answers.suspended b,.answers.locked b{position:absolute;inset:0;display:grid;place-items:center;background:#23252bc9;color:#ff7378;text-transform:uppercase;font-size:13px;border-radius:1px}
+.arena-exchange .answers button.correct{background:#98efd0;color:#064633}
+#pick-slip form{padding:20px 16px;background:linear-gradient(#fff 45%,#c7eaff)}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.quick button,.quick button:hover{background:#102427;color:white;padding:10px 2px}
+#pick-slip #cancelPick,#pick-slip .gold{width:48%;min-height:46px;padding:8px 2px;border:0;border-radius:6px;font-size:14px}
+#pick-slip #cancelPick{background:#c32137;color:white}
+#pick-slip .gold{background:#52df8a;color:#082e21}
+#pick-slip input{font-size:18px}
