@@ -41,14 +41,19 @@ document.querySelector('#login-form').onsubmit=async e=>{
   if(refreshAfterLogin)await refreshAfterLogin();else await render()
  }catch(err){dialog.querySelector('.form-error').textContent=err.message}
 }
+const hamburger=document.querySelector('.hamb'),drawer=document.querySelector('.drawer')
+function menuOpen(on){drawer.hidden=!on;hamburger.setAttribute('aria-expanded',String(on))}
+hamburger.onclick=()=>menuOpen(drawer.hidden)
+document.addEventListener('click',e=>{if(!hamburger.contains(e.target))menuOpen(false)})
+document.addEventListener('keydown',e=>{if(e.key==='Escape')menuOpen(false)})
 const colors=['#207a73','#3d5579','#376b5c','#2e6189','#40766a','#407584','#775781','#42687d']
 function cards(list){
  return `<div class="grid">${list.map((g,i)=>`<a href="#game/${esc(g.id)}" class="card"><div class="thumb" style="--tone:${colors[i%colors.length]}">${g.art?`<img src="${esc(art(g.art))}" alt="" loading="lazy">`:`<span>${esc(g.icon)}</span>`}</div><strong>${esc(g.name)}</strong></a>`).join('')}</div>`
 }
 const defaults=[
- {title:'Cricket match centre',subtitle:'Follow fixtures, check live scores and play with virtual points.',href:'#cricket',action:'Open cricket',symbol:'🏏'},
- {title:'Chase the target',subtitle:'Pick your shot and score the runs before the over ends.',game:'cricket',action:'Open cricket challenge',symbol:'⚡'},
- {title:'Play the classics',subtitle:'Take on the computer in a full game of chess.',game:'chess',action:'Open chess',symbol:'♞'}
+ {title:'Cricket match centre',subtitle:'Live scores, toss and over runs',href:'#cricket',action:'Open cricket',symbol:'🏏'},
+ {title:'Chase the target',subtitle:'Six balls to hit your target',game:'cricket',action:'Open cricket challenge',symbol:'⚡'},
+ {title:'Play the classics',subtitle:'Plan your next move',game:'chess',action:'Open chess',symbol:'♞'}
 ]
 function hero(){
  const items=(lobby.settings.banners?.length?lobby.settings.banners:defaults).filter(b=>b.href||lobby.games.some(g=>g.id===b.game))
@@ -68,13 +73,14 @@ function fixtureBoard(limit=6){
  const matches=fixtures.filter(m=>m.status===status)
  if(status==='scheduled')matches.sort((a,b)=>a.starts.localeCompare(b.starts))
  const message=fixtureUnavailable?'Scores are temporarily unavailable.':{live:'No matches in play.',scheduled:'No fixtures scheduled yet.',completed:'No completed matches yet.'}[status]
- return `<section class="fixture-board" aria-labelledby="fixture-title"><div class="board-heading"><h2 id="fixture-title">In-play · Cricket</h2><a href="#cricket">Match centre</a></div><div class="board-tabs" aria-label="Filter fixtures">${Object.entries(fixtureTabs).map(([key,label])=>button(label,`data-fixture="${key}" aria-pressed="${status===key}"`,status===key?'active':'')).join('')}</div>${
+ return `<section class="fixture-board" aria-labelledby="fixture-title"><div class="board-heading"><h2 id="fixture-title"><span>▶</span> In-play</h2><a href="#cricket">All fixtures ›</a></div><div class="board-tabs" aria-label="Filter fixtures"><strong><i class="red-ball"></i> Cricket</strong>${Object.entries(fixtureTabs).map(([key,label])=>button(label,`data-fixture="${key}" aria-pressed="${status===key}"`,status===key?'active':'')).join('')}</div>${
   matches.length?matches.slice(0,limit).map(m=>{
-   const cell=(innings,label,cls)=>{
-    const s=score(m,innings)
-    return `<span class="fixture-score ${cls}">${s.played?`${s.runs}/${s.wickets}`:label}<small>${s.played?`${s.overs} ov`:innings===1?'Team 1':'Team 2'}</small></span>`
+   const start=new Date(m.starts)
+   const row=(team,n)=>{
+    const sc=score(m,n)
+    return `<span class="fixture-team">${esc(m[team])}</span><b>${sc.played?sc.runs+'/'+sc.wickets:'—'}</b><span class="ov">${sc.played?sc.overs+' ov':'To bat'}</span>`
    }
-   return `<a class="fixture-row" href="#match/${esc(m.id)}"><span><strong>${esc(m.home)} vs ${esc(m.away)}</strong><small>${esc(m.format)} · ${esc(status==='scheduled'?date(m.starts):fixtureTabs[status])}</small></span>${cell(1,'Home','')}${cell(2,'Away','away')}</a>`
+   return `<a class="fixture-row" href="#match/${m.id}"><time>${m.status==='live'?'<em>LIVE</em>':start.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}<br>${start.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'})}</time>${row('home',1)}${row('away',2)}<span class="go">${m.stopped?'Paused':m.challenges.filter(q=>q.status==='open').length+' open'}<small>View ›</small></span></a>`
   }).join(''):`<p class="board-empty">${message}</p>`
  }</section>`
 }
@@ -84,9 +90,12 @@ function home(all){
  const recent=new Set(profile?.history.map(r=>r.game)||[])
  const filtered=category==='Popular Games'?(all?list:list.slice(0,10)):category==='New Games'?[...list].reverse().slice(0,5):category==='Recently Played'?list.filter(g=>recent.has(g.id)):category==='Favourite Games'?list.filter(g=>profile?.favorites.includes(g.id)):list.filter(g=>g.category===category)
  const notices=(lobby.settings.maintenance?'<p class="notice">Maintenance is in progress. Game browsing is available.</p>':'')+(lobby.settings.announcement?`<p class="notice">${esc(lobby.settings.announcement)}</p>`:'')
- const gamesSection=`<div class="categories" aria-label="Game categories">${categories.map(c=>button(c,`data-category="${esc(c)}" aria-pressed="${c===category}"`,c===category?'active':'')).join('')}</div><div class="section-heading"><h2>${all&&category==='Popular Games'?'All games':esc(category)}</h2>${category==='Cricket'?'<a href="#cricket">Live scores</a>':!all?'<a href="#games">View all</a>':''}</div>${filtered.length?cards(filtered):'<p class="muted">No games in this section yet.</p>'}`
+ const gamesSection=`<div class="categories" aria-label="Game categories">${categories.map(c=>button(all?c:c.replace(/ Games$/,'').replace('New','New Launch'),`data-category="${esc(c)}" aria-pressed="${c===category}"`,c===category?'active':'')).join('')}</div><div class="section-heading"><h2>${all&&category==='Popular Games'?'All games':esc(category)}</h2>${category==='Cricket'?'<a href="#cricket">Live scores</a>':!all?'<a href="#games">View all</a>':''}</div>${filtered.length?cards(!all&&category==='Popular Games'?[...filtered].sort((a,b)=>Number(!!b.art)-Number(!!a.art)):filtered):'<p class="muted">No games in this section yet.</p>'}`
  if(all)return notices+gamesSection
- return `<div class="lobby-layout"><div>${notices}${fixtureBoard()}${hero()}${gamesSection}</div><aside class="arena-links"><h2>Browse the arena</h2><a href="#cricket">Cricket match centre</a><a href="#games">All games</a><a href="#games/Arcade">Arcade</a><a href="#games/Virtual%20Sports">Virtual sports</a><a href="#history">Game history</a></aside></div>`
+ const sports=['cricket','penalty'].map(id=>list.find(g=>g.id===id)).filter(Boolean)
+ return `<div class="lobby-layout"><div>${notices}${hero()}${gamesSection}
+ ${sports.length?`<section class="sportstrip"><h2>Virtual Sports</h2><div>${sports.map(g=>`<a href="#game/${g.id}"><span>${g.id==='cricket'?'CRICKET<br>CHALLENGE':'PENALTY<br>SHOOTOUT'}</span><b>${g.id==='cricket'?'<i class="red-ball"></i>':'⚽'}</b></a>`).join('')}</div></section>`:''}
+ ${fixtureBoard()}</div><aside class="arena-links"><h2>Browse the arena</h2><a href="#cricket">Cricket match centre</a><a href="#games">All games</a><a href="#games/Arcade">Arcade</a><a href="#games/Virtual%20Sports">Virtual sports</a><a href="#history">Game history</a></aside></div>`
 }
 const icons=['🍒','🍇','🍉','🍋','🍊','🍓']
 function tileGrid(cells,cols,selected,cls=''){
@@ -184,26 +193,26 @@ function scoreboardCard(m){
 }
 function pickRow(m,q){
  const sides=q.teams?['home','away']:['no','yes']
- const label=q.title.replace(/^Innings [12] · /,'')
- const context=q.innings?`Innings ${q.innings}${m.toss||m.balls.length?' · '+esc(m[m.scores[q.innings-1].team]):''}`:''
+ const label=({over:'Only '+q.over_no+' Over Runs',total:q.over_no+' Over Runs',fall:'Fall of Wicket '+q.ball_no+' Runs',odd:'Over '+q.over_no+' · Odd Runs',runs:q.batter+' Runs',fours:q.batter+' Boundaries',pair:'Partnership '+q.ball_no+' Boundaries',caught:'Caught Out',boundaries:'Over '+q.over_no+' Boundaries'})[q.kind]||q.title.replace(/^Innings [12] · /,'')
+ const context=q.innings?`${m.toss||m.balls.length?esc(m[m.scores[q.innings-1].team].slice(0,3).toUpperCase())+' ':''}(${q.innings})`:''
  const open=q.status==='open'
  const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):['total','runs','fours','caught'].includes(q.kind)?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
  return `<div class="market-row" data-market="${q.kind}">
- <div class="question">${context?`<small>${context}</small>`:''}<strong>${esc(label)}</strong>
- <small class="${q.status}">${esc(info)}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
+ <div class="question"><strong>${esc(label)} ${context}</strong>
+ <small class="${q.status}" title="${esc(info)}">${open?q.kind==='total'?q.target+'+ runs by '+q.over_no+' overs':q.cutoff?'Until '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'':q.result?esc(info):''}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
- <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${esc(sideName(m,side))}<small>${q.target?(side==='yes'?q.target+'+':'≤ '+(q.target-1)):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
+ <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?q.target:q.target-1):esc(sideName(m,side))}<small>${q.target?(side==='yes'?'Yes · ≥':'No · ≤')+' '+(side==='yes'?q.target:q.target-1):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
 }
 function marketFeed(m){
  const types=['All',...new Set(m.challenges.map(q=>groups[q.kind])),'Commentary']
  if(!types.includes(feedTab))feedTab='All'
- const tabs=types.map(x=>button(x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
+ const tabs=types.filter(x=>x!=='Commentary').map(x=>button(x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
  const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
  const shelves=types.slice(1,-1).filter(x=>feedTab==='All'||feedTab===x).map(group=>{
   const rows=m.challenges.filter(q=>groups[q.kind]===group)
   return `<section class="market"><h2>${group}<small>${rows[0].teams?'Choose team':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
  }).join('')
- return `<div id="market-feed"><nav class="market-tabs" aria-label="Cricket markets">${tabs}</nav>
+ return `<div id="market-feed"><div class="market-switch">${button('Fancy Market','data-feed="All" aria-pressed="'+(feedTab!=='Commentary')+'"')}${button('Commentary','data-feed="Commentary" aria-pressed="'+(feedTab==='Commentary')+'"')}</div><nav class="market-tabs" aria-label="Cricket markets">${tabs}</nav>
  ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:shelves}</div>`
 }
 function matchCard(m){
@@ -288,7 +297,7 @@ async function render(){
    const q=match?.challenges.find(x=>x.id===slip.dataset.market)
    if(q?.status!=='open'||slip.dataset.gate!==match.gate+'-'+q.gate){slip.close();toast('Market changed. Selection closed.')}
   }
-  markup=`<a class="breadcrumb" href="#cricket">← Cricket match centre</a>${match?matchCard(match):'<p class="panel">Match unavailable.</p>'}`
+  markup=`<a class="breadcrumb" href="#cricket">‹ Cricket</a>${match?matchCard(match):'<p class="panel">Match unavailable.</p>'}`
  }
  else if(['history','points','profile'].includes(id))markup=userSection(id)
  else{
@@ -387,7 +396,7 @@ main.onclick=e=>safely(async()=>{
  if(d.feed){
   feedTab=d.feed
   document.querySelector('#market-feed').outerHTML=marketFeed(fixtures.find(m=>'match/'+m.id===route()))
-  document.querySelector('.market-tabs [aria-pressed=true]').scrollIntoView({block:'nearest',inline:'nearest'})
+  document.querySelector('.market-tabs [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
  }
 })
 main.onsubmit=e=>safely(async()=>{

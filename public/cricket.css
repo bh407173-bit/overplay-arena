@@ -131,3 +131,89 @@
 #pick-slip #cancelPick{background:#c32137;color:white}
 #pick-slip .gold{background:#52df8a;color:#082e21}
 #pick-slip input{font-size:18px}
+
+/* Compact mobile sports layout */
+.arena-exchange{font-family:Roboto,Arial,sans-serif;background:#eceaeb;color:#111;line-height:1.3}
+.arena-exchange header{background:#122225;backdrop-filter:none}
+.arena-exchange header:after{display:none}
+.arena-exchange .bar{height:54px;gap:7px;padding-inline:10px}
+.arena-exchange .hamb{background:none;border:none;padding:4px 2px;color:white;font-size:19px}
+.drawer:not([hidden]){position:absolute;top:54px;left:0;width:min(280px,80vw);background:#132628;box-shadow:0 15px 30px #0004;z-index:10}
+.drawer a{display:block;padding:14px 20px;color:white;border-top:1px solid #ffffff24}
+.arena-exchange .brand{display:flex;gap:3px;letter-spacing:-.4px;color:#ffdd3e;font-size:15px;font-weight:900;white-space:nowrap}
+.arena-exchange .brand small{display:inline-block;color:white;border:1px solid #d5cd5a;border-radius:4px;padding:1px 2px;margin:0;font-size:10px;letter-spacing:0}
+.arena-exchange .brand .mark{width:23px;background:none;color:#ffdc36;font-size:26px;border:0}
+.arena-exchange .balance{margin-left:auto;background:#294850;padding:8px 10px;font-size:12px;white-space:nowrap}
+.arena-exchange #account{font-weight:650;font-size:13px;min-height:34px;padding:7px 12px}
+.arena-exchange .exchange-nav{padding:4px 12px;gap:5px;background:white}
+.arena-exchange .exchange-nav a{height:29px;padding:4px 10px;gap:5px;font-weight:500;letter-spacing:0;font-size:12px;color:#612143;background:#f2f2f2}
+.arena-exchange .exchange-nav a:first-child{color:#ce3433;min-width:67px;justify-content:center}
+.arena-exchange .exchange-nav a span{color:#862635;font-size:15px}
+.red-ball{display:inline-block;vertical-align:middle;width:16px;height:16px;flex:none;border-radius:50%;background:linear-gradient(125deg,transparent 41%,#fff9 42% 44%,transparent 45% 51%,#fff9 52% 54%,transparent 55%),radial-gradient(circle at 32% 26%,#ea3842,#8f0515 70%,#4d0414)}
+.arena-exchange .lobby-layout>div{min-width:0}
+.arena-exchange .lobby-layout .hero{margin:0;min-height:0;height:clamp(96px,21vw,170px);border:0;border-radius:0;background:linear-gradient(115deg,#141526,#312452 58%,#925335)}
+.arena-exchange .hero .hero-copy{padding:10px 15px;max-width:82%}
+.arena-exchange .hero h1{font-size:clamp(21px,4vw,35px);margin:0;letter-spacing:-.7px;line-height:1.12}
+.arena-exchange .hero p{margin:3px 0;color:#fff5df;font-size:12px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.arena-exchange .hero .pill{margin:2px 0;padding:4px 10px;font-size:12px;border-radius:20px}
+.arena-exchange .hero .orb{width:19%;right:3%;font-size:42px}
+.arena-exchange .hero .dots{bottom:6px;right:10px;left:auto}
+.arena-exchange .lobby-layout .categories{background:white;gap:0;padding:0;margin:0;scrollbar-width:none}
+.arena-exchange .lobby-layout .categories button{border:0;border-radius:0;border-bottom:2px solid transparent;background:white;font-size:15px;color:#6a6868;padding:10px 9px;font-weight:400}
+.arena-exchange .lobby-layout .categories button.active{border-color:#203d41;color:#172e31;font-weight:600}
+.lobby-layout .section-heading{display:none}
+.arena-exchange .lobby-layout .grid{display:grid;grid-auto-flow:column;grid-template-columns:none;grid-template-rows:auto;grid-auto-columns:calc((100% - 16px)/3);overflow:auto;gap:8px;padding:10px;background:white;scrollbar-width:none;scroll-snap-type:x mandatory}
+.arena-exchange .lobby-layout .card{position:relative;border:0;border-radius:7px;scroll-snap-align:start;scroll-margin-left:10px;background:#130f28}
+.arena-exchange .lobby-layout .thumb{aspect-ratio:3/4}
+.lobby-layout .thumb img{width:100%;height:100%;object-fit:cover}
+.arena-exchange .lobby-layout .card strong{position:absolute;z-index:2;inset:auto 0 0;display:flex;justify-content:center;align-items:end;background:linear-gradient(transparent,#09051beb 65%);padding:36px 4px 10px;font-size:clamp(13px,3.5vw,21px);text-align:center;text-transform:uppercase;line-height:1.06;font-weight:900;color:#ffdd73;text-shadow:0 2px 2px #210d17}
+.sportstrip{margin-top:7px;background:#132527;color:white}
+.sportstrip h2{font-size:17px;letter-spacing:.4px;margin:0;padding:8px 12px}
+.sportstrip>div{display:grid;grid-template-columns:1fr 1fr;gap:2px}
+.sportstrip a{height:clamp(92px,23vw,145px);display:flex;align-items:center;position:relative;overflow:hidden;background:repeating-linear-gradient(120deg,#ffffff09 0 3px,transparent 4px 19px),radial-gradient(circle at 80% 45%,#51c6fc,#163b91 43%,#090f32)}
+.sportstrip a+a{background:repeating-linear-gradient(60deg,#ffffff09 0 3px,transparent 4px 19px),radial-gradient(circle at 85% 35%,#ffc15d,#883710 45%,#301326)}
+.sportstrip span{font-size:clamp(15px,4.25vw,28px);font-weight:1000;line-height:1.02;letter-spacing:-.5px;position:relative;z-index:1;transform:skew(-8deg);color:#fff2a9;text-shadow:0 2px 3px #130707;padding-left:7%}
+.sportstrip b{position:absolute;right:-4px;font-size:clamp(56px,16vw,100px);transform:rotate(-18deg);filter:drop-shadow(0 5px 7px #12071ba6)}
+.sportstrip .red-ball{width:1.12em;height:1.12em}
+.arena-exchange .fixture-board{border:0;border-radius:0}
+.arena-exchange .board-heading{background:#287a22;padding:9px 12px}
+.arena-exchange .board-heading h2{font-size:17px;margin:0}
+.board-heading h2 span{display:inline-block;border-radius:50%;color:#257321;background:white;text-align:center;width:21px;line-height:21px;font-size:12px}
+.arena-exchange .board-tabs{display:flex;align-items:center;gap:4px;padding:8px;background:white;border-block:1px solid black}
+.board-tabs strong{font-size:15px;margin-right:auto;white-space:nowrap}
+.arena-exchange .board-tabs button{flex:none;border:1px solid #444;border-radius:20px;background:white;color:#111;min-height:0;font-size:12px;padding:4px 9px}
+.arena-exchange .fixture-row{display:grid;grid-template-columns:16% 36% 16% 16% 16%;grid-template-rows:auto auto;gap:0;padding:1px;min-height:51px;background:white;font-size:12px;align-items:stretch;border-color:#ddd}
+.fixture-row>*{display:grid;align-content:center;text-align:center;padding:3px 1px}
+.fixture-row time{grid-area:1/1/3/2;color:#237527;font-size:10px;border-right:1px solid #ddd}
+.fixture-row em{color:#bd102c;font-weight:bold;font-style:normal}
+.fixture-row .fixture-team{text-align:left;padding-left:6px;overflow-wrap:anywhere;font-weight:700}
+.fixture-row b,.fixture-row .ov,.fixture-row .go{background:#a7d9ff;border-left:1px solid white;font-variant-numeric:tabular-nums}
+.fixture-row .ov{background:#d4eafa}
+.fixture-row .go{grid-area:1/5/3/6;font-weight:bold;font-size:11px}
+.fixture-row .go small{color:#263941;font-weight:400;font-size:11px}
+.market-switch{display:flex;gap:5px;padding:6px 0;border-bottom:2px solid #111}
+.market-switch button,.arena-exchange .market-tabs button{border:0;white-space:nowrap;font-size:14px;border-radius:30px;background:white;color:#151515;padding:9px 12px}
+.market-switch button{flex:1;font-weight:650}
+.market-switch [aria-pressed=true]{background:#102427;color:white}
+.arena-exchange .market-tabs{gap:3px;padding:7px 0}
+.arena-exchange .market-tabs button{font-weight:500;padding:9px 11px}
+.market h2{padding:10px 9px;font-size:15px;font-weight:550;border-radius:5px}
+.market h2 small{font-weight:500;font-size:12px;color:white}
+.market-row{padding:2px 2px 2px 12px;min-height:55px;grid-template-columns:minmax(0,1fr) 40%}
+.question strong{font-size:14px;font-weight:400;line-height:1.28}
+.question small:empty{display:none}
+.arena-exchange .answers button{min-height:51px;font-weight:500;font-size:14px}
+.answers button small{font-size:11px;font-weight:400}
+.cricket-layout{gap:4px}
+.pick-help{padding:6px 10px;margin:4px 0;border-radius:0}
+.pitch{border-radius:3px;padding:10px 13px}
+.pitch-side{padding:3px 0}
+@media(max-width:600px){.arena-exchange main:has(.lobby-layout,.cricket-layout,.cricket-title){padding:0}.cricket-layout{margin-top:3px}.cricket-layout>div:first-child{padding:0 5px}.arena-exchange .breadcrumb{display:inline-block;margin:6px 10px 1px}.arena-exchange .bar{gap:5px}.market{margin:0 0 2px}}
+@media(max-width:355px){.arena-exchange .brand small{display:none}.arena-exchange .board-tabs button{padding:4px 6px}}
+@media(min-width:851px){.arena-exchange .lobby-layout .grid{grid-template-columns:none;grid-auto-columns:calc((100% - 32px)/5)}}
+
+.lobby-layout .thumb img{object-position:center 40%;height:78%;top:0;object-fit:cover}
+.arena-exchange .lobby-layout .card strong{background:linear-gradient(transparent,#09051bf7 60%)}
+.arena-exchange .lobby-layout .thumb span{font-size:44px;transform:translateY(-10px)}
+.arena-exchange .hero .hero-copy{max-width:75%}
+.arena-exchange .hero p{font-size:12px}
