@@ -45,6 +45,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
   await mobile.waitForFunction(game=>document.querySelector('.game-area.demo.pack-game')&&current.game.id===game,game)
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390,game)
   if(['aviator-spribe','teen-patti','tower'].includes(game))await mobile.screenshot({path:'verification/'+game+'.png',fullPage:true})
+  if(game==='aviator-spribe'){
+   const left=await mobile.locator('.takeoff').boundingBox(),right=await mobile.locator('.cashout').boundingBox()
+   assert.ok(left.x+left.width<=right.x&&left.y===right.y&&left.height>=80)
+   assert.ok(await mobile.locator('.cashout').isDisabled())
+  }
   await mobile.locator('#play').click()
   await mobile.getByText('Your round',{exact:true}).waitFor()
   if(game==='teen-patti'){
@@ -60,6 +65,11 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
    await mobile.getByRole('button',{name:'Show',exact:true}).click()
    await mobile.waitForSelector('.patti .winner')
    assert.equal(await mobile.locator('.patti .back').count(),0)
+  }
+  if(game==='aviator-spribe'&&await mobile.locator('.cashout').isEnabled()){
+   assert.match(await mobile.locator('.cashout').innerText(),/135 PTS/)
+   await mobile.locator('.cashout').click()
+   await mobile.getByText('Won 135 PTS',{exact:true}).first().waitFor()
   }
   console.log('PASS mobile '+game)
  }

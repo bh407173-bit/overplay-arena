@@ -206,13 +206,23 @@ function square(i){return 'abcdefgh'[i%8]+(8-Math.floor(i/8))}
 function outcome(r){
  return (r.corrected?'Corrected · ':'')+(r.won===null?'Returned '+r.reward+' PTS':r.won?'Won '+r.reward+' PTS':'Round lost')
 }
+function pilotControls(round){
+ const live=round&&!round.done,level=round?.state.level||0,ready=live&&level>0
+ const amount=ready?Math.floor(round.state.factor*(round.stake||100)+1e-9):0
+ const glyph=path=>`<svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="currentColor"><path d="${path}"/></svg>`
+ return `${round?.done?'<strong class="pilot-result">'+esc(outcome(round))+'</strong>':''}
+ <div class="pilot-controls">
+ <button type="button" class="takeoff" ${live?'data-move="&quot;Glide&quot;"':'id="play"'}>${glyph('M7 3L29 16L7 29Z')}<b>${live?'Glide':round?'Play again':'Play'}</b><small>${live?'Advance 1 stage':'100 PTS'}</small></button>
+ <button type="button" class="cashout" ${ready?'data-move="&quot;Collect&quot;"':'disabled'}>${glyph('M14 2H18V15L24 9L27 12L16 23L5 12L8 9L14 15ZM3 21H7V26H25V21H29V30H3Z')}<b>Cash Out</b><small>${ready?amount+' PTS':live?'Glide first':'After takeoff'}</small></button>
+ ${live&&level<9?'<button type="button" class="accelerate" data-move="&quot;Boost&quot;">Boost · Advance 2 stages</button>':''}</div>`
+}
 function gamePage(){
  const {game,round,demo,recent}=current
  const state=round?.state||samples[game.template]?.[0]||demo
  const active=round&&!round.done
  const special=packBoard(game.template,state,active)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout"><div class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${round?`<strong>${outcome(round)}</strong>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · 100 PTS</button></div>`}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>Use virtual points to start a round.</small></section><section class="panel"><h2>Previous results</h2>${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
  if(practice&&id==='profile')return '<section class="panel"><h1>Demo · '+me.pts+' PTS</h1><p>Practice only. Refresh clears your session.</p>'+button('Exit demo','data-logout','gold')+'</section>'
