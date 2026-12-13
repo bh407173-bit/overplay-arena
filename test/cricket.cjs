@@ -139,4 +139,28 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  assert.equal((await ok(player,'/profile')).cricket.find(x=>x.match===live&&x.side==='yes').note,'Scorer review')
  assert.ok((await ok(admin,'/dashboard')).logs.some(x=>x.action==='cricket.correct'))
  console.log('PASS simultaneous players, 8+ inclusive, extras, ball, wicket, boundaries, six legal balls, correction, early chase refund and audit')
+ const demo=(await ok(manager,'/match',{...fixture,overs:2,starts:new Date(Date.now()-1000).toISOString()})).id
+ const old=await create('total',{match:demo,over:2})
+ await ok(player,'/predict',pick(old,'yes',{match:demo}))
+ const record=(n,runs)=>ok(manager,'/ball',{match:demo,expected:n,revision:n,runs,extra:'legal',wicket:false,commentary:'Shot'})
+ for(let i=0;i<6;i++)await record(i,i?0:5)
+ const update={match:demo,challenge:old,marketGate:0,matchGate:1,revision:6,target:12,rate10:15}
+ const revise='/challenge/revise'
+ assert.equal((await manager(revise,update)).status,409)
+ await ok(manager,'/match/gate',{match:demo,stop:true,gate:0})
+ assert.equal((await manager(revise,{...update,target:5})).status,409)
+ assert.equal((await operator(revise,update)).status,403)
+ const replacement=(await ok(manager,revise,update)).id
+ assert.equal((await manager(revise,update)).status,409)
+ const entry=pick(replacement,'no',{match:demo,gate:2,rate10:15})
+ assert.equal((await second('/predict',entry)).status,409)
+ await ok(manager,'/match/gate',{match:demo,stop:false,gate:1})
+ assert.ok(!(await read(guest,demo)).challenges.some(x=>x.id===old))
+ await ok(second,'/predict',entry)
+ await record(6,3)
+ assert.equal((await read(guest,demo)).challenges.find(x=>x.id===replacement).status,'locked')
+ for(let i=7;i<12;i++)await record(i,0)
+ assert.equal((await read(player,demo)).challenges.find(x=>x.id===old).mine.reward,200)
+ assert.equal((await read(second,demo)).challenges.find(x=>x.id===replacement).mine.reward,150)
+ console.log('PASS stop, revise at 5 runs, resume, next delivery lock and separate 8+/12+ settlements')
 }

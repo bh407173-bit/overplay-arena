@@ -64,7 +64,7 @@ function evaluate(q,m){
  }
  const balls=innings.filter(x=>k==='total'?x.over<=n:x.over===n&&(k!=='ball'||x.ball===b))
  const runs=balls.reduce((v,x)=>v+x.total,0)
- const closed=balls.length>0
+ const closed=balls.length>(q.opening_balls||0)||Boolean(q.opening_balls&&runs>=t)
  const full=s.legal>=(n-1)*6+(k==='ball'?b:6)
  if(!full)return finish(closed,s.ended?'refund':null)
  if(k==='odd')return finish(true,yes(runs%2===1))
@@ -101,6 +101,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
    ORDER BY (status='live') DESC,(status='scheduled') DESC,CASE WHEN status='scheduled' THEN starts END,starts DESC LIMIT 100`,[u?.id||null,id])).rows
   for(const m of rows){
    Object.assign(m,scoreboard(m,m.balls))
+   if(!admin)m.challenges=m.challenges.filter(q=>!q.replaced_by||q.mine)
    for(const q of m.challenges)Object.assign(q,{title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
   }
   return rows
@@ -153,6 +154,26 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   if(!Number.isInteger(value)||value<11||value>100)fail('Choose 1.1× to 10.0×.')
   return value
  }
+ write('/challenge/revise',async(c,b,u,m)=>{
+  const q=await one(c,'SELECT * FROM challenges WHERE match=$1 AND id=$2',[m.id,uuid(b.challenge)])
+  if(!q||!['over','total'].includes(q.kind)||q.result||q.replaced_by||m.winner||
+     !(m.stopped||q.paused)||q.gate!==b.marketGate||m.gate!==b.matchGate||m.revision!==b.revision)
+   fail('Stop the match or suspend this market and refresh before editing.',409)
+  const target=amount(b.target,5000),next=rate(b.rate10)
+  if(target===q.target)fail('Choose a different target. Use Save rate for rate changes.')
+  const balls=m.balls.filter(x=>x.innings===q.innings&&(q.kind==='total'?x.over<=q.over_no:x.over===q.over_no))
+  const current=balls.reduce((sum,x)=>sum+x.total,0)
+  if(target<=current||evaluate({...q,locked:false,target,opening_balls:balls.length},m).closed)
+   fail('Choose a target above the score in an unfinished interval before cutoff.',409)
+  const id=randomUUID()
+  const created=await one(c,`INSERT INTO challenges(id,match,kind,innings,over_no,target,cutoff,rate10,opening_balls)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id`,
+   [id,m.id,q.kind,q.innings,q.over_no,target,q.cutoff,next,balls.length])
+  if(!created)fail('This target already exists. Choose another.',409)
+  await c.query('UPDATE challenges SET replaced_by=$2,locked=true,gate=gate+1 WHERE id=$1',[q.id,id])
+  await audit(c,u,'cricket.revise',{match:m.id,previous:q.id,id,oldTarget:q.target,target,current,rate10:next,revision:m.revision})
+  return created
+ })
  write('/challenge/rate',async(c,b,u,m)=>{
   const q=await one(c,'SELECT * FROM challenges WHERE id=$1 AND match=$2',[uuid(b.challenge),m.id])
   if(!q||q.gate!==b.gate||!['open','suspended'].includes(state(q,m)))fail('Refresh this market first.',409)

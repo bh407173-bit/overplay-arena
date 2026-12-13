@@ -85,11 +85,24 @@ function preview(){
  })[kind]
 }
 const deskAction=(q,action,name)=>`<button type="button" data-action="${action}" data-question="${q.id}">${name}</button>`
+function revise(m,q){
+ if(q.replaced_by)return '<small>Previous target · existing picks only</small>'
+ if(q.result||m.winner||!['over','total'].includes(q.kind))return ''
+ if(!m.stopped&&!q.paused)return '<small>Stop all or suspend to edit the target.</small>'
+ const balls=m.balls.filter(x=>x.innings===q.innings&&(q.kind==='total'?x.over<=q.over_no:x.over===q.over_no))
+ const runs=balls.reduce((n,x)=>n+x.total,0)
+ return `<details class="revision"><summary>Edit target · ${runs} runs so far</summary>${form('Replace '+q.target+'+ runs','/challenge/revise',
+ hidden('match',m.id)+hidden('challenge',q.id)+hidden('revision',m.revision)+hidden('matchGate',m.gate)+hidden('marketGate',q.gate)+
+ input('New target · minimum '+(runs+1),'target','number',Math.max(q.target+1,runs+1))+rateControl(q.rate10)+
+ '<small>Old picks keep their target and rate. '+(balls.length?'New entries close on the next delivery. ':'')+(m.stopped?'Resume predictions after saving.':'Publishing reopens this market.')+'</small>',
+ m.stopped?'Save for resume':'Publish new target')}</details>`
+}
 function published(m){
  return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-state="${q.status}">
   <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
   <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
   ${['open','suspended'].includes(q.status)?rateControl(q.rate10,q):`<small>${(q.rate10/10).toFixed(1)}×</small>`}
+  ${revise(m,q)}
   ${q.note?`<small>${esc(q.note)}</small>`:''}
   <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
   ${!m.winner&&['over','total'].includes(q.kind)?chip('Copy target','reuse',q.id):''}
@@ -380,8 +393,9 @@ app.onsubmit=async e=>{
    b.version=row.version
    b.reward=reward
   }
-  for(const key of ['rate10','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
+  for(const key of ['marketGate','matchGate','rate10','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
+  if(endpoint==='/challenge/revise'&&!confirm('Replace with '+b.target+'+ at '+(b.rate10/10).toFixed(1)+'×? Old picks remain unchanged.'))return
   if(endpoint==='/challenge/batch'){
    b.rows=batchRows(f)
    if(!b.rows.length)throw Error('Add an over.')

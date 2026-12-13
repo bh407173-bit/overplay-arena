@@ -91,3 +91,19 @@ main:has(.patti) .game-title button{padding:4px 8px;font-size:13px}
 .game-area:has(.patti) :is(.actions,.choices){margin:3px 0;padding:0}
 .game-area:has(.patti) :is(.actions,.choices) button{flex:1;min-height:42px}
 @media(max-width:650px){.playfield.patti{max-width:min(100%,43svh)}}
+.playfield.runway{background:linear-gradient(#88a9ff12 1px,transparent 1px),linear-gradient(90deg,#88a9ff12 1px,transparent 1px),radial-gradient(ellipse at 65% 96%,#342042,#101830 62%,#080e1b);background-size:10% 20%,10% 20%,cover}
+.runway .air-route{position:absolute;inset:0;width:100%;height:100%}
+.runway .jet{position:absolute;width:26%;transform:translate(-50%,-50%) rotate(-18deg);filter:drop-shadow(0 5px 10px #ef244855);animation:approach .45s ease-out}
+.runway .altitude{position:absolute;top:6%;color:#c2cfec;font:700 11px system-ui;letter-spacing:.18em}
+.playfield.runway .field-label{background:none;top:13%;bottom:auto;font:bold clamp(32px,10vw,54px) system-ui;color:white;padding:0;letter-spacing:-.05em}
+.playfield.runway.down .field-label{color:#ff8792;font-size:29px}
+@keyframes approach{from{translate:-20% 15%}}
+@media(prefers-reduced-motion:reduce){.runway .jet{animation:none}}
+.game-layout .game-area{border:1px solid #374354;background:linear-gradient(155deg,#1b2534,#0d121b 75%);box-shadow:0 14px 30px #0002;border-radius:18px}
+.game-layout .game-area>.eyebrow{display:inline-flex;align-items:center;gap:7px;color:#80e8bd;font:700 11px system-ui;letter-spacing:.11em}
+.game-layout .game-area>.eyebrow:before{content:'';background:currentColor;width:7px;height:7px;border-radius:50%}
+.game-layout .game-area.demo>.eyebrow{color:#ffda8c}
+.game-layout .choices button,.game-layout #play{min-height:46px;font-weight:700;border-radius:11px;transition:transform .13s,filter .13s}
+.game-layout .choices button:active,.game-layout #play:active{transform:scale(.97);filter:brightness(1.15)}
+.game-layout .game-area:has(.runway) .choices button[data-move*="Collect"]{background:#64efaf;color:#073723;flex-basis:100%}
+.game-layout aside .scoreline{font-variant-numeric:tabular-nums;padding-block:11px}

@@ -45,6 +45,12 @@ function packBoard(id,s,active){
    return scene('road','<div class="crossing">'+range(10).map(i=>'<span class="'+(i<s.level?'safe':i===s.level?'chicken':'')+'">'+(i<s.level?'✓':i===s.level?(s.failed?'💥':'🐔'):'🚗')+'</span>').join('')+'</div>',s.failed?'Collision':'Lane '+s.level+' / 10',move('Cross')+bank)
   case 'flight':case 'aviator-spribe':{
    const classic=id==='flight',level=s.level||0,crash=s.crashed||s.failed
+   if(!classic){
+    const x=18+level*6.4,y=79-40*(level/10)**1.7
+    const graph=`<svg class="air-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M0 88 Q${x*.6} 86 ${x} ${y} V100 H0Z" fill="#ed345029"/><path d="M0 88 Q${x*.6} 86 ${x} ${y}" stroke="#ff5069" fill="none" stroke-width="1.1"/></svg>`
+    const jet=`<svg class="jet" style="left:${x}%;top:${y}%" viewBox="0 0 120 72" aria-hidden="true"><path fill="#fe354e" d="M4 39L0 12L12 14L28 32L88 28Q112 28 118 38Q116 46 85 47L35 45Z"/><path fill="#fff" d="M40 34L24 3L38 4L76 32ZM20 39L98 35L114 38L60 41Z"/><path fill="#ff6473" d="M80 40L37 69L22 68L48 40Z"/><path fill="#93e1fc" d="M84 29Q92 9 105 30Z"/></svg>`
+    return scene('runway'+(crash?' down':''),graph+(crash?'':jet)+'<span class="altitude">STAGE '+level+' / 10</span>',crash?'Flight ended':mult,move('Glide')+(level<9?move('Boost'):'')+bank)
+   }
    const plane='<img class="aircraft" src="/art/'+id+'.svg" alt="" style="left:'+(5+level*(classic?9:4.5))+'%;bottom:'+(24+level*(classic?7:3.5))+'%">'
    const choices=classic?move('Climb')+(level?move('Land','Land '+(level+1)+'×'):''):move('Glide')+(level<9?move('Boost'):'')+bank
    return scene(classic?'sunset':'daylight',crash?symbol('💥'):plane,crash?'Flight ended':classic?(level+1)+'.00×':mult,choices)
