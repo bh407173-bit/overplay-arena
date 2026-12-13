@@ -94,3 +94,27 @@ input:focus-visible,select:focus-visible{outline-color:#455cf0}
 @media(min-width:960px){#admin:has(.admin-nav){padding-left:232px;position:relative}#admin .admin-nav{position:absolute;left:24px;top:25px;width:184px;display:grid;padding:10px}#admin .admin-nav a{text-align:left;padding:13px 16px}}
 
 #admin .gate{width:100%;background:#b91939;color:white;font-weight:800;border:1px solid #ff899e;margin:0 0 6px;padding:13px}#admin .desk-match .eyebrow{margin-top:12px}
+
+#admin [hidden]{display:none!important}
+#admin .target-line{display:grid;grid-template-columns:1fr 1fr 40px;gap:8px;align-items:end}
+#admin .target-line button{margin-bottom:10px;padding:10px}
+#admin .batch summary{font-size:16px}
+#admin .batch form{padding-top:8px}
+#admin .markets .chips{margin-bottom:12px}
+#admin .managed button{margin:4px 6px 0 0}
+#admin .chips [aria-pressed=true]{box-shadow:0 3px 9px #304aca22}
+#admin .people{max-height:52vh;overflow:auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,295px),1fr));gap:10px;margin-top:10px}
+#admin .people article{background:#f6f8fd;padding:14px;border:1px solid #e1e7f2;border-radius:12px;overflow-wrap:anywhere}
+.person-row{display:flex;align-items:start;justify-content:space-between;gap:10px;margin-bottom:6px}
+.person-row b{white-space:nowrap;color:#2549bd}
+.people .chips{margin-top:10px}
+#admin .people .chips button{background:white;font-size:12px;color:#234478}
+#admin .people .chips [data-jump="/points"]{color:white;background:#146457}
+#admin .shortcuts button:first-child{background:#304aca;color:white}
+#admin .shortcuts{margin-bottom:14px}
+#admin .transfer-list button{margin-bottom:14px}
+#admin input,#admin select,#admin form{scroll-margin-block:110px}
+#admin .desk-match .gate{border:1px solid #ff9fa9}
+#admin .desk-match:has(.gate){box-shadow:0 10px 24px #152d5c19}
+#admin .desk-match .gate[data-gate]{font-size:16px}
+#admin .panel label{font-weight:640}

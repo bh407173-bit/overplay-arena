@@ -36,6 +36,11 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  const {id:match}=await ok(manager,'/match',fixture)
  const read=async(c=guest,id=match)=>(await ok(c,'/matches?id='+id))[0]
  const create=async(kind,args={})=>(await ok(manager,'/challenge',{match,kind,innings:1,over:1,target:8,...args})).id
+ const batch={match,innings:1,rows:[{kind:'over',over:2,target:11},{kind:'total',over:4,target:55}]}
+ assert.equal((await operator('/challenge/batch',batch)).status,403)
+ assert.equal((await manager('/challenge/batch',{...batch,rows:[batch.rows[0],batch.rows[0]]})).status,409)
+ assert.equal((await ok(manager,'/challenge/batch',batch)).count,2)
+ console.log('PASS atomic multi-over publishing and restricted access')
  const toss=await create('toss')
  const over=await create('over')
  const total=await create('total',{over:10,target:200})

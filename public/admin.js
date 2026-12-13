@@ -38,6 +38,22 @@ function schedule(){
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
   '<small>Match winner opens automatically until the scheduled start.</small>','Create match')
 }
+function batch(m){
+ return `<details class="panel batch"><summary>＋ Publish multiple overs</summary><form data-endpoint="/challenge/batch">
+ ${hidden('match',m.id)}${fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),select('Measure','measure',[['over','Each over only'],['total','Total by over']]))}
+ <small>Add one or more targets. Only future intervals are accepted.</small>
+ <div class="batch-list">${batchRow(1,8,m.overs)}</div>
+ <div class="chips">${chip('+ Next over','more',m.overs)}${chip('Fill 1–'+Math.min(6,m.overs),'fill',m.overs)}</div>
+ ${input('Optional earlier cutoff','cutoff','datetime-local','',true)}
+ <p class="batch-note"></p><button class="gold">Review & publish</button><p class="form-error" role="alert"></p>
+ </form></details>`
+}
+function batchRow(n,t,max){
+ return `<div class="target-line"><label>Over<input required type="number" min="1" max="${max}" value="${n}"></label><label>Runs ≥<input required type="number" min="1" max="5000" value="${t}"></label><button type="button" aria-label="Remove over" data-remove="1">×</button></div>`
+}
+function batchRows(f){
+ return [...f.querySelectorAll('.target-line')].map(line=>({kind:f.elements.measure.value,over:+line.children[0].firstElementChild.value,target:+line.children[1].firstElementChild.value}))
+}
 function maker(m){
  const global=['toss','tie'].includes(kind),isBall=kind==='ball',fall=kind==='fall'
  const fields=hidden('match',m.id)+hidden('kind',kind)+
@@ -45,6 +61,7 @@ function maker(m){
   (global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
     ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
     fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
+  (['over','total'].includes(kind)?'<div class="chips">'+(kind==='over'?[6,8,10,12,15]:[50,100,150,200]).map(n=>chip(n+'+','target',n)).join('')+'</div>':'')+
   '<div class="preview" id="question"></div>'+
   input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
   `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entries are 1–100 PTS. Correct picks return twice the entry.</small>`
@@ -63,11 +80,12 @@ function preview(){
 }
 const deskAction=(q,action,name)=>`<button type="button" data-action="${action}" data-question="${q.id}">${name}</button>`
 function published(m){
- return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2>${m.challenges.map(q=>`<div class="managed">
+ return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-state="${q.status}">
   <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
   <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
   ${q.note?`<small>${esc(q.note)}</small>`:''}
   <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
+  ${!m.winner&&['over','total'].includes(q.kind)?chip('Copy target','reuse',q.id):''}
   ${!q.result&&!q.locked?deskAction(q,'lock','Lock permanently'):''}${!q.result?deskAction(q,'void','Void & refund'):''}</div></div>`).join('')}</section>`
 }
 function scoring(m){
@@ -99,9 +117,10 @@ function desk(){
  ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
  <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
  <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}</div>
- <div class="desk-columns">${deskTab==='questions'?(m.winner?'':maker(m))+published(m):scoring(m)}</div>`}`
+ <div class="desk-columns">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
+ if(['lookup','scope','findTransfer','findGame','availability'].includes(e.target.name))filterList()
  if(e.target.form)delete e.target.form.dataset.request
  if(e.target.closest('form')?.dataset.endpoint==='/challenge')preview()
 }
@@ -120,6 +139,70 @@ app.onclick=async e=>{
  if(!btn||!dashboard)return
  const d=btn.dataset
  try{
+  if(d.focus)app.querySelector('[name="'+d.focus+'"]').focus()
+  if(d.formlink)app.querySelector('[data-endpoint="/account"] [name=username]').focus()
+  if(d.generate){
+   const field=btn.form.elements.password
+   field.value=crypto.randomUUID().replaceAll('-','').slice(0,18)
+   field.type='text';field.select()
+  }
+  if(d.grant){btn.form.elements.amount.value=d.grant;delete btn.form.dataset.request}
+  if(d.duplicate){
+   const dest=app.querySelector('[data-endpoint="/catalog"]')
+   for(const key of ['template','duration','art'])dest.elements[key].value=btn.form.elements[key].value
+   dest.elements.name.value=btn.form.elements.name.value+' copy'
+   dest.elements.id.value=d.duplicate.slice(0,30)+'-'+request().slice(0,6)
+   dest.elements.enabled.checked=false
+   dest.elements.id.focus();toast('Disabled draft. Review and create.')
+  }
+  if(d.jump){
+   const name=btn.closest('[data-person]').dataset.person
+   const f=app.querySelector('[data-endpoint="'+d.jump+'"]')
+   f.elements.username.value=name;delete f.dataset.request
+   const field=f.elements.amount||f.elements.password||f.elements.status
+   if(f.elements.status)field.value=dashboard.players.find(p=>p.username===name).suspended?'active':'suspended'
+   else field.value=''
+   field.focus()
+  }
+  if(d.history){
+   const field=app.querySelector('[name=findTransfer]')
+   field.value=d.history;filterList();field.focus()
+  }
+  if(d.csv){
+   const rows=[...app.querySelectorAll('.transfer-list tr:not([hidden])')]
+   const data=rows.map(row=>[...row.cells].map(cell=>'"'+cell.textContent.replaceAll('"','""')+'"').join(',')).join('\n')
+   const link=document.createElement('a')
+   link.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));link.download='transfers.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
+  }
+  if(d.marketfilter){
+   app.querySelectorAll('[data-state]').forEach(el=>el.hidden=d.marketfilter!=='All'&&el.dataset.state!==d.marketfilter.toLowerCase())
+   btn.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===btn))
+  }
+  if(d.reuse){
+   const m=matches.find(x=>x.id===selectedMatch),q=m.challenges.find(x=>x.id===d.reuse)
+   kind=q.kind
+   const selector='form[data-endpoint="/challenge"]'
+   app.querySelector(selector).outerHTML=maker(m)
+   const f=app.querySelector(selector)
+   f.elements.innings.value=q.innings
+   f.elements.over.value=Math.min(q.over_no+1,m.overs)
+   f.elements.target.value=q.target
+   preview();f.elements.over.focus()
+  }
+  if(d.target){btn.form.elements.target.value=d.target;preview()}
+  if(d.remove||d.more||d.fill){
+   const f=btn.form,list=f.querySelector('.batch-list'),rows=batchRows(f),last=rows.at(-1)
+   if(d.remove)btn.closest('.target-line').remove()
+   if(d.more){
+    if(last&&last.over>=+d.more)return toast('Last over reached.')
+    list.insertAdjacentHTML('beforeend',batchRow((last?.over||0)+1,last?.target||8,+d.more))
+   }
+   if(d.fill){
+    if(rows.length>1&&!confirm('Replace draft rows?'))return
+    list.innerHTML=range(Math.min(6,+d.fill)).map(i=>batchRow(i+1,(rows[0]?.target||8)*(f.elements.measure.value==='total'?i+1:1),+d.fill)).join('')
+   }
+   f.dataset.dirty='true'
+  }
   if(d.runs){
    btn.form.elements.runs.value=d.runs
    btn.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===btn))
@@ -146,6 +229,32 @@ app.onclick=async e=>{
 function wallet(d){
  return d.user.role==='operator'?`<section class="wallet"><span>Available to distribute</span><strong>${d.user.pts} PTS</strong>${d.players.length} players · ${d.players.reduce((n,p)=>n+Number(p.received),0)} PTS sent</section>`:''
 }
+function directory(users){
+ return `<section class="panel directory"><h2>Directory · ${users.length}</h2>
+ ${fieldPair(input('Search username or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
+ <small id="found"></small><div class="people">${users.map(p=>`<article data-person="${esc(p.username)}">
+ <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
+ <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · ${p.received} PTS allocated</small>
+ <small>Created by ${esc(p.creator||'Owner')}</small>
+ <div class="chips">${!p.suspended&&p.role!=='game_change'?chip('Send PTS','jump','/points'):''}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}${chip('Transfers','history',p.username)}</div></article>`).join('')}</div></section>`
+}
+function filterList(){
+ const val=name=>app.querySelector('[name="'+name+'"]')?.value.toLowerCase().trim()||''
+ const query=val('lookup'),scope=val('scope')
+ let count=0
+ const index=new Map((dashboard.players||[]).map(x=>[x.username,x]))
+ for(const el of app.querySelectorAll('[data-person]')){
+  const p=index.get(el.dataset.person)
+  el.hidden=!(p.username+' '+(p.creator||'')).toLowerCase().includes(query)||!(scope==='all'||scope===p.role||scope==='active'&&!p.suspended||scope==='paused'&&p.suspended||scope==='zero'&&!p.pts)
+  if(!el.hidden)count++
+ }
+ if(app.querySelector('#found'))app.querySelector('#found').textContent=count+' accounts shown'
+ app.querySelectorAll('.transfer-list tbody tr').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(val('findTransfer')))
+ for(const f of app.querySelectorAll('[data-endpoint="/catalog"]')){
+  const id=f.elements.id.defaultValue,enabled=f.elements.enabled.checked
+  if(id)f.hidden=!(id+' '+f.elements.name.value).toLowerCase().includes(val('findGame'))||val('availability')==='on'&&!enabled||val('availability')==='off'&&enabled
+ }
+}
 function paint(){
  logout.hidden=false
  const d=dashboard,owner=d.user.role==='admin',manager=d.user.role==='game_change'
@@ -158,18 +267,17 @@ function paint(){
   const users=d.players.filter(p=>p.role!=='admin')
   const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
   const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<h1>Accounts</h1>${wallet(d)}<div class="forms">
-  ${form('Create account','/account',role+input('Username','username')+input('Password · 10+ characters','password','password'),'Create')}
-  ${active.length?form(owner?'Grant virtual points':'Send PTS','/points',chooseUser(active)+input('Virtual PTS','amount','number'),'Send PTS'):''}
+  content=`<h1>Accounts</h1>${wallet(d)}<div class="chips shortcuts">${chip('＋ New account','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Transfers','focus','findTransfer')}</div>${directory(users)}<div class="forms">
+  ${form('Create account','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
+  ${active.length?form(owner?'Grant virtual points':'Send PTS','/points',chooseUser(active)+input('Virtual PTS','amount','number')+'<div class="chips">'+[50,100,250,500].map(n=>chip(n,'grant',n)).join('')+'</div>','Send PTS'):''}
   ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
-  <section class="panel"><h2>Directory</h2>${table(['Username','Role','Balance','Allocated','Status','Created by'],users.map(p=>[p.username,roleLabel(p.role),p.pts,p.received,p.suspended?'Suspended':'Active',p.creator]))}</section>
-  <section class="panel"><h2>Recent transfers</h2>${table(['Time','From','To','PTS'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount]))}</section>`
+  <section class="panel transfer-list"><h2>Recent transfers</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','From','To','PTS'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount]))}</section>`
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
   const templates=[...new Set(d.games.map(g=>g.template))].map(k=>[k,d.games.find(x=>x.id===k)?.name||k])
-  const fields=g=>input('Game ID','id','text',g.id)+select('Template','template',templates,g.template)+input('Display name','name','text',g.name)+input('Homepage position','position','number',g.position)+check('Enabled','enabled',g.enabled)+input('Available from','starts','datetime-local',localDate(g.starts),true)+input('Available until','ends','datetime-local',localDate(g.ends),true)+input('Round duration (seconds)','duration','number',g.duration_seconds||'',true)+`<input name="art" type="hidden" value="${attr(g.art||'')}">`+image('Thumbnail')
-  content=`<h1>Games</h1><div class="forms">${form('Create from template','/catalog',fields({position:d.games.length,enabled:true}),'Create')}${d.games.map(g=>form(g.name,'/catalog',fields(g))).join('')}</div>`
+  const fields=g=>input('Game ID','id','text',g.id)+select('Template','template',templates,g.template)+input('Display name','name','text',g.name)+input('Homepage position','position','number',g.position)+check('Enabled','enabled',g.enabled)+input('Available from','starts','datetime-local',localDate(g.starts),true)+input('Available until','ends','datetime-local',localDate(g.ends),true)+input('Round duration (seconds)','duration','number',g.duration_seconds||'',true)+`<input name="art" type="hidden" value="${attr(g.art||'')}">`+image('Thumbnail')+(g.id?chip('Duplicate as draft','duplicate',g.id):'')
+  content=`<h1>Games</h1>${fieldPair(input('Search title or ID','findGame','search','',true),select('Availability','availability',[['all','All games'],['on','Enabled'],['off','Disabled']]))}<div class="forms">${form('Create from template','/catalog',fields({position:d.games.length,enabled:true}),'Create')}${d.games.map(g=>form(g.name,'/catalog',fields(g))).join('')}</div>`
  }else if(tab==='lobby'&&owner){
   const banners=d.settings.banners||[]
   content=`<h1>Lobby settings</h1>${form('Announcements and carousel','/settings',check('Maintenance mode','maintenance',d.settings.maintenance)+input('Announcement','announcement','text',d.settings.announcement||'',true)+range(3).map(i=>{const b=banners[i]||{};return `<fieldset><legend>Banner ${i+1}</legend>${input('Title','title'+i,'text',b.title||'',true)}${input('Subtitle','subtitle'+i,'text',b.subtitle||'',true)}${select('Game','game'+i,d.games.map(g=>[g.id,g.name]),b.game)}<input name="art${i}" type="hidden" value="${attr(b.art||'')}"><label>Banner image<input type="file" name="banner${i}" accept="image/png,image/jpeg,image/webp"></label></fieldset>`}).join(''))}`
@@ -241,10 +349,16 @@ app.onsubmit=async e=>{
   }
   for(const key of ['amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
+  if(endpoint==='/challenge/batch'){
+   b.rows=batchRows(f)
+   if(!b.rows.length)throw Error('Add an over.')
+   if(!confirm('Innings '+b.innings+' · '+(b.measure==='total'?'Cumulative totals':'Single overs')+'\n'+b.rows.map(x=>'Over '+x.over+' · '+x.target+'+ runs').join('\n')+'\nPublish all?'))return
+  }
   if(endpoint==='/points'){
    if(!confirm('Send '+b.amount+' virtual PTS to '+b.username+'?'))return
    b.request=f.dataset.request||=request()
   }
+  if(['/account/reset','/account/status'].includes(endpoint)&&!confirm((endpoint==='/account/reset'?'Reset password for':b.status==='active'?'Reactivate':'Suspend')+' '+b.username+'?'))return
   if(endpoint==='/account/status')b.suspended=b.status==='suspended'
   if(endpoint==='/ball'){
    b.wicket=b.wicket==='on';b.caught=b.caught==='on'

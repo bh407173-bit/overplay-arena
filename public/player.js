@@ -175,10 +175,10 @@ function matchSummary(m){
  const [a,b]=m.scores
  if(a.ended)return `${esc(m[b.team])} need ${a.runs-b.runs+1} from ${m.overs*6-b.legal} balls`
  if(m.balls.length)return `${esc(m[a.team])} batting · Run rate ${a.legal?(a.runs*6/a.legal).toFixed(2):'—'}`
- return m.toss?esc(m[m.toss])+' won the toss and chose to '+m.decision:esc(date(m.starts))
+ return m.toss?esc(m[m.toss])+' won the toss and chose to '+m.decision:esc(new Date(m.starts).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))
 }
 function ballMark(b){
- return `<span class="delivery ${b.wicket?'out':[4,6].includes(b.runs)?'big':''}" title="${esc(b.commentary)}">${b.wicket?'W':b.total}${b.extra==='wide'?'wd':b.extra==='no-ball'?'nb':''}</span>`
+ return `<span class="ball-chip ${b.wicket?'out':[4,6].includes(b.runs)?'boundary':''}" title="${esc(b.commentary)}">${b.wicket?'W':b.total}${b.extra==='wide'?'wd':b.extra==='no-ball'?'nb':''}</span>`
 }
 function scoreboardCard(m){
  return `<div class="pitch">
@@ -193,6 +193,14 @@ function scoreboardCard(m){
 }
 function pickRow(m,q){
  const sides=q.teams?['home','away']:['no','yes']
+ const overlay=q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''
+ if(q.teams){
+  const summary=q.result?'Result · '+sideName(m,q.result):q.cutoff?'Closes '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Choose a team'
+  return `<div data-market="${q.kind}" class="team-lines"><div class="line-caption"><strong>${esc(summary)}</strong><span>Pick</span><span>Return</span></div>
+  ${sides.map(side=>`<div class="team-line"><strong>${esc(m[side])}${q.mine?.side===side?'<small class="my-pick">Your pick · '+q.mine.stake+' PTS</small>':''}</strong>
+  <div class="answers ${q.status}"><button type="button" data-predict="${q.id}" data-side="${side}" aria-label="Pick ${esc(m[side])}" aria-pressed="${q.mine?.side===side}" ${q.status==='open'?'':'disabled'}>${q.result===side?'Won':q.mine?.side===side?'Picked':'Select'}</button><span>2×</span>${overlay}</div></div>`).join('')}
+  ${q.note?'<small>'+esc(q.note)+'</small>':''}</div>`
+ }
  const label=({over:'Only '+q.over_no+' Over Runs',total:q.over_no+' Over Runs',fall:'Fall of Wicket '+q.ball_no+' Runs',odd:'Over '+q.over_no+' · Odd Runs',runs:q.batter+' Runs',fours:q.batter+' Boundaries',pair:'Partnership '+q.ball_no+' Boundaries',caught:'Caught Out',boundaries:'Over '+q.over_no+' Boundaries'})[q.kind]||q.title.replace(/^Innings [12] · /,'')
  const context=q.innings?`${m.toss||m.balls.length?esc(m[m.scores[q.innings-1].team].slice(0,3).toUpperCase())+' ':''}(${q.innings})`:''
  const open=q.status==='open'
@@ -201,22 +209,39 @@ function pickRow(m,q){
  <div class="question"><strong>${esc(label)} ${context}</strong>
  <small class="${q.status}" title="${esc(info)}">${open?q.kind==='total'?q.target+'+ runs by '+q.over_no+' overs':q.cutoff?'Until '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'':q.result?esc(info):''}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
- <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?q.target:q.target-1):esc(sideName(m,side))}<small>${q.target?(side==='yes'?'Yes · ≥':'No · ≤')+' '+(side==='yes'?q.target:q.target-1):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
+ <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?'≥ '+q.target:'≤ '+(q.target-1)):esc(sideName(m,side))}<small>${q.target?(side==='yes'?'Yes':'No'):'2×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
 }
 function marketFeed(m){
- const types=['All',...new Set(m.challenges.map(q=>groups[q.kind])),'Commentary']
+ const types=['All',...['Sessions','W/P Market','Odd/Even','Extra Market','Ball by ball','Match winner','Toss'].filter(t=>m.challenges.some(q=>groups[q.kind]===t)),'Commentary']
  if(!types.includes(feedTab))feedTab='All'
  const tabs=types.filter(x=>x!=='Commentary').map(x=>button(x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
  const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
  const shelves=types.slice(1,-1).filter(x=>feedTab==='All'||feedTab===x).map(group=>{
-  const rows=m.challenges.filter(q=>groups[q.kind]===group)
-  return `<section class="market"><h2>${group}<small>${rows[0].teams?'Choose team':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
+  const rows=m.challenges.filter(q=>groups[q.kind]===group).sort((a,b)=>a.innings-b.innings||a.over_no-b.over_no||a.ball_no-b.ball_no||a.target-b.target)
+  return `<section class="market"><h2>${group}<small>${rows[0].teams?'1–100 PTS':'No / Yes'}</small></h2>${rows.map(q=>pickRow(m,q)).join('')}</section>`
  }).join('')
  return `<div id="market-feed"><div class="market-switch">${button('Fancy Market','data-feed="All" aria-pressed="'+(feedTab!=='Commentary')+'"')}${button('Commentary','data-feed="Commentary" aria-pressed="'+(feedTab==='Commentary')+'"')}</div><nav class="market-tabs" aria-label="Cricket markets">${tabs}</nav>
  ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:shelves}</div>`
 }
+function scoreDetails(m){
+ if(!m.balls.length)return ''
+ const overs=new Map(),batters=new Map()
+ for(const b of m.balls){
+  const id=b.innings+' · '+b.over
+  if(!overs.has(id))overs.set(id,[])
+  overs.get(id).push(b)
+  if(!b.batter||b.extra==='wide')continue
+  const name=b.batter+' ('+b.innings+')'
+  const row=batters.get(name)||[0,0,0,0]
+  row[0]+=b.runs;row[1]++;row[2]+=Number(b.runs===4);row[3]+=Number(b.runs===6)
+  batters.set(name,row)
+ }
+ return `<details class="score-details"><summary>Scorecard & overs</summary>
+ ${batters.size?`<table><thead><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr></thead><tbody>${[...batters].map(([name,v])=>`<tr><td>${esc(name)}</td>${v.map(x=>'<td>'+x+'</td>').join('')}<td>${(100*v[0]/v[1]).toFixed(1)}</td></tr>`).join('')}</tbody></table>`:''}
+ ${[...overs.values()].reverse().map(list=>`<div class="over-line"><b>Inn ${list[0].innings} · Ov ${list[0].over}</b><div>${list.map(ballMark).join('')}</div><strong>${list.reduce((n,x)=>n+x.total,0)} runs</strong></div>`).join('')}</details>`
+}
 function matchCard(m){
- return `<div class="cricket-layout"><div>${scoreboardCard(m)}
+ return `<div class="cricket-layout"><div>${scoreboardCard(m)}${scoreDetails(m)}
  <details class="pick-help"><summary>How to play · 1–100 PTS per pick</summary>
  <p>Choose a team or Yes / No. A correct answer returns twice your entry including the original PTS. Switching before close is free.</p>
  <p>8+ includes 8. Single overs count only that over. Sessions start at ball one of the innings. Both include extras and close on the first delivery of their interval or an earlier cutoff.</p>
@@ -305,8 +330,10 @@ async function render(){
   markup=home(allGames)
  }
  if(version!==page)return
+ const scoreOpen=main.querySelector('.score-details')?.open
  const helpOpen=document.querySelector('.pick-help')?.open
  main.innerHTML=markup
+ if(scoreOpen&&main.querySelector('.score-details'))main.querySelector('.score-details').open=true
  if(helpOpen&&main.querySelector('.pick-help'))main.querySelector('.pick-help').open=true
  const activeTab=main.querySelector('.market-tabs [aria-pressed=true]')
  if(activeTab)activeTab.parentNode.scrollLeft=activeTab.offsetLeft-activeTab.parentNode.offsetLeft-30

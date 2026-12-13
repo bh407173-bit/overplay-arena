@@ -43,3 +43,9 @@ Use Accounts to create a sub-admin. Grant virtual points to that username. Sub-a
 The former studio URL redirects to Teen Patti. Recorded footage accompanies a twelve-card animation. The server deals and scores each hand. Reduced motion skips the sequence.
 
 Source footage: https://www.pexels.com/video/a-dealer-shuffling-cards-7608623/ (Pavel Danilyuk); confirm license before publishing.
+
+## Match and account shortcuts
+
+In Cricket, select a fixture and open Publish multiple overs below the single-question form. Each over only measures runs in that over. Total by over includes all runs from the start of that innings. Fill creates editable rows, and Review & publish asks for confirmation. If any question conflicts or has closed, the database rolls back the full batch. Copy target preloads the next over without submitting. Stop all predictions is scoped to the selected match.
+
+In Accounts, Find user searches usernames and creators. Select a player action to prefill its form. The CSV export includes visible rows among the latest 200 transfers. Sub-admins still see only their own players and transfers. In Games, search by title or ID, filter by enabled status, or duplicate a configuration. A duplicate starts disabled and must be saved explicitly.

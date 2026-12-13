@@ -147,7 +147,16 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   await audit(c,u,'cricket.create',{id,home,away,starts,overs:b.overs})
   return {id}
  })
- write('/challenge',async(c,b,u,m)=>{
+ write('/challenge',createChallenge)
+ write('/challenge/batch',async(c,b,u,m)=>{
+  if(!Array.isArray(b.rows)||!b.rows.length||b.rows.length>50)fail('Enter 1–50 targets.')
+  for(const row of b.rows){
+   if(!['over','total'].includes(row?.kind)||!Number.isInteger(row.over)||row.over<1||row.over>m.overs||!Number.isInteger(row.target)||row.target<1||row.target>5000)fail('Check over and run limits.')
+   await createChallenge(c,{kind:row.kind,innings:b.innings,over:row.over,target:row.target,cutoff:b.cutoff},u,m)
+  }
+  return {count:b.rows.length}
+ })
+ async function createChallenge(c,b,u,m){
   const {kind}=b
   const global=kind==='toss'||kind==='tie'
   if(!global&&!['over','total','odd','boundaries','ball','fall','runs','fours','pair','caught'].includes(kind))fail('Invalid challenge type.')
@@ -163,7 +172,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   if(!created)fail('That question already exists.',409)
   await audit(c,u,'cricket.challenge',q)
   return created
- })
+ }
  // Serialize all changes on the match, then lock affected players in ID order.
  // A correction either adjusts all affected balances or rolls back the whole edit.
  async function settle(c,u,m,reason=null){

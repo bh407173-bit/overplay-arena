@@ -26,9 +26,9 @@
 .pitch-status{color:#ffdf90;border-top:1px solid #c6fff027;padding-top:9px;margin-top:7px;font-weight:650;font-size:13px;overflow-wrap:anywhere}
 .strip{gap:5px;margin-top:11px;flex-wrap:wrap}
 .strip small{margin-right:3px;color:#d4f2eb}
-.delivery{width:29px;height:29px;display:inline-grid;place-items:center;font-size:12px;border-radius:50%;background:#e5f0f0;color:#16363a;font-weight:750;animation:delivery .28s ease both}
-.delivery.big{background:#68e4bc;color:#0c392e}
-.delivery.out{background:#bd3550;color:#fff}
+.ball-chip{width:29px;height:29px;display:inline-grid;place-items:center;font-size:12px;border-radius:50%;background:#e5f0f0;color:#16363a;font-weight:750;animation:delivery .28s ease both}
+.ball-chip.boundary{background:#68e4bc;color:#0c392e}
+.ball-chip.out{background:#bd3550;color:#fff}
 @keyframes delivery{from{transform:scale(.8);opacity:.2}}
 .pick-help{padding:10px 12px;background:#fff;border:1px solid var(--edge);border-radius:7px;font-size:13px;line-height:1.5;margin-top:9px}
 .pick-help summary{cursor:pointer;color:#12615b;font-weight:680}
@@ -71,7 +71,7 @@
  .market-row{padding:10px 14px}
  .market-row strong{font-size:16px}
 }
-@media(prefers-reduced-motion:reduce){.delivery{animation:none}}
+@media(prefers-reduced-motion:reduce){.ball-chip{animation:none}}
 
 .arena-exchange #login{border:0;border-radius:20px;box-shadow:0 24px 100px #001d25aa;overflow:auto}
 #login form{border:0;padding:24px}
@@ -233,3 +233,36 @@
 .cricket-layout .pitch-side strong{font-size:17px}
 .cricket-layout .pitch-status{font-size:14px;line-height:1.4}
 .cricket-layout .pitch-side b{font-size:21px;letter-spacing:0}
+
+.team-line,.line-caption{display:grid;align-items:center;grid-template-columns:60% 20% 20%;padding:2px 3px 2px 11px;min-height:52px;border-bottom:1px solid #e8e6e7}
+.team-line>strong{font-size:15px;overflow-wrap:anywhere;padding-right:7px}
+.team-line .answers{grid-column:2/4}
+.team-line .answers span,.line-caption span{text-align:center;display:grid;place-content:center}
+.team-line .answers span{background:#f9ccd6;color:#302127;font-size:15px;font-weight:600;border-radius:3px}
+.arena-exchange .team-line .answers button[data-side]{background:#a8d9fe;color:#152a3a;font-size:14px;min-height:48px}
+.team-line .my-pick{display:block;color:#166451;font-size:12px}
+.line-caption{background:#efedef;font-size:12px;color:#423942;min-height:28px}
+.line-caption span{text-transform:uppercase;font-weight:650;letter-spacing:.025em}
+.cricket-layout .market h2{border-radius:4px;background:#102426;padding-inline:12px;letter-spacing:0}
+.cricket-layout .market-row{grid-template-columns:minmax(0,1fr) 40%;padding:2px 3px 2px 0;gap:0}
+.cricket-layout .question{padding:0 9px 0 12px}
+.cricket-layout .market-row .answers button{font-weight:500;font-size:16px}
+.cricket-layout .market-row .answers small{font-size:12px}
+.score-details{background:white;border-radius:6px;overflow:hidden;margin-top:5px}
+.score-details summary{padding:10px 12px;color:white;background:#123438;font-size:14px;font-weight:650;cursor:pointer}
+.score-details table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.score-details :is(th,td){padding:8px 5px;text-align:right;border-bottom:1px solid #dedfe1}
+.score-details :is(th,td):first-child{text-align:left;overflow-wrap:anywhere}
+.score-details th{background:#e3efeb}
+.over-line{display:flex;align-items:center;gap:6px;font-size:12px;padding:8px;border-bottom:1px solid #e6e7eb}
+.over-line div{flex:1;display:flex;flex-wrap:wrap;gap:3px}
+.over-line .ball-chip{width:23px;height:23px;font-size:11px}
+.cricket-layout .pitch{background:linear-gradient(120deg,#102423,#17594a);border-radius:6px}
+.cricket-layout .pitch-side{border-bottom:1px solid #ffffff1c;padding:5px 0}
+.cricket-layout .pitch-status{border:0;margin:0}
+.arena-exchange main:has(.cricket-title) .cricket-title{border-radius:0;padding:11px 13px;margin:0}
+.arena-exchange .cricket-title h1{font-size:21px;letter-spacing:-.45px;margin:0 0 4px}
+.cricket-title div>small{display:none}
+.match-rail{padding:9px;scrollbar-width:none}
+.match-rail a{scroll-snap-align:center}
+@media(max-width:600px){.cricket-layout>div:first-child{padding:0}.cricket-layout .pitch{border-radius:0}.cricket-layout .market-tabs button{font-size:13px}.cricket-layout .question strong{font-weight:400}}
