@@ -267,3 +267,41 @@ body #admin .stats .panel strong{color:#fff;font-size:28px;font-weight:750}
  #admin .studio-controls select{font-size:13px}
  #admin .feed-control button{max-width:44%}
 }
+
+body:has(#admin){background:#101925;--edge:#324354;--panel:#182638}
+body #admin :is(.panel,.admin-nav,.section-intro,.desk-match,.wallet,.people article,.person-row){background:#182638;border-color:#34465a}
+body #admin .section-intro,body #admin .admin-actions a{border-left-color:#61bfed}
+body #admin .admin-nav a[aria-current],body #admin .gold,body #admin .shortcuts button:first-child,body #admin .chips [aria-pressed=true]{background:#1764bf;border-color:#3787da;color:white}
+body #admin .gold:hover,body #admin .admin-nav a:hover{background:#124c95}
+body #admin :is(.person-row b,.stats strong,.section-intro span,.role-help b){color:#92d6ff}
+body #admin :is(.muted,small,.section-intro p){color:#c7d5e4}
+body #admin .easy-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:10px;margin:14px 0}
+body #admin .easy-links a{display:grid;gap:6px;padding:16px 18px;background:#165eae;border:1px solid #3581d1;color:white;font-size:18px;font-weight:700;border-radius:12px}
+body #admin .easy-links a+a{background:#106459;border-color:#278e80}
+body #admin .easy-links a[href="#cricket"]{background:#334969;border-color:#516e97}
+body #admin .easy-links small{font-size:14px;color:white;font-weight:500}
+body #admin .wallet{display:grid;gap:5px;padding:16px;border:1px solid #437b86;border-radius:12px}
+body #admin .wallet strong{font-size:26px;color:#78ecd3}
+body #admin .people article{min-width:0;align-self:start;padding:14px}
+body #admin .people .person-row{background:none;flex-wrap:wrap;gap:6px;font-size:17px;border:none;padding:0}
+body #admin .people .give{margin:12px 0}
+body #admin .give summary{padding:12px;border-radius:9px;background:#007560;text-align:center;font-size:16px;cursor:pointer;color:#fff}
+body #admin .give form.panel{margin:8px 0 0;padding:12px;background:#101925}
+body #admin .give .chips button{min-height:40px;flex:1;background:#253c55;color:white;border-color:#446583;padding:6px}
+body #admin .give output{display:block;font-size:15px;font-weight:bold;color:#98f6d9;margin:10px 0}
+body #admin .person-info{margin:8px 0;overflow-wrap:anywhere}
+body #admin .person-info summary{font-size:13px;color:#bbd3e8}
+body #admin .shortcuts button{min-height:42px}
+body #admin .directory .chips{flex-wrap:wrap}
+body #admin .people .chips button{font-size:13px;min-height:38px}
+body #admin .admin-nav a{min-height:40px}
+body #admin .people{max-height:none;overflow:visible}
+body #admin .give,body #admin form{scroll-margin-top:90px}
+@media(max-width:959px){body #admin .admin-nav{position:static}}
+body #admin .directory input,body #admin .forms input,body #admin .give input{font-size:16px}
+@media(max-width:540px){body #admin .people{grid-template-columns:minmax(0,1fr)}body #admin .directory{padding:12px}}
+body #admin .over-tools{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0}
+body #admin .over-tools button,body #admin .schedule>summary{font-size:16px;background:#165eae;color:white;border:1px solid #3987d9;border-radius:10px;padding:14px 8px;text-align:center;cursor:pointer;font-weight:bold}
+body #admin .schedule>summary{background:#007560;border-color:#218f80}
+body #admin .over-tip{color:#b7e9ff;background:#102138;padding:12px;border-left:3px solid #5dbde7;line-height:1.5}
+@media(max-width:600px){body #admin .over-tools{grid-template-columns:1fr 1fr}}

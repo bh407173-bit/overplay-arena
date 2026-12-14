@@ -131,7 +131,7 @@ function appFor(surface,port){
    try{
     const result=await db(async c=>{
      const cookie=(req.headers.cookie||'').split(/;\s*/).find(i=>i.startsWith(cookieName+'='))?.split('=')[1]
-     const user=cookie? await one(c,'SELECT p.id,p.username,p.role,p.pts,p.avatar FROM players p JOIN sessions s ON s.player=p.id WHERE s.token=$1 AND s.surface=$2 AND s.expires>now() AND NOT p.suspended',[digest(cookie),surface]):null
+     const user=cookie? await one(c,'SELECT p.id,p.username,p.role,p.pts,p.avatar,p.managed_pts FROM players p JOIN sessions s ON s.player=p.id WHERE s.token=$1 AND s.surface=$2 AND s.expires>now() AND NOT p.suspended',[digest(cookie),surface]):null
      if(user&&(surface==='player')!==(user.role==='player'))fail('Access denied.',403)
      if(user)await c.query("UPDATE sessions SET last_seen=now() WHERE token=$1 AND (last_seen IS NULL OR last_seen<now()-interval '30 seconds')",[digest(cookie)])
      if(role&&!user)fail('Sign in to continue.',401)
@@ -187,6 +187,7 @@ function appFor(surface,port){
  if(surface==='player'){
   route('post','/register',()=>fail('Only authorized staff can create player accounts.',403))
   route('post','/refill',async(c,q,r,u)=>transaction(c,async()=>{
+   if(u.managed_pts)fail('Ask your admin for practice points.',403)
    const row=await one(c,'SELECT pts FROM players WHERE id=$1 FOR UPDATE',[u.id])
    if(row.pts>=100)fail('Refill available below 100 PTS.',409)
    await change(c,randomUUID(),u.id,1000-row.pts,'Practice refill')
@@ -364,6 +365,29 @@ function appFor(surface,port){
    await audit(c,u,'demo.reset',{})
    await publish(c,'demo-reset')
   }),'admin')
+  route('post','/allocate',async(c,q,r,u)=>transaction(c,async()=>{
+   const id=uuid(q.body.request),to=uuid(q.body.recipient),amount=q.body.amount
+   if(!Number.isSafeInteger(amount)||amount<1||amount>1000000)fail('Enter 1 to 1,000,000 whole PTS.')
+   const from=await one(c,'SELECT id,role,pts,username FROM players WHERE id=$1 AND NOT suspended FOR UPDATE',[u.id])
+   if(!from||!['admin','operator'].includes(from.role))fail('Access denied.',403)
+   const issue=from.role==='admin'
+   const target=await one(c,"SELECT id,username,pts FROM players WHERE id=$1 AND NOT suspended AND (($2 AND role IN ('operator','player')) OR (role='player' AND creator=$3)) FOR UPDATE",[to,issue,u.id])
+   if(!target)fail('Choose an active account under your control.',403)
+   const prior=await one(c,'SELECT sender,recipient,amount FROM allocations WHERE id=$1',[id])
+   if(prior){
+    if(prior.sender!==u.id||prior.recipient!==target.id||prior.amount!==amount)fail('Request already used.',409)
+    return {duplicate:true}
+   }
+   if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request already used.',409)
+   if(!issue&&from.pts<amount)fail('Balance kam hai. Owner se PTS maangein.',409)
+   if(target.pts+amount>1000000000)fail('Balance limit reached.',409)
+   if(!issue)await change(c,randomUUID(),u.id,-amount,'Practice PTS to '+target.username)
+   await change(c,id,target.id,amount,'Practice PTS from '+from.username)
+   await c.query('INSERT INTO allocations(id,sender,recipient,amount) VALUES($1,$2,$3,$4)',[id,u.id,target.id,amount])
+   await audit(c,u,issue?'points.issue':'points.allocate',{id,recipient:target.username,amount})
+   await publish(c,'points')
+   return {duplicate:false}
+  }),true)
   async function accounts(c,u){
    const args=[u.role==='admin',u.id]
    const players=(await c.query(`SELECT p.id,p.username,p.role,p.pts,p.suspended,o.username AS creator,
@@ -413,8 +437,8 @@ function appFor(surface,port){
    const name=username(q.body.username)
    const created=await one(c,'INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),name,await bcrypt.hash(password(q.body.password),12),role])
    if(!created)fail('Username already exists.',409)
-   await c.query('UPDATE players SET creator=$1 WHERE id=$2',[u.id,created.id])
-   if(role==='player')await change(c,randomUUID(),created.id,1000,'Practice starter points')
+   await c.query('UPDATE players SET creator=$1,managed_pts=$3 WHERE id=$2',[u.id,created.id,u.role==='operator'])
+   if(role==='player'&&u.role==='admin')await change(c,randomUUID(),created.id,1000,'Practice starter points')
    await audit(c,u,'account.create',{name,role})
   }),true)
   for(const path of ['/account/status','/account/reset'])route('post',path,async(c,q,r,u)=>transaction(c,async()=>{

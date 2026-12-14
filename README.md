@@ -1,6 +1,6 @@
 # OverPlay Arena
 
-A free practice platform with 40 games, a cricket scoring desk and two separate web services. PTS are simulated scores. They cannot be purchased, transferred, redeemed or withdrawn. There is no payment integration.
+A free practice platform with 40 games, a cricket scoring desk and two separate web services. PTS are simulated scores. They cannot be purchased, sent between players, redeemed or withdrawn. There is no payment integration.
 
 ## Quick start
 
@@ -10,7 +10,15 @@ Run `node --env-file=.env server.cjs` for both services on localhost ports 3000 
 
 ## Play
 
-Visitors can browse, search, select studios and see scripted previews. Play or confirm a practice pick to begin a temporary 100 PTS session. No login is required. To save personal progress, use Profile → Use my player account with credentials issued by authorized staff. Its temporary server token exists only in the page. Refresh clears access. Demo games are isolated from account games and expire after 30 minutes or a service restart. A signed-in account keeps progress across devices. Public registration is disabled. Staff-created player accounts receive 1,000 starter PTS. Existing account balances remain unchanged. Below 100 PTS the player can refill to 1,000 from Points. Administrators cannot transfer points, deduct points or overwrite individual round results.
+Visitors can browse, search, select studios and see scripted previews. Play or confirm a practice pick to begin a temporary 100 PTS session. No login is required. To save personal progress, use Profile → Use my player account with credentials issued by authorized staff. Its temporary server token exists only in the page. Refresh clears access. Demo games are isolated from account games and expire after 30 minutes or a service restart. A signed-in account keeps progress across devices. Public registration is disabled. Owner-created players receive 1,000 starter PTS and can refill below 100 PTS. Existing accounts keep their balances and refill rules. New players created by a sub-admin start at zero and need practice PTS from their creator or the owner.
+
+## Admin practice points
+
+1. Owner opens Admins or Players and chooses PTS dein under the recipient. The owner issues free practice PTS directly. This does not debit the owner.
+2. The operator opens Players, creates a player and chooses PTS dein. Check the recipient and amount, then confirm. The amount comes out of the operator's balance. Only their own active players qualify.
+3. Open PTS history for the latest 200 adjustments visible to your role. Game Change cannot issue PTS.
+
+The startup migration adds players.managed_pts with a false default. Allocations use the existing ledger, allocations and activity tables. The server locks sender and recipient and checks request IDs within one transaction. Cricket desk supports one-over and cumulative run targets, toss and bulk scheduling.
 
 The server supplies random draws using Node crypto and validates moves. The timed simulator is at #game/aviator-spribe. The separate Flight Challenge retains step-by-step climbing. In the timed simulator, entry is 100–10,000 PTS. The server generates a 32-byte hex seed and sends its SHA-256 commitment. The three-second waiting interval precedes launch. Duration is 1800 + floor(first unsigned 32 seed bits × 16000 / 2^32) milliseconds. Collect is valid from launch inclusive to deadline exclusive using server processing time. The multiplier in hundredths is floor(100 × exp(elapsed_ms / 6000)). Network delay counts. Payout is truncated to whole points. The seed and duration are released after settlement. A sweep finalizes abandoned registered flights. This commitment lets a user check consistency, not the statistical independence of an operator. No admin API controls the draw.
 

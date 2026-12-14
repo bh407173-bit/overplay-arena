@@ -37,15 +37,15 @@ const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="$
 const roleLabel=r=>({admin:'Owner',operator:'Sub-admin',game_change:'Game Change',player:'Player'})[r]
 const menu={over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
 function schedule(){
- return form('Schedule a match','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
-  fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Overs per innings','overs','number',20))+
+ return form('Match details','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
+  fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Har innings mein kitne over?','overs','number',20))+
   input('Start · '+Intl.DateTimeFormat().resolvedOptions().timeZone,'starts','datetime-local')+
   fieldPair(input('Tournament or league','competition','text','',true),input('Venue','venue','text','',true))+
   check('Automated practice feed · 25s per delivery','simulation',false)+
   '<small>Automated play locks the toss and scoring controls. A practice XI is assigned if the team sheet is blank.</small>'+
   '<details><summary>Playing XI · 11 comma-separated names</summary>'+input('Home XI','homeXI','text','',true)+input('Away XI','awayXI','text','',true)+'</details>'+
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
-  '<small>Match winner opens automatically until the scheduled start.</small>','Create match')
+  '<small>Match winner opens automatically until the scheduled start.</small>','Match banayein')
 }
 function rateControl(rate=20,q=null){
  return `<div class="ratebox"><div class="ratehead"><b>Return multiplier</b><output>100 → ${rate*10} PTS</output></div>
@@ -80,7 +80,8 @@ function maker(m){
   '<div class="preview" id="question"></div>'+rateControl()+
   input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
   `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entry range · 100–10,000 PTS.</small>`
- return form('Create a challenge','/challenge',fields,'Publish challenge')
+ const tip=kind==='over'?'Sirf chune hue over ke runs gine jayenge. Jaise 3rd over mein 8 ya zyada.':kind==='total'?'Pehle over se chune hue over tak sab runs gine jayenge. Jaise 10 overs mein 80 ya zyada.':''
+ return form('Naya challenge','/challenge',(tip?'<p class="over-tip">'+tip+'</p>':'')+fields,'Publish challenge')
 }
 function preview(){
  const q=document.getElementById('question')
@@ -88,7 +89,7 @@ function preview(){
  const {innings:i,over:n,target:t,ball:b}=Object.fromEntries(new FormData(q.closest('form')))
  q.textContent=(i?'Innings '+i+'  ·  ':'')+({
   runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
-  over:`Over ${n} only • ${t}+ runs?`,total:`${t}+ runs by the end of over ${n}?`,toss:'Who will win the toss?',
+  over:`Sirf over ${n} mein ${t}+ runs?`,total:`${n} overs tak kul ${t}+ runs?`,toss:'Who will win the toss?',
   tie:'Will the scores finish level?',odd:`An odd total in over ${n}?`,ball:`Over ${n}, ball ${b} • ${t}+ runs?`,
   boundaries:`Over ${n} • ${t}+ boundaries?`,fall:`${t}+ runs at wicket ${b}?`
  })[kind]
@@ -141,19 +142,24 @@ function desk(){
  selectedMatch=m?.id
  return `<div class="desk-header"><h1>Cricket desk</h1>${chip('Refresh','reload','1')}</div>
  <div id="fresh" hidden>Scores or questions changed. Refresh before saving.</div>
- <details class="panel schedule" ${!m?'open':''}><summary>＋ Schedule a match</summary>${schedule()}</details>
- ${!m?'':`<div class="desk-match">${select('Fixture','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
+ <details class="panel schedule" ${!m?'open':''}><summary>＋ Naya match banayein</summary>${schedule()}</details>
+ ${!m?'':`<div class="desk-match">${select('Match chunein','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
   ${!m.winner?`<button class="gate" type="button" data-gate="${m.gate}" data-id="${m.id}">${m.stopped?'Stopped · Resume predictions':'Stop all predictions'}</button><small>Applies to this fixture. Scoring continues. Individually suspended markets stay paused.</small>`:''}
  <div class="feed-control"><div><b>${m.simulation?'Simulator':'Manual scoring'}</b><small>${esc(m.competition||'Practice')} · ${esc(m.venue||'Venue unspecified')}</small></div>${m.winner?'':chip(m.interrupted?'Resume match':'Interrupt match','interrupt',m.id)}</div>
  <div class="eyebrow">${m.interrupted?'Interrupted':esc(m.status)} · ${esc(m.format)} · ${m.overs} OVERS</div>
  ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
  <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
+ ${m.winner?'':`<div class="over-tools">${chip('Sirf ek over','quick','over')}${chip('Kul runs','quick','total')}${chip('Toss','quick','toss')}${chip('Kai overs','quick','batch')}</div>`}
  <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}</div>
  <div class="desk-columns">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
  if(['lookup','scope','findTransfer','findGame','availability'].includes(e.target.name))filterList()
  if(e.target.form)delete e.target.form.dataset.request
+ if(e.target.form?.dataset.endpoint==='/allocate'){
+  const n=Number(e.target.value),left=dashboard.user.pts-n
+  e.target.form.querySelector('output').textContent=!e.target.validity.valid?'':dashboard.user.role==='admin'?n+' practice PTS':left<0?'Balance kam hai':'Aapke paas bachenge '+left+' PTS'
+ }
  if(e.target.closest('form')?.dataset.endpoint==='/challenge')preview()
 }
 app.onchange=e=>{
@@ -197,6 +203,11 @@ app.onclick=async e=>{
   }
   if(d.focus)app.querySelector('[name="'+d.focus+'"]').focus()
   if(d.formlink)app.querySelector('[data-endpoint="/account"] [name=username]').focus()
+  if(d.grant){
+   const amount=btn.form.elements.amount
+   amount.value=d.grant
+   amount.dispatchEvent(new Event('input',{bubbles:true}))
+  }
   if(d.generate){
    const field=btn.form.elements.password
    field.value=crypto.randomUUID().replaceAll('-','').slice(0,18)
@@ -274,6 +285,18 @@ app.onclick=async e=>{
    btn.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===btn))
   }
   if(d.reload)await load()
+  if(d.quick){
+   deskTab='questions'
+   kind=d.quick==='batch'?'over':d.quick
+   paint()
+   const section=app.querySelector(d.quick==='batch'?'[data-endpoint="/challenge/batch"]':'[data-endpoint="/challenge"]')
+   if(section){
+    const fold=section.closest('details')
+    if(fold)fold.open=true
+    section.scrollIntoView({block:'start',behavior:'smooth'})
+   }
+   return
+  }
   if(d.desk){deskTab=d.desk;paint()}
   if(d.kind){kind=d.kind;btn.form.outerHTML=maker(matches.find(m=>m.id===selectedMatch));preview()}
   if(d.interrupt){
@@ -297,7 +320,15 @@ app.onclick=async e=>{
  }catch(err){toast(err.message)}
 }
 
-function wallet(d){return d.user.role==='operator'?'<p>Assigned players · '+d.players.length+'</p>':''}
+function wallet(d){
+ if(d.user.role!=='operator')return ''
+ return `<section class="wallet"><span>Aapke paas</span><strong>${d.user.pts.toLocaleString('en-IN')} PTS</strong><small>${d.players.length} players · Sirf practice ke liye</small></section>`
+}
+function givePoints(p){
+ if(p.suspended||!['player','operator'].includes(p.role))return ''
+ return `<details class="give"><summary>＋ PTS dein</summary>
+ ${form(p.username,'/allocate',hidden('recipient',p.id)+'<label>Kitne PTS dene hain?<input type="number" inputmode="numeric" min="1" max="1000000" name="amount" required></label><div class="chips">'+[100,500,1000,5000].map(n=>chip(n,'grant',n)).join('')+'</div><output aria-live="polite"></output>','Check karein →')}</details>`
+}
 let analyticsMetric='plays',selectedDay=6
 function cricketHealth(a){
  const c=a?.cricket
@@ -346,8 +377,9 @@ function directory(users){
  ${fieldPair(input('Search username, ID or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
  <small id="found"></small><div class="people">${users.map(p=>`<article data-person="${esc(p.username)}">
  <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
- <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · ${esc(p.id)}</small>
- <small>Created by ${esc(p.creator||'Owner')}</small>
+ <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · Mile ${Number(p.received).toLocaleString('en-IN')} PTS</small>
+ ${givePoints(p)}
+ <details class="person-info"><summary>Account details</summary><small>ID · ${esc(p.id)}<br>Created by ${esc(p.creator||'Owner')}</small></details>
  <div class="chips">${chip('View activity','person-id',p.id)}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}</div></article>`).join('')}</div><div class="chips">${chip('Previous','page','-1')}${chip('Next','page','1')}</div></section><section id="person-report" class="panel" hidden></section>`
 }
 function filterList(){
@@ -381,15 +413,15 @@ function paint(){
  let content=''
  if(tab==='accounts'||tab==='staff'){
   const staff=tab==='staff'
-  const role=staff?select('Staff access','role',[['operator','Sub-admin · Manage own players'],['game_change','Game Change · Manage games']])+`<p class="role-help"><b>Sub-admin</b> can manage their own players.<br><b>Game Change</b> manages game settings and cricket scoring. Individual results are read-only.</p>`:hidden('role','player')
+  const role=staff?select('Staff access','role',[['operator','Admin · Players aur PTS'],['game_change','Game Change · Manage games']])+`<p class="role-help">Admin apne players ko PTS de sakta hai. Game Change sirf games aur cricket sambhalta hai.</p>`:hidden('role','player')
   const users=d.players.filter(p=>staff?['operator','game_change'].includes(p.role):p.role==='player')
   const debit=users.filter(p=>p.role!=='game_change')
   const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
   const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Staff management':'User management'}</h1><p>${staff?'Create sub-admins and Game Change accounts. Manage staff access.':'Find a player, inspect activity or manage access.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Create admin':'＋ New player','formlink','/account')}${chip('Find user','focus','lookup')}${chip('Legacy records','focus','findTransfer')}</div>${directory(users)}<div class="forms">
-  ${form(staff?'Create staff account':'Create player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
+  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Admins':'Players'}</h1><p>${staff?'Admin banayein, phir uske naam ke neeche PTS dein.':owner?'Player ka naam khojein aur PTS dein.':'Player banayein, phir apne balance se PTS dein.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Admin banayein':'＋ Player banayein','formlink','/account')}${chip('Find user','focus','lookup')}${chip('PTS history','focus','findTransfer')}</div>${directory(users)}<div class="forms">
+  ${form(staff?'Naya admin':'Naya player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
   ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
-  <section class="panel transfer-list"><h2>Historical adjustments</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
+  <section class="panel transfer-list"><h2>PTS history · Kisne kisko diye</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
@@ -422,7 +454,7 @@ function paint(){
   if(owner)shortcuts.push(['Staff','Staff management','Create sub-admins and Game Change accounts'])
   if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players',owner?'Create players and review activity':'Set up a player account'])
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Inspect recent game sessions'])
-  content=`<div class="section-intro"><span>Operations / Dashboard</span><h1>Overview</h1></div>${wallet(d)}<p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
+  content=`<div class="section-intro"><span>Operations / Dashboard</span><h1>Overview</h1></div>${wallet(d)}<div class="easy-links">${owner?'<a href="#staff">＋ Admin banayein <small>Admin ko PTS dein →</small></a>':''}${manager?'':'<a href="#accounts">＋ Player banayein <small>Player ko PTS dein →</small></a>'}${owner||manager?'<a href="#cricket">Cricket desk <small>Match aur over banayein →</small></a>':''}</div><p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
   ${d.totals?`<div class="stats">${Object.entries({Players:d.totals.players,Rounds:d.totals.rounds,'Active · 5 min':d.analytics.live.active,'Sessions · 5 min':d.analytics.live.online}).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
   ${d.analytics?'<small class="health">● API responding &nbsp; · &nbsp; Database connected</small>':''}${cricketHealth(d.analytics)}${analytics(d)}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
@@ -436,7 +468,7 @@ function paint(){
    </form>
   </details>`
  }
- app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(x)}</a>`).join('')}</nav>${content}`
+ app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(({Staff:'Admins',Accounts:'Players',Dashboard:'Home'})[x]||x)}</a>`).join('')}</nav>${content}`
  app.querySelectorAll('.responsive-table').forEach(t=>{
   const field=document.createElement('input')
   field.type='search';field.placeholder='Search records';field.setAttribute('aria-label','Search records')
@@ -509,10 +541,26 @@ app.onsubmit=async e=>{
    for(let i=0;i<6;i++)if(b['title'+i])b.banners.push({title:b['title'+i],subtitle:b['subtitle'+i],game:b['game'+i],art:await upload(b['banner'+i])||b['art'+i]||null})
    for(const key of Object.keys(b))if(!['renderDefault','dealerProfile','brand','maintenance','announcement','banners'].includes(key))delete b[key]
   }
+  if(endpoint==='/allocate'){
+   const person=dashboard.players.find(p=>p.id===b.recipient)
+   if(!person||!Number.isSafeInteger(b.amount)||b.amount<1)throw Error('PTS check karein.')
+   if(dashboard.user.role==='operator'&&dashboard.user.pts<b.amount)throw Error('Balance kam hai.')
+   if(!confirm(person.username+' ko '+b.amount+' practice PTS dein?'))return
+   b.request=f.dataset.request ||= request()
+  }
   const response=await api(endpoint,b)
   if(endpoint==='/match'){selectedMatch=response.id;deskTab='questions';kind='over'}
   await load()
   if(endpoint==='/login')document.getElementById('toast').textContent=''
+  else if(endpoint==='/account'||endpoint==='/allocate'){
+   const name=b.username||dashboard.players.find(p=>p.id===b.recipient)?.username
+   const lookup=app.querySelector('[name=lookup]')
+   if(lookup&&name){
+    lookup.value=name;filterList()
+    app.querySelector('[data-person]:not([hidden])')?.scrollIntoView({block:'center'})
+   }
+   toast(endpoint==='/account'?name+' ka account ban gaya':response.duplicate?'Ye PTS pehle hi diye gaye hain':name+' ko '+b.amount+' PTS mil gaye')
+  }
   else toast('Saved.')
  }catch(err){error.textContent=err.message;if(err.status===401&&endpoint!=='/login')login()}
  finally{submit.disabled=false}
