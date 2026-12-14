@@ -150,39 +150,108 @@ function playBall(canvas,m){
  let sounded=false,frameTime=0
  const line=(x,y,u,v,w,color)=>{c.beginPath();c.strokeStyle=color;c.lineWidth=w;c.moveTo(x,y);c.lineTo(u,v);c.stroke()}
  const oval=(x,y,r,h,color)=>{c.beginPath();c.fillStyle=color;c.ellipse(x,y,r,h,0,0,Math.PI*2);c.fill()}
- function figure(x,y,z,shirt,action,phase){
-  c.save();c.translate(x,y);c.scale(z,z);c.lineCap='round'
-  oval(6,0,20,3,'#14210077')
-  const stride=action==='run'?Math.sin(phase*15)*10:0
-  for(const side of [-1,1]){
-   const foot=side*(9+stride)
-   const knee=foot*.54+3,ankle=-4-Math.max(0,stride*side)
-   line(0,-34,knee,-19,9,shirt);line(knee,-19,foot,ankle,8,shirt)
-   line(knee-2,-19,foot-2,ankle,action==='bat'?7:1.5,'#e0e8eb')
-   line(foot,ankle,foot+5,ankle+1,5,'white')
+ const clamp=v=>Math.max(0,Math.min(1,v))
+ const caught=!!(ball?.wicket&&ball.caught),direction=ball?.id%2?1:-1
+ // Pose the two chains at hip, knee and ankle, then shoulders, elbow and wrist.
+ // Coordinates are in an 83-unit standing frame with the heel on the origin.
+ function figure(x,y,z,role,time,number,side=1){
+  c.save();c.translate(x,y);c.scale(z*side,z);c.lineCap='round';c.lineJoin='round'
+  const bat=role==='bat',pace=role==='bowl',red=bat||role==='partner'
+  const reach=role==='catch'?clamp((time-.41)*3.5):0
+  const roll=pace?clamp((time-.64)/.28):0,follow=pace?clamp((time-.92)/.33):0
+  const sprint=pace?1-roll+Math.sin(follow*Math.PI)*.6:role==='run'||role==='catch'?Math.sin(clamp(time)*Math.PI):0
+  const stride=Math.sin(time*17)*sprint
+  const coil=bat?Math.sin(time*Math.PI):0,ready=pace||red?0:(1-sprint)*(1-reach)
+  const dark=red?'#6a0c29':'#061e54',bright=red?'#ff4952':'#2386e1',base=red?'#c61d36':'#095ab5'
+  const accent=red?'#ffe5a1':'#81e6ff',skin=number%2?'#b87248':'#915536'
+  const jersey=c.createLinearGradient(-12,0,13,0)
+  ;[dark,base,bright,base,dark].forEach((v,i)=>jersey.addColorStop(i/4,v))
+  function polygon(fill,...a){
+   c.beginPath();c.moveTo(a[0],a[1])
+   for(let i=2;i<a.length;i+=2)c.lineTo(a[i],a[i+1])
+   c.closePath();c.fillStyle=fill;c.fill()
   }
-  c.translate(0,-34)
-  c.rotate(action==='bat'?.24*Math.sin(phase*Math.PI):.08)
-  line(0,0,0,-22,19,shirt);line(-6,1,-6,-19,2,'#ffffff6e')
-  oval(0,-34,7,9,'#bc8156');oval(0,-39,9,6,shirt);line(-6,-37,10,-37,2,'#ffe1a7')
-  c.fillStyle='white';c.textAlign='center';c.font='bold 9px system-ui';c.fillText(action==='run'?'18':'07',0,-8)
-  if(action==='bat'){
-   line(5,-20,14,-8,6,shirt);line(-5,-18,14,-8,5,'#b37f5a')
-   c.translate(14,-8);c.rotate(.35-3.6*phase)
-   line(0,0,0,36,5,'#542917');line(0,12,0,39,9,'#ffdaa0');line(2,14,2,38,2,'#fff3c0')
+  oval(4,0,21,3.2,'#1825007e');oval(1,0,14,1.4,'#0719007a')
+  const hip=-37+ready*6+coil*4-Math.abs(stride)*2
+  for(const s of [-1,1]){
+   const gap=bat?12+time*3:pace?6+roll*6:8+ready*6
+   const ankle=s*gap+stride*10,sole=-3-Math.max(0,-s*stride)*14
+   const knee=s*gap*.78+stride*6+ready*3+coil*4+(s===1?1:-1)*3
+   const kn=(hip+sole)/2-2-Math.max(0,stride*s)*6
+   line(s*4,hip,knee,kn,9.8,dark);line(s*4,hip,knee,kn,7.8,base)
+   line(knee,kn,ankle,sole,8,dark);line(knee-1,kn,ankle-1,sole,5.6,base)
+   line(s*6,hip,knee+s*2.4,kn,1.25,accent)
+   if(red){
+    line(knee,kn,ankle,sole-1,8.4,'#8e9ba9');line(knee-1,kn-1,ankle-1,sole-1,6.4,'#f4f5eb')
+    for(const k of [.28,.62]){const l=k*ankle+(1-k)*knee,h=k*sole+(1-k)*kn;line(l-3,h,l+2,h,.9,'#a7bbcd')}
+   }
+   const toe=ankle+(s===1?5:-3)
+   line(ankle,sole+1,toe,sole+1.8,4.8,dark);line(ankle,sole,toe,sole+.9,4.1,'#f5f7f9')
+  }
+  c.translate(0,hip)
+  c.rotate(bat?.17-coil*.27:pace?-.07-.12*roll+.29*follow:.13*stride)
+  const neck=-26+ready*5
+  polygon(jersey,-8,2,-9,-11,-12,neck+4,-6,neck,6,neck,12,neck+4,9,-11,8,2)
+  polygon('#ffffff36',-11,neck+4,-6,neck,-2,neck+5,-7,-7)
+  line(7,0,9,neck+6,1.4,accent)
+  line(-7,1,7,1,1.7,dark)
+  c.fillStyle=accent;c.textAlign='center';c.font='900 9px system-ui'
+  c.fillText(String(number).padStart(2,'0'),0,neck+17)
+  line(0,neck+2,0,neck-3,7,skin)
+  line(-5,neck+1,0,neck+4,1.5,accent);line(0,neck+4,5,neck+1,1.5,accent)
+  oval(0,neck-6,5.8,7.3,skin)
+  oval(-4.7,neck-6,1.5,2,'#d9935a')
+  if(pace||role==='partner'){
+   oval(0,neck-9,6.2,6,'#181626');line(-3,neck-4,3,neck-4,2,'#271b23')
   }else{
-   const a=action==='run'?phase*5.2:.2
-   line(-6,-20,-11-22*Math.sin(a),-20+26*Math.cos(a),6,shirt)
-   line(7,-18,12+10*Math.sin(a),3,6,shirt)
+   oval(0,neck-11,6.8,5.5,bat?'#162039':base)
+   line(-5,neck-12,-1,neck-15,1.15,'#becce5')
+   line(-5,neck-9,9,neck-9,2,bat?'#273451':accent)
+   line(0,neck-7,3,neck-7,1.2,'#30242a')
+   if(bat){
+    line(-4,neck-9,-4,neck-4,3.5,'#1d2946')
+    for(const k of [-6,-3,0])line(-4,neck+k,8,neck+k,.85,'#aebdc9')
+    line(8,neck-6,8,neck,1,'#eaeaea')
+   }
+  }
+  for(const s of [-1,1]){
+   const shoulder=s*8
+   let ex=s*(12+ready*3),ey=neck+13,hx=s*(8+ready*9),hy=ey+11
+   if(bat){
+    ex=s*12+4;ey=neck+13-8*time
+    hx=10+9*coil;hy=-7-12*time+3*coil
+   }else if(pace&&s<0){
+    const twist=roll*Math.PI+follow*2.45
+    ex=-10-14*Math.sin(twist);ey=neck+12*Math.cos(twist)
+    hx=ex-8*Math.sin(twist);hy=ey+13*Math.cos(twist)
+   }else if(reach){
+    ex=s*14;ey-=reach*18;hx=s*(9-reach*7);hy-=reach*34
+   }else if(pace||sprint){
+    ex+=s*stride*4;ey+=s*stride*7
+    hx=ex-s*9;hy=ey+3+s*stride*12-(pace?12*(roll-follow):0)
+   }
+   line(shoulder,neck+5,ex,ey,6.8,dark);line(shoulder,neck+4,ex,ey,5.4,bright)
+   line(ex,ey,hx,hy,4.6,skin)
+   line(ex-1,ey,hx-1,hy,1.25,'#efb67b')
+   oval(hx,hy,red?4:3,3.3,red?'#f6f3e8':skin)
+  }
+  if(bat){
+   c.translate(10+9*coil,-7-12*time+3*coil)
+   c.rotate(1.14-3.62*time)
+   line(0,-4,0,16,3.8,'#15192a')
+   polygon('#e7ae68',0,8,-4,14,-4,36,4,36,4,14)
+   polygon('#ffebbc',0,10,-3,14,-3,35,1,35)
+   line(-2,17,2,17,3,base);line(-2,21,2,21,1.6,base)
   }
   c.restore()
  }
+
  function draw(now){
   if(!canvas.isConnected)return
   const t=ball?(motion?Math.min(4.3,(now-start)/1000):4.3):0
   if(!detail&&frameTime&&now-frameTime<30&&t<4.3){canvas.frame=requestAnimationFrame(draw);return}
   frameTime=now
-  const progress=Math.min(1,Math.max(0,t-1.7)),direction=ball?.id%2?1:-1
+  const progress=clamp(t-1.7)
   const zoom=ball?.runs>=4?1+.17*Math.sin(progress*Math.PI):1+.13*Math.sin(t*Math.PI/4.3)
   const pan=direction*progress*(zoom-1)*410
   c.save()
@@ -195,32 +264,46 @@ function playBall(canvas,m){
     oval(x,y,1.5,1.4,'rgba(236,252,255,'+Math.max(0,Math.sin(i*3+t*5))**8+')')
    }
   }
-  for(const [x,y,z] of [[271,218,.25],[185,257,.35],[603,231,.34],[756,287,.47],[671,336,.61],[288,317,.58],[557,200,.24],[367,249,.32],[449,209,.37]]){
-   const drift=Math.sin(Math.min(1,progress*.95)*Math.PI*.5)*(x<400?23:31)
-   figure(x+direction*drift,y+drift*.16,z,'#1556a2',progress>0?'run':'field',progress*1.2)
+  const phase=Math.min(t,1.25),swing=clamp((t-1.49)*2.4)
+  const keeper=[451,198,.36]
+  const outfield=[[123,260,.37],[246,222,.29],[292,318,.60],[639,325,.64],[747,279,.52],[666,214,.28],[565,247,.36],[364,238,.33],[518,204,.28],keeper]
+  const catchX=450+direction*258
+  for(const [i,[x,y,z]] of outfield.entries()){
+   const fetch=caught&&i===(direction===1?4:0)
+   const drift=ball?.runs===0||i===9?0:(x<400?23:31)
+   const ease=Math.sin(progress*Math.PI*.5)
+   figure(fetch?x+(catchX-x)*ease:x+direction*drift*ease,fetch?y+(264-y)*ease:y+drift*ease*.16,fetch?.49:z,fetch?'catch':progress>0&&drift?'run':'field',progress,11+3*i,direction)
   }
   for(const [y,h] of [[222,17],[353,28]]){
    for(let i=-1;i<=1;i++)line(450+i*4,y,450+i*4,y-h,2,'#faf8df')
    line(450-h*1.6,y-6,450+h*1.6,y-6,2,'#fff')
-   const fly=y===222&&ball?.wicket?Math.min(1,Math.max(0,(t-1.67)*2)):0
+   const fly=y===222&&ball?.wicket&&!caught?clamp((t-1.68)*2):0
    line(444+fly*48,y-h-fly*20,456+fly*48,y-h+fly*3,3,'#fff')
   }
-  const phase=Math.min(t/.97,1),swing=Math.max(0,Math.min(1,(t-1.45)*2.4))
-  figure(486,371-46*phase,.88,'#004e9b','run',phase)
-  figure(407,320,.73,'#c02032','field',0)
-  figure(438,225,.51,'#cf263d','bat',swing)
-  if(t>.92){
+  figure(490-6*phase,372-52*phase,.93-.047*phase,'bowl',phase,18)
+  figure(407,320,.73,'partner',0,7)
+  figure(438,225,.51,'bat',swing,24)
+  if(t>=.92){
    if(!sounded&&t>=1.68){sounded=true;stadiumAudio(ball.wicket||ball.runs>=4)}
-   const f=Math.min(1,(t-.92)/.76),p=Math.max(0,Math.min(1,(t-1.68)/1.08))
-   const dx=(ball?.id%2?1:-1)*(ball.wicket?64:ball.runs===0?25:ball.runs>=4?430:196)
-   const x=480-30*f+dx*p
-   const y=262-45*f+Math.sin(f*Math.PI)*29+((ball.runs===6?-130:47)*p)-Math.sin(p*Math.PI)*(ball.runs===6?130:ball.wicket?52:12)
-   line(x,y,x-(p?dx*.046:-4),y+(p?2:7),4,'#fffff091');oval(x,y,5,5,'#850c15');oval(x-1,y-1,3,3,'#fff')
+   const f=clamp((t-.92)/.76),p=clamp((t-1.68)/1.08),six=ball.runs===6
+   const travel=ball.wicket?(caught?258:8):ball.runs===0?25:six?421:ball.runs===4?515:196
+   const x=463-13*f+direction*travel*p
+   // The ball descends to the pitch, bounces, then follows a separate shot arc.
+   const surface=325-104*f
+   const bounce=f<.68?76*(1-(f/.68)**2):14*Math.sin((f-.68)*Math.PI/.42)
+   const end=caught?228:six?104:ball.wicket?220:264
+   const air=(six?125:caught?88:ball.wicket?0:9)*4*p*(1-p)
+   const y=p===0?surface-bounce:211+(end-211)*p-air+(six||caught?0:Math.sin(Math.PI*p*4)*(1-p)*6)
+   const r=caught&&p===1?2.1:4.3-1.9*f+p*1.5
+   if(!six&&!caught)oval(x,p?Math.max(y+3,221+43*p):surface,4,1.5,'#09190a70')
+   if(p<1)line(x,y,x-(p?direction*travel*.033:-1),y+(p?3:5),r,'#fffff0ac')
+   oval(x,y,r+.65,r+.65,'#541228');oval(x,y,r,r,'#fffbe7')
+   line(x-r*.6,y-r*.44,x+r*.6,y+r*.44,.7,'#e47978')
   }
   c.restore()
   if(ball){
    if(t>2.55){
-    const outcome=ball.wicket?'WICKET':ball.runs===6?'SIX':ball.runs===4?'FOUR':ball.extra==='wide'?'WIDE':ball.extra==='no-ball'?'NO BALL':ball.runs===0?'DOT BALL':ball.runs+' RUN'+(ball.runs>1?'S':'')
+    const outcome=caught?'CAUGHT':ball.wicket?'WICKET':ball.runs===6?'SIX':ball.runs===4?'FOUR':ball.extra==='wide'?'WIDE':ball.extra==='no-ball'?'NO BALL':ball.runs===0?'DOT BALL':ball.runs+' RUN'+(ball.runs>1?'S':'')
     c.save();c.translate(450,92);c.scale(1,Math.min(1,(t-2.55)*4))
     c.fillStyle=ball.wicket?'#b70731ee':'#0b202bec';c.fillRect(-149,-34,298,67)
     c.fillStyle='#ffdf97';c.font='900 36px system-ui';c.textAlign='center'

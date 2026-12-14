@@ -13,9 +13,13 @@ The old player repeated match information above the list. V5 uses compact fixtur
 - Two-browser checks covered memory moves, points, sign-in, history, session reload, network recovery, simulated match pause and resume, blocked predictions, scoring permissions and admin controls. Cricket coverage includes fixture search and saving, scorecard, both innings, lineups, commentary, replay, fullscreen, quality and offline recovery. Dashboard, charts, ledger search, dealer profiles and game settings were exercised.
 - Flight checks covered movement, graph, audio, collection, early and duplicate requests, partial expiry and paired positions. Dealer checks covered video time, progressive deal, reveal and wide mode. 10,000 Extreme draws produced 50,000 total winning seats with 515 entrant wins. The separate scripted lesson had two successes in ten steps.
 
-## Performance sample
+- A second cricket pass after refining the bowling action and catch animation passed both multi-browser match checks. The isolated test/replay.cjs supplied eight synthetic inputs to the renderer. It captured the release and drive, checked six outcome labels and verified that the bails stayed on for a catch and moved on a bowled wicket. These tests do not post game scores.
 
-Headless Chromium 156 on Linux, local service, 390 px viewport. One first-view sample took 944 ms with DOMContentLoaded at 358 ms, 27 resources and 1,197,495 transferred bytes. HD cricket changed in 100 sampled frames over 1,653 ms, flight in 99 over 1,659 ms. Both measured about 60 animation callbacks per second with 16.8 ms p95 frame intervals. These short measurements describe the test machine only. The 60 Hz dealer interface plays 24 fps video. Browser checks confirmed 540, 720 and 1080 pixel source widths. Only the procedural stadium has a 3840 × 2160 drawing mode. Device speed, network and background throttling vary.
+## Performance samples
+
+Headless Chromium 156 on Linux, local service, 390 px viewport. Before the final player animation pass, one first-view sample took 944 ms with DOMContentLoaded at 358 ms, 27 resources and 1,197,495 transferred bytes. HD cricket changed in 100 sampled frames over 1,653 ms, flight in 99 over 1,659 ms. Both measured about 60 animation callbacks per second with 16.8 ms p95 frame intervals. These short measurements describe the test machine only. The 60 Hz dealer interface plays 24 fps video. Browser checks confirmed 540, 720 and 1080 pixel source widths. Only the procedural stadium has a 3840 × 2160 drawing mode. Device speed, network and background throttling vary.
+
+After the animation changes another sample on the shared test host took 1,262 ms for the lobby (27 resources, 1,223,985 bytes). HD cricket measured 53 callbacks per second, flight 48 and the dealer interface 57. The respective p95 intervals were 16.7, 49.9 and 16.8 ms. Frame pacing can drop under load. These are short samples and do not guarantee sustained 60 fps.
 
 ## Coverage limits
 

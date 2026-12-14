@@ -36,7 +36,7 @@ No new credentials or new services are required. After deployment verify that bo
 
 ## V5 upgrade
 
-Use the same two services, existing credentials and shared database. No external cricket feed is required. Set SHOW_LEAGUE=1 to enable the fictional practice league or 0 to disable its scheduler. The player service runs the scheduler. The catalogue migration adds missing games while keeping saved accounts. The match_favorites table stores match links. The shared fixture records also store league state and practice results. Inspect schema.sql for constraints and indexes.
+Use the same two services, existing credentials and shared database. No external cricket feed is required. Set SHOW_LEAGUE=1 to enable the fictional practice league or 0 to prevent automatic seeding and new league cycles. Existing fixtures continue until interrupted or completed. The player service runs the scheduler. The catalogue migration adds missing games while keeping saved accounts. The match_favorites table stores match links. The shared fixture records also store league state and practice results. Inspect schema.sql for constraints and indexes.
 
 On PostgreSQL, startup runs before-v5.sql within the serialized migration before applying schema.sql. For an existing public.players table without public.match_favorites it locks the listed source tables for a consistent, one-time row copy under overplay_before_v5. Allow space and a quiet deployment window. The database owner must be able to create a schema. New installs and completed migrations skip this step. A failed copy rolls back the transaction. Sessions are excluded. The copy contains sensitive account and activity data. Restrict it to the owner and apply your normal retention controls.
 
