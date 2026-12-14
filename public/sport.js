@@ -20,16 +20,17 @@ function sportRows(){
   const list=matches.filter(m=>statusOf(m)===status)
   if(!list.length)return ''
   return `<section class="ticker-block"><h2>${status==='Live'?'In play':status} <small>${list.length} · Practice</small></h2>
-   <div class="ticker-grid headings"><span>Start</span><span>Teams</span><span>Score</span><span>Overs</span><span>Open</span></div>
+   <div class="ticker-grid headings"><span>Start</span><span>Teams</span><span>Score</span><span title="Overs">Ov</span><span title="Open challenges">Open</span></div>
    ${list.map(m=>{
     const start=new Date(m.starts),live=status==='Live',open=expanded.has(m.id)
     const row=(s,i)=>[`<span class="tteam" title="${esc(m[s.team])}">${crest(m,s.team)}<b>${esc(m[s.team])}</b></span>`,`<b class="tpoints">${s.legal||s.runs||s.wickets?s.runs+'/'+s.wickets:'—'}</b>`,`<span class="tovers">${s.legal?s.overs:'–'}</span>`]
     const [first,second]=m.scores.map(row)
     const active=m.challenges.filter(q=>q.status==='open').length
-    return `<article class="trow"><a href="#match/${m.id}" class="ticker-grid">
+    return `<article class="trow${live?' is-live':''}"><a href="#match/${m.id}" class="ticker-grid">
     <time class="${live?'now':''}">${live?'● LIVE':status==='Interrupted'?'Paused':start.toLocaleDateString('en-GB',{day:'numeric',month:'short'})}<small>${start.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}</small></time>
     ${first.map((v,i)=>'<div>'+v+second[i]+'</div>').join('')}
-    <em>${m.interrupted||m.stopped?'Hold':m.winner?'Final':active}</em></a>
+    <em>${m.interrupted||m.stopped?'Hold':m.winner?'Final':active}</em>
+    ${live||m.winner?'<span class="row-summary">'+esc(m.format)+' · '+matchSummary(m)+'</span>':''}</a>
     ${favoriteMatch(m)}
     <button type="button" data-expand="${m.id}" aria-label="Details for ${esc(m.home)}" aria-expanded="${open}">${open?'−':'+'}</button>
     ${open?`<div class="more-score"><div><b>${esc(m.competition||'Practice')} · ${esc(m.format)} · ${m.overs} overs</b>
@@ -90,14 +91,19 @@ function matchBook(m){
 function liveCard(m){
  const [a,b]=m.scores,s=m.scores[m.innings-1],stats=numbers(m,m.innings),need=m.overs*6-b.legal
  const crr=s.legal?(s.runs*6/s.legal).toFixed(2):'—',rrr=need&&a.ended&&!m.winner?((a.runs+1-b.runs)*6/need).toFixed(2):'—'
- const side=x=>`<div>${crest(m,x.team)}<b>${esc(m[x.team])}</b><strong>${x.runs}/${x.wickets} <small>${x.overs}</small></strong></div>`
- return `<div class="match-top"><strong>${esc(m.home)} v ${esc(m.away)}</strong><small>${esc(m.competition||'Practice')} · ${date(m.starts)}</small></div>
+ const side=x=>`<div>${crest(m,x.team)}<b>${esc(m[x.team])}</b><strong>${x.runs}/${x.wickets} <small>${x.overs} ov</small></strong></div>`
+ const last=stats.balls.at(-1)
+ const over=last?stats.balls.filter(x=>x.over===last.over):[]
+ const overRuns=over.reduce((sum,x)=>sum+x.total,0)
+ const scheduled=new Date(m.starts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
+ return `<div class="match-top"><strong>${esc(m.home)} v ${esc(m.away)}</strong><small>${esc(m.competition||'Practice')} · ${esc(scheduled)}</small></div>
  <div class="broadcast">
  <div class="on-air">${m.interrupted?'Interrupted':fixtureTabs[m.status]} · ${m.simulation?'Simulated':'Staff practice'} <span>${esc(m.format)} · Inn ${m.innings}</span>${favoriteMatch(m)}</div>
  <div class="boards">${side(a)}<div class="rates">CRR ${crr}<br>RRR ${rrr}<br>${a.ended?'Target '+(a.runs+1):m.overs+' overs'}</div>${side(b)}</div>
  <div class="result-line">${matchSummary(m)}</div>
  <div class="playing"><span>Partnership ${stats.pair}</span><span>Last wicket · ${stats.wicket?esc(stats.wicket.batter)+' '+stats.wicket.score+'/'+stats.wicket.wickets:'—'}</span></div>
- <div class="strip"><small>Recent</small>${m.balls.slice(-6).map(ballMark).join('')||'Awaiting play'}</div>
+ <div class="strip"><small>Over ${last?.over||1}</small>${over.map(ballMark).join('')||'Awaiting play'}<b>${overRuns} ${overRuns===1?'run':'runs'}</b></div>
+ ${last?.commentary?'<div class="delivery-note"><b>'+ (last.over-1)+'.'+last.ball+'</b>'+esc(last.commentary)+'</div>':''}
  ${statsTable(stats,true)}</div>
  ${trackerPanel(m)}
  <details class="score-details"><summary>Scorecard, timeline & playing XI</summary>

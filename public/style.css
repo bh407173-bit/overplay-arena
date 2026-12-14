@@ -31,3 +31,8 @@ body:has(#admin) .bar { justify-content:space-between }
  @keyframes sample-move { from { transform:translateY(-7px) scale(.9); opacity:.55 } 55% { box-shadow:inset 0 0 0 2px #ffda86 } to { transform:none; opacity:1 } }
 }
 .demo .stage[inert] { user-select:none }
+/* Consistent interface type across the player and operations surfaces. */
+html:root{--font:Roboto,"Segoe UI",Arial,sans-serif}
+html body,html body :is(header,nav,main,footer,button,input,select,textarea,h1,h2,h3,table,.panel,.market,.cricket-layout,.compact-cricket,.card,.pill){font-family:var(--font)}
+body :is(table,time,.broadcast,.ticker-grid,.balance,.ledger){font-variant-numeric:tabular-nums}
+body :is(input,button,select,a):focus-visible{outline:2px solid #ffd88e;outline-offset:2px}

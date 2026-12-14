@@ -63,6 +63,15 @@
  #main .trow>button.fixture-star{right:36px}
  .tteam{gap:9px}.tteam .team-badge{width:19px;height:21px}
 }
+#main #fixtures.match-rail{padding-inline:0;margin-inline:0}
+#main .cricket-layout .boards{gap:9px}
+#main .boards>div:not(.rates){grid-template-rows: minmax(32px,auto) auto}
+#main .boards .rates{text-align:center}
+@media(max-width:400px){
+ #main .boards>div:not(.rates){column-gap:4px}
+ #main .cricket-layout .boards b{font-size:12px}
+ #main .headings{font-size:10px}
+}
 @media(max-width:459px){
  .arena-exchange:has(.compact-cricket,.cricket-layout) #main{padding:7px}
  #main .match-index .quick-sports{margin-block:4px}
@@ -153,3 +162,53 @@ html[data-detail="2"] .poker{box-shadow:0 12px 24px #01051055}
 #main .panel.error button{margin-right:7px;background:#b81931;color:white}
 #main .game-area .actions{scroll-margin-bottom:90px}
 @media(max-width:460px){#main .game-area .actions:has(.finish-bar){display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}#main .game-area .actions:has(.finish-bar) #play{width:auto;padding-inline:12px;font-size:12px;flex:1}}
+/* Score centre */
+#main .compact-cricket,#main .cricket-layout{font-family:var(--font)}
+#main .cricket-tools h1{font-size:19px;letter-spacing:-.4px}
+#main .cricket-tools span{font-size:11px}
+#main .match-index .quick-sports button{font-size:12px;font-weight:600;min-height:35px;border-radius:18px;padding-inline:12px}
+#main .match-index .status [aria-pressed=true]{background:#a92138}
+#main .ticker-block h2{padding:9px 12px;font-size:15px;background:#12343b}
+#main .ticker-block h2 small,#main .headings{font-size:11px;font-weight:600}
+#main .headings{padding-block:6px}
+.trow a.ticker-grid{min-height:58px}
+.trow .ticker-grid>div{grid-template-rows:27px 27px}
+.trow .ticker-grid>div:first-of-type{grid-template-columns:minmax(0,1fr)}
+.trow .ticker-grid>div:nth-of-type(2),.trow .ticker-grid>div:nth-of-type(3){gap:1px;padding:2px 1px}
+.trow .tteam b{font-size:clamp(12px,3.2vw,15px);font-weight:600}
+.trow .tpoints,.trow .tovers{border-radius:3px;font-size:clamp(11px,3vw,14px)}
+.trow .tpoints{background:#1b394f;color:#cfedff}
+.trow .tovers{background:#382938;color:#ffdce6}
+.trow time,.trow time small{font-size:10px}
+.is-live{box-shadow:inset 3px 0 #62dab6;background:#10252b}
+.row-summary{grid-column:1/-1;margin-right:-52px;padding:5px 8px 7px 12px;color:#a8dfd5;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+#main .trow>button{top:8px}
+#main .match-top strong{font-size:17px;line-height:1.25}
+#main .match-top small{font-size:12px}
+#main .cricket-layout .boards{padding:12px 10px;background-position:0 79%;text-shadow:0 1px 4px #000}
+#main .boards b{font-size:clamp(13px,3.5vw,16px);line-height:1.2}
+#main .cricket-layout .boards strong{font-size:clamp(21px,5vw,26px);margin-top:4px}
+#main .boards .rates{font-size:11px;line-height:1.6;font-weight:bold}
+#main .broadcast .result-line{font-size:13px;line-height:1.35;padding:7px;background:#113542;color:#aff3dd}
+#main .cricket-layout .playing{font-size:12px;gap:8px;text-align:left;padding:8px 10px}
+#main .cricket-layout .playing span+span{text-align:right}
+#main .cricket-layout .strip{padding:6px 10px;gap:5px;background:#101c26}
+#main .broadcast .strip small,#main .broadcast .strip b{font-size:12px}
+#main .broadcast .strip b{margin-left:auto;color:#ffe0a2}
+.delivery-note{display:flex;gap:10px;align-items:baseline;padding:7px 10px 10px;font-size:13px;line-height:1.35;color:#d7e6ee;overflow-wrap:anywhere}
+.delivery-note b{color:#9ce6cf;flex-shrink:0}
+#main .cricket-layout table.figures{font-size:clamp(12px,3vw,14px);line-height:1.4}
+#main .cricket-layout .figures :is(th,td){padding:6px clamp(4px,1.5vw,10px);border-bottom:1px solid #293b46}
+#main .cricket-layout .figures td:first-child{font-weight:600}
+#main .cricket-layout .market .question strong{font-size:14px}
+@media(min-width:700px){
+ #main .match-index .tour-rail button{border-radius:0;font-size:14px}
+ #main .match-index .status button{font-size:13px}
+ #main .trow time,#main .trow time small,#main .headings{font-size:12px}
+ .row-summary{padding-left:82px;font-size:13px}
+}
+@media(max-width:380px){
+ .ticker-grid{grid-template-columns:40px minmax(0,1fr) 37px 30px 27px}
+ .trow .tteam{gap:3px;padding-inline:3px}
+ .trow .tteam b{font-size:11.5px}
+}
