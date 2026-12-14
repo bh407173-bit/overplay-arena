@@ -3,14 +3,31 @@ function packBoard(id,s,active,entered){
  const scene=(theme,board,label,controls='')=>[
   '<div class="playfield '+theme+'">'+board+'<div class="field-label">'+esc(label)+'</div></div>',controls]
  const deck=cards=>'<div class="fan">'+cards.map((c,i)=>{
-  if(c==null)return '<span class="poker back">✦</span>'
+  if(c==null)return '<span class="poker back"><i>OA</i></span>'
   const suit=Math.floor(c/13),rank=['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][c%13]
-  return '<span class="poker '+(suit%2?'heart':'')+'" style="animation-delay:'+i*70+'ms">'+rank+'<b>'+['♠','♥','♣','♦'][suit]+'</b></span>'
+  return '<span class="poker '+(suit%2?'heart':'')+'" style="animation-delay:'+i*70+'ms"><i>'+rank+'</i><b>'+['♠','♥','♣','♦'][suit]+'</b><i class="corner">'+rank+'</i></span>'
  }).join('')+'</div>'
  const mult=(s.factor||1).toFixed(2)+'×'
  const bank=s.level?move('Collect','Collect '+mult):''
  const symbol=(value,cls='')=>'<div class="mascot '+cls+'">'+esc(value)+'</div>'
  switch(id){
+  case 'one-day':{
+   const names=['North','South']
+   return scene('day-room',`<div class="day-hands">${s.hands.map((hand,i)=>`<div class="${s.winner===i?'lit':''}"><b>${names[i]} · ${esc(s.labels?.[i]||'One up')}</b>${deck(hand)}</div>`).join('<i>VS</i>')}</div>`,
+   s.labels?s.winner===2?'Tie · entry returned':names[s.winner]+' wins':'Select the stronger side',opt(...names))
+  }
+  case 'lucky-seven':{
+   const bands=['Low','Seven','High']
+   return scene('seven',`<div class="seven-halo">${deck([s.card])}</div><div class="ranks">${range(13).map((x,i)=>'<i class="'+(s.rank===i+1?'lit':'')+'">'+['A',2,3,4,5,6,7,8,9,10,'J','Q','K'][i]+'</i>').join('')}</div>`,s.rank?bands[s.result]+' · rank '+s.rank:'Low 2×  /  Seven 12×  /  High 2×',opt('Low','Seven','High'))
+  }
+  case 'quiz':{
+   const score=s.log.filter(x=>x.ok).length
+   return scene('quiz-box',`<div class="quiz-over">${[0,1,2].map(i=>'<b class="'+(s.log[i]?.ok?'good':s.log[i]?'miss':'')+'">'+(i+1)+'</b>').join('')}</div><h2>${esc(s.question||score+' / 3 correct')}</h2>${s.log.map(x=>'<small>'+(x.ok?'Correct':'Miss')+' · '+esc(x.answer)+'</small>').join('')}`,s.question?'Cricket knowledge · '+(s.log.length+1)+' of 3':'Quiz complete',opt(...(s.answers||[])))
+  }
+  case 'scripted':{
+   const n=s.log.length
+   return scene('lesson',`<strong>20% scripted success</strong><p>2 successes · 8 misses · No PTS used</p><div class="steps">${range(10).map(i=>`<i class="${i<n?s.log[i]?'good':'miss':''}">${i<n?s.log[i]?'Hit':'Miss':i+1}</i>`).join('')}</div>`,n===10?'Sequence complete':'Fixed sequence · '+n+' / 10',move('Next','Run step '+(n+1)))
+  }
   case 'andar-bahar':{
    const side=n=>s.drawn?.filter((x,i)=>i%2===n).slice(-3)||[null]
    return scene('river', '<strong>Middle card</strong>'+deck([s.middle])+'<div class="duel-row"><div>Andar'+deck(side(0))+'</div><div>Bahar'+deck(side(1))+'</div></div>',s.drawn?['Andar','Bahar'][s.winner]+' · '+s.drawn.length+' cards':'Choose the first match',opt('Andar','Bahar'))
@@ -25,8 +42,8 @@ function packBoard(id,s,active,entered){
   case 'teen-patti':{
    const seats=s.hands.map((cards,i)=>'<div class="seat '+(s.winners?.includes(i)?'winner':'')+'"><b>'+['You','Ravi','Sneha','Arjun'][i]+'</b>'+deck(cards)+esc(s.labels?.[i])+'</div>')
    const dealing=!s.seen&&!s.winners
-   const table='<div class="host-film"><video muted playsinline preload="metadata" poster="/card-studio/poster.jpg" src="/card-studio/dealer.mp4"></video><span>Simulated · recorded</span></div>'+
-    '<div class="seats">'+seats.join('')+'</div>'
+   const table='<div class="host-film"><video muted playsinline preload="metadata" poster="/card-studio/poster.jpg" src="'+dealerSource()+'"></video><span>Simulated · recorded</span><div class="cue"></div><div class="deal-progress"></div></div>'+
+    '<div class="seats">'+seats.join('')+'</div>'+(s.winners?'<div class="patti-result">'+(s.folded?'Folded':s.winners.map(i=>['You','Ravi','Sneha','Arjun'][i]).join(' + ')+' · '+esc(s.labels[s.winners[0]]))+'</div>':'')
    return scene('patti'+(dealing?' dealing':''),table,s.folded?'You folded':s.winners?s.winners.map(i=>['You','Ravi','Sneha','Arjun'][i]).join(' + ')+' · '+s.labels[s.winners[0]]:s.seen?'Your cards · Choose Show or Fold':'Teen Patti · Four seats',moves(s.seen?['Show','Fold']:['Peek','Show']))
   }
 
@@ -97,13 +114,13 @@ function packBoard(id,s,active,entered){
   case 'k3':
    return scene('dice-tray','<div class="cubes">'+(s.dice||[2,4,5]).map(dieFace).join('')+'</div>',s.dice?'Sum '+s.dice.reduce((a,b)=>a+b):'Choose a sum · 3 to 18',moves(range(16,3)))
   case '5d':
-   return scene('draw-machine','<small>FIVE BALL DRAW</small><div class="globe">'+(s.digits||[5,8,1,6,3]).map((v,i)=>'<span style="animation-delay:'+i*100+'ms">'+v+'</span>').join('')+'</div>','Pick one digit in the draw',moves(range(10)))
+   return scene('draw-machine','<small>FIVE BALL DRAW</small><div class="globe">'+(s.digits||[5,8,1,6,3]).map((v,i)=>'<span style="animation-delay:'+i*100+'ms">'+v+'</span>').join('')+'</div>',entered&&!active?'Draw complete':'Pick one digit in the draw',moves(range(10)))
   case 'cricket':
    return scene('crease',stadium(s),s.last==null?'Choose your first shot':s.last<0?'Wicket':s.last+' runs',opt('Defend','Drive','Loft'))
   case 'fishing':
    return scene('reef','<div class="shoal">'+range(3).map((i)=>`<div class="${s.lane===i?'cast':''}">${s.fish===undefined||s.fish===i?portrait('fishing'):'<i class="bubbles"></i>'}<b>${['Left','Centre','Right'][i]}</b></div>`).join('')+'</div>',s.fish==null?'Cast into a lane':s.fish===s.lane?'Catch landed':'Missed the catch',opt('Left','Centre','Right'))
   case 'mines':
-   return scene('gemvault',tileGrid(range(25).map(i=>({art:s.mines?.includes(i)?portrait('mines'):s.open?.includes(i)?portrait('trx'):'<i class="bevel"></i>',cls:s.mines?.includes(i)?'danger':s.open?.includes(i)?'revealed':''})),5,selection),s.open.length+' safe · 4 mines',s.open.length?move('Collect','Collect '+(1+s.open.length)+'×'):'')
+   return scene('gemvault',tileGrid(range(25).map(i=>({art:s.mines?.includes(i)?portrait('mines'):s.open?.includes(i)?portrait('trx'):'<i class="bevel"></i>',blocked:s.open?.includes(i),cls:s.mines?.includes(i)?'danger':s.open?.includes(i)?'revealed':''})),5,selection),s.open.length+' safe · 4 mines',s.open.length?move('Collect','Collect '+(1+s.open.length)+'×'):'')
   case 'plinko':{
    const pegs=range(9).map(row=>'<div class="peg-row">'+range(7+row).map((_,i)=>'<span class="peg '+(s.path?.[row]===i?'hit':'')+'" style="animation-delay:'+row*110+'ms"></span>').join('')+'</div>').join('')
    return scene('dropzone','<div class="plinko">'+pegs+'<div class="buckets">'+range(15).map(i=>`<b class="${s.slot===i?'landed':''}">${i<=4||i>=11?4:i===6||i===9?2:0}</b>`).join('')+'</div></div>',s.slot==null?'Choose a lane · 8 bounces':'Slot '+s.slot,[3,4,5].map((i,n)=>move(i,'Lane '+(n+1))).join(''))

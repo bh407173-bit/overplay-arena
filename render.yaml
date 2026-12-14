@@ -33,7 +33,7 @@ services:
       - key: SURFACE
         value: admin
       - key: ADMIN_USERNAME
-        value: arena_admin
+        sync: false
       - key: ADMIN_PASSWORD
         generateValue: true
       - key: DATABASE_URL

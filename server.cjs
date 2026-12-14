@@ -55,8 +55,13 @@ async function change(c,id,user,delta,reason){
 async function logDraw(c,id,state,guest){
  await c.query('INSERT INTO extreme_draws(id,guest,seat,winners,commitment,nonce) VALUES($1,$2,$3,$4,$5,$6)',[id,guest,state.seat,state.winners,state.commit,state.nonce])
 }
+function flightEntry(template,body,first){
+ if(body.second===undefined)return {stake:template==='scripted'?0:first,state:init(template)}
+ if(template!=='aviator-spribe'||first<100||amount(body.second,10000)<100)fail('Choose 100–10,000 PTS for each flight position.')
+ return {stake:first+body.second,state:{...init(template),positions:[{stake:first},{stake:body.second}]}}
+}
 const active='enabled AND (starts IS NULL OR starts<=now()) AND (ends IS NULL OR ends>now())'
-const roundView=r=>({id:r.id,game:r.game,template:r.template,stake:r.stake||100,state:view(r.template,r.state,r.done),done:r.done,won:r.won,corrected:r.corrected,reward:r.reward,version:r.version,expiresAt:r.state.engine?null:r.expires_at})
+const roundView=r=>({id:r.id,game:r.game,template:r.template,stake:r.stake??100,state:view(r.template,r.state,r.done),done:r.done,won:r.won,corrected:r.corrected,reward:r.reward,version:r.version,expiresAt:r.state.engine?null:r.expires_at})
 const signupAttempts=new Map()
 const feeds=[]
 const resetHandlers=[]
@@ -211,7 +216,7 @@ function appFor(surface,port){
      if(!m||!challenge||challenge.replaced_by||m.gate!==b.gate||challenge.gate!==b.marketGate||challenge.rate10!==b.rate10)fail('Market changed.',409)
      m.balls=(await c.query('SELECT * FROM balls WHERE match=$1 ORDER BY id',[m.id])).rows
      Object.assign(m,cricket.scoreboard(m,m.balls))
-     if(challenge.result||challenge.paused||m.stopped||cricket.evaluate(challenge,m).closed)fail('Challenge closed.',409)
+     if(challenge.result||challenge.paused||m.stopped||m.interrupted||cricket.evaluate(challenge,m).closed)fail('Challenge closed.',409)
      if(!(['winner','toss'].includes(challenge.kind)?['home','away']:['yes','no']).includes(b.side))fail('Invalid selection.')
      const previous=d.picks.get(challenge.id)
      if(previous){previous.side=b.side;return {pts:d.pts}}
@@ -229,9 +234,9 @@ function appFor(surface,port){
     const existing=[...d.rounds.values()].find(x=>x.game===b.game&&!x.done)
     if(existing)return reply(existing)
     if(d.requests.size>=100)fail('Refresh for a new demo.',409)
-    const stake=g.template==='aviator-spribe'?amount(b.stake??100,10000):100
-    if(stake<100||stake>d.pts)fail('Not enough demo PTS. Refresh for a new demo.',409)
-    const row={stake,id:randomUUID(),game:b.game,template:g.template,state:init(g.template),version:0,done:false,reward:0}
+    const {stake,state}=flightEntry(g.template,b,g.template==='aviator-spribe'?amount(b.stake??100,10000):100)
+    if(g.template!=='scripted'&&(stake<100||stake>d.pts))fail('Not enough demo PTS. Refresh for a new demo.',409)
+    const row={stake,id:randomUUID(),game:b.game,template:g.template,state,version:0,done:false,reward:0}
     if(g.template==='extreme'){
      if(d.drawing)fail('Draw in progress.',409)
      d.drawing=true
@@ -259,9 +264,10 @@ function appFor(surface,port){
    try{result=step(row.template,structuredClone(row.state),b.move)}catch(err){fail(err.message)}
    if(result.sync)return reply(row)
    row.state=result.state;row.version++
-   if(result.multiple!==undefined){
-    row.done=true;row.won=result.win;row.reward=Math.floor(row.stake*result.multiple+1e-9)
-    d.pts+=row.reward
+   if(result.multiple!==undefined||result.paid!=null){
+    const reward=result.paid??Math.floor(row.stake*result.multiple+1e-9)
+    d.pts+=reward-row.reward
+    row.done=result.multiple!==undefined;row.won=result.win;row.reward=reward
    }
    return reply(row)
   })
@@ -271,8 +277,8 @@ function appFor(surface,port){
    return {games:list.map(x=>({...games[x.template],...x,category:x.category||games[x.template].category,help:x.description||games[x.template].help,art:x.art||games[x.template].art})),settings}
   })
   const expireFlights=async c=>{
-   const due=await c.query(`UPDATE rounds SET done=true,won=false,version=version+1,
-    state=state||jsonb_build_object('settled',true,'phase','SETTLED','collected',false,'ended',(state->>'launch')::bigint+(state->>'lifetime')::int,'cents',floor(100*exp((state->>'lifetime')::float/6000))::int,'timeline',jsonb_build_array('WAITING','RUNNING','FINISHED','SETTLED')),
+   const due=await c.query(`UPDATE rounds SET done=true,won=CASE WHEN reward=stake THEN NULL ELSE reward>stake END,version=version+1,
+    state=state||jsonb_build_object('settled',true,'phase','SETTLED','collected',reward>0,'ended',(state->>'launch')::bigint+(state->>'lifetime')::int,'cents',floor(100*exp((state->>'lifetime')::float/6000))::int,'timeline',jsonb_build_array('WAITING','RUNNING','FINISHED','SETTLED')),
     events=events||jsonb_build_array(jsonb_build_object('flightEnded',true))
     WHERE NOT done AND expires_at<=now() AND state->>'engine'='sky1'`)
    if(due.rowCount){if(pool)await publish(c,'results');else broadcast('results')}
@@ -298,12 +304,11 @@ function appFor(surface,port){
    const existing=await one(c,'SELECT * FROM rounds WHERE player=$1 AND game=$2 AND (id=$3 OR NOT done) ORDER BY (id=$3) DESC LIMIT 1',[u.id,game.id,id])
    if(existing)return roundView(existing)
    const timed=game.template==='aviator-spribe'
-   const stake=amount(q.body.stake,timed?10000:100)
-   if(stake<100)fail("Minimum 100 PTS.")
-   await change(c,id,u.id,-stake,'Play '+game.name)
-   const initial=init(game.template)
+   const {stake,state:initial}=flightEntry(game.template,q.body,amount(q.body.stake,timed?10000:100))
+   if(game.template!=='scripted'&&stake<100)fail("Minimum 100 PTS.")
+   if(stake)await change(c,id,u.id,-stake,'Play '+game.name)
    if(game.template==='extreme')await logDraw(c,id,initial,false)
-   const expiry=game.template==='extreme'?null:timed?new Date(initial.launch+initial.lifetime):game.duration_seconds?new Date(Date.now()+game.duration_seconds*1000):null
+   const expiry=['extreme','scripted'].includes(game.template)?null:timed?new Date(initial.launch+initial.lifetime):game.duration_seconds?new Date(Date.now()+game.duration_seconds*1000):null
    const round=await one(c,"INSERT INTO rounds(id,player,game,template,stake,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",[id,u.id,game.id,game.template,stake,json(initial),expiry])
    await publish(c,'player:'+u.id)
    await publish(c,'analytics')
@@ -321,8 +326,10 @@ function appFor(surface,port){
     try{result=step(round.template,structuredClone(round.state),q.body.move)}catch(e){fail(e.message)}
     if(result.sync)return roundView(round)
     const finished=result.multiple!==undefined
-    const payout=finished?Math.floor(result.multiple*round.stake+1e-9):0
-    if(payout)await change(c,randomUUID(),u.id,payout,'Reward '+round.game)
+    const payout=result.paid??(finished?Math.floor(result.multiple*round.stake+1e-9):0)
+    const credit=payout-round.reward
+    if(credit<0)fail('Invalid round credit.',409)
+    if(credit)await change(c,randomUUID(),u.id,credit,'Reward '+round.game)
     await publish(c,'player:'+u.id)
     const event={move:q.body.move, outcome:view(round.template,result.state,finished),at:new Date().toISOString()}
     return roundView(await one(c,'UPDATE rounds SET state=$2,events=events||$3::jsonb,version=version+1,done=$4,won=$5,reward=$6 WHERE id=$1 RETURNING *',[round.id,json(result.state),json([event]),finished,finished?result.win:null,payout]))
@@ -351,7 +358,7 @@ function appFor(surface,port){
    await c.query(on?'INSERT INTO favorites VALUES($1,$2) ON CONFLICT DO NOTHING':'DELETE FROM favorites WHERE player=$1 AND game=$2',[u.id,game])
   },true)
  }
- cricket.register({surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change})
+ cricket.register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change})
  if(surface==='admin'){
   route('post','/demo-reset',async(c,q,r,u)=>transaction(c,async()=>{
    await audit(c,u,'demo.reset',{})
@@ -368,12 +375,19 @@ function appFor(surface,port){
   route('get','/dashboard',async(c,q,r,u)=>u.role==='operator'?accounts(c,u):({
    ...(u.role==='admin'?await accounts(c,u):{user:u,players:[]}),
    games:(await c.query('SELECT * FROM catalog ORDER BY position,id')).rows.map(g=>({...g,category:g.category||games[g.template].category,description:g.description||games[g.template].help})),
+   media:(await c.query('SELECT id,mime,octet_length(data) AS bytes FROM media ORDER BY id LIMIT 150')).rows,
    analytics:{
     live:await one(c,"SELECT count(*)::int online,count(distinct player)::int active FROM sessions WHERE surface='player' AND last_seen>now()-interval '5 minutes' AND expires>now()"),
     daily:(await c.query("SELECT series.d::date::text AS day,count(r.id)::int plays,count(distinct r.player)::int people FROM generate_series(current_date-6,current_date,interval '1 day') AS series(d) LEFT JOIN rounds r ON r.at>=series.d AND r.at<series.d+interval '1 day' GROUP BY series.d ORDER BY series.d")).rows,
     games:(await c.query('SELECT game,count(*)::int plays FROM rounds GROUP BY game ORDER BY plays DESC LIMIT 6')).rows,
     results:await one(c,'SELECT count(*) FILTER(WHERE won)::int wins,count(*) FILTER(WHERE won=false)::int losses,count(*) FILTER(WHERE done AND won IS NULL)::int returns,count(*) FILTER(WHERE NOT done)::int running FROM rounds'),
     extreme:await one(c,'SELECT count(*)::int draws,count(*) FILTER (WHERE seat=ANY(winners))::int hits,count(*) FILTER (WHERE guest)::int guests FROM extreme_draws'),
+    cricket:await one(c,`SELECT count(*) FILTER (WHERE status='live' AND NOT interrupted)::int in_play,
+     count(*) FILTER (WHERE simulation AND winner IS NULL)::int automated,
+     count(*) FILTER (WHERE interrupted)::int paused,
+     count(*) FILTER (WHERE next_tick<now()-interval '40 seconds' AND NOT interrupted AND winner IS NULL)::int stale,
+     (SELECT max(at) FROM balls) latest, (SELECT count(*)::int FROM cricket_picks) picks,
+     (SELECT count(*)::int FROM rounds WHERE template='scripted' AND done AND version=10) lessons FROM matches`),
     health:await one(c,"SELECT now() db_time, (SELECT count(*)::int FROM ledger) ledger_rows"),
     uptime:Math.round(process.uptime()),memory:Math.round(process.memoryUsage().rss/1048576),
     incidents:u.role==='admin'?(await c.query('SELECT * FROM incidents ORDER BY id DESC LIMIT 50')).rows:[]
@@ -381,7 +395,7 @@ function appFor(surface,port){
    totals:await one(c,'SELECT (SELECT count(*) FROM players WHERE role=\'player\') players,(SELECT count(*) FROM rounds WHERE done) rounds,(SELECT coalesce(sum(pts),0) FROM players) points'),
    settings:Object.fromEntries((await c.query('SELECT * FROM settings')).rows.map(x=>[x.key,x.value])),
    ledger:u.role==='admin'?(await c.query('SELECT l.at,l.id,l.delta,l.balance,l.reason,p.username FROM ledger l JOIN players p ON p.id=l.player ORDER BY l.at DESC LIMIT 150')).rows:[],
-   logs:u.role==='admin'?(await c.query('SELECT a.*,p.username FROM activity a JOIN players p ON p.id=a.actor ORDER BY a.id DESC LIMIT 70')).rows:[],
+   logs:u.role==='admin'?(await c.query('SELECT a.*,p.username FROM activity a LEFT JOIN players p ON p.id=a.actor ORDER BY a.id DESC LIMIT 70')).rows:[],
    loginHistory:u.role==='admin'?(await c.query('SELECT l.at,l.surface,p.username FROM login_history l JOIN players p ON p.id=l.player ORDER BY l.id DESC LIMIT 70')).rows:[],
    rounds:(await c.query('SELECT r.id,r.at,r.game,r.done,r.won,r.stake,r.reward,r.corrected,r.version,p.username FROM rounds r JOIN players p ON p.id=r.player ORDER BY r.at DESC LIMIT 70')).rows
   }),true)
@@ -417,7 +431,7 @@ function appFor(surface,port){
    await c.query('DELETE FROM sessions WHERE player=$1',[p.id])
    await audit(c,u,path,{name,suspended:b.suspended})
   }),true)
-  route('post','/media',async(c,q)=>{
+  route('post','/media',async(c,q,r,u)=>transaction(c,async()=>{
    const m=/^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/.exec(q.body.image||'')
    if(!m)fail('Upload PNG, JPEG or WebP.')
    const data=Buffer.from(m[2],'base64')
@@ -426,8 +440,9 @@ function appFor(surface,port){
    if(!valid)fail('Invalid image data.')
    const id=randomUUID()
    await c.query('INSERT INTO media VALUES($1,$2,$3)',[id,m[1],data])
+   await audit(c,u,'graphics.upload',{id,mime:m[1],bytes:data.length})
    return {url:'/media/'+id}
-  } ,'games')
+  }),'games')
   route('post','/catalog',async(c,q,r,u)=>transaction(c,async()=>{
    const {id,template,enabled,position,starts,ends,art,duration}=q.body
    if(typeof id!=='string'||!/^[a-z0-9-]{1,40}$/.test(id)||!Object.hasOwn(games,template)||!Number.isInteger(position))fail('Invalid game configuration.')
@@ -435,7 +450,7 @@ function appFor(surface,port){
    const seconds=template==='extreme'?null:duration?amount(duration,86400):null
    if(seconds&&seconds<10)fail('Round duration must be at least 10 seconds.')
    if(start&&end&&start>=end)fail('End must follow start.')
-   if(art&&!/^\/media\/[0-9a-f-]{36}$/.test(art))fail('Upload an image first.')
+   if(art&&(!/^\/media\/[0-9a-f-]{36}$/.test(art)||!await one(c,'SELECT id FROM media WHERE id=$1',[uuid(art.slice(7))])))fail('Upload an image first.')
    const old=await one(c,'SELECT template FROM catalog WHERE id=$1',[id])
    if(old&&old.template!==template)fail('Use a new ID for a different template.')
    await c.query('INSERT INTO catalog(id,template,name,art,enabled,position,starts,ends,duration_seconds) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(id) DO UPDATE SET name=excluded.name,art=excluded.art,enabled=excluded.enabled,position=excluded.position,starts=excluded.starts,ends=excluded.ends,duration_seconds=excluded.duration_seconds',[id,template,label(q.body.name),art||null,enabled===true,position,start,end,seconds])
@@ -445,6 +460,24 @@ function appFor(surface,port){
    await audit(c,u,'catalog.save',{id})
    await publish(c,'lobby')
   }) ,'games')
+  route('post','/thumbnail',async(c,q,r,u)=>transaction(c,async()=>{
+   const id=label(q.body.game,40)
+   const media=q.body.media?uuid(q.body.media):null
+   if(media&&!await one(c,'SELECT id FROM media WHERE id=$1',[media]))fail('Image missing.',404)
+   const game=await one(c,'UPDATE catalog SET art=$2 WHERE id=$1 RETURNING id',[id,media?'/media/'+media:null])
+   if(!game)fail('Game unavailable.',404)
+   await audit(c,u,'graphics.thumbnail',{id,media})
+   await publish(c,'lobby')
+  }),'games')
+  route('post','/category/move',async(c,q,r,u)=>transaction(c,async()=>{
+   const group=label(q.body.group,45),source=label(q.body.source,45)
+   if(group===source)fail('Choose a different category.')
+   await c.query('INSERT INTO categories VALUES($1) ON CONFLICT DO NOTHING',[group])
+   const moved=await c.query('UPDATE catalog SET category=$1 WHERE category=$2 RETURNING id',[group,source])
+   if(!moved.rows.length)fail('Category has changed. Refresh and try again.',409)
+   await audit(c,u,'category.move',{group,source,games:moved.rows.map(g=>g.id)})
+   await publish(c,'lobby')
+  }),'games')
   route('post','/difficulty',async(c,q,r,u)=>transaction(c,async()=>{
    if(typeof q.body.enabled!=='boolean')fail('Choose on or off.')
    await c.query("UPDATE catalog SET enabled=$1 WHERE template='extreme'",[q.body.enabled])
@@ -452,13 +485,14 @@ function appFor(surface,port){
    await publish(c,'lobby')
   }),'games')
   route('post','/settings',async(c,q,r,u)=>transaction(c,async()=>{
-   const {maintenance,announcement,banners}=q.body
+   const {maintenance,announcement,banners,dealerProfile='auto',renderDefault='Auto'}=q.body
+   if(!['Auto','Standard','HD','Ultra HD'].includes(renderDefault)||!['auto','hd','compact'].includes(dealerProfile))fail('Unknown playback profile.')
    if(typeof announcement!=='string'||announcement.length>500||!Array.isArray(banners)||banners.length>6)fail('Invalid lobby settings.')
    for(const b of banners){
     label(b.title,80)
     if(typeof b.subtitle!=='string'||b.subtitle.length>150||!/^[a-z0-9-]{1,40}$/.test(b.game)||!await one(c,'SELECT id FROM catalog WHERE id=$1',[b.game])||(b.art&&!/^\/media\/[0-9a-f-]{36}$/.test(b.art)))fail('Invalid banner.')
    }
-   for(const [k,v] of Object.entries({brand:label(q.body.brand||'OverPlay Arena',30),maintenance:maintenance===true,announcement,banners}))await c.query('INSERT INTO settings VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[k,json(v)])
+   for(const [k,v] of Object.entries({brand:label(q.body.brand||'OverPlay Arena',30),maintenance:maintenance===true,announcement,banners,dealerProfile,renderDefault}))await c.query('INSERT INTO settings VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=excluded.value',[k,json(v)])
    await audit(c,u,'settings.save',{})
    await publish(c,'lobby')
   }),'admin')
@@ -477,7 +511,7 @@ function appFor(surface,port){
  app.use(express.static('public',{index:false}))
  app.get(/^(?!\/api\/).*/,(_,res)=>res.sendFile(require('node:path').resolve('public',surface+'.html')))
  app.use((e,q,r,n)=>{
-  if(!e.status)incident('server_error',String(e.code||e.name))
+  if(!e.status){incident('server_error',String(e.code||e.name));console.error(json({surface,event:'server_error',code:e.code||e.name}))}
   if(e.type==='entity.parse.failed')return r.status(400).json({error:'Invalid JSON.'})
   r.status(e.status||500).json({error:e.status?e.message:'An unexpected error occurred.'})
  })
@@ -509,6 +543,7 @@ async function start(){
  await db(async c=>{
   if(pool)await transaction(c,async()=>{
    await c.query('SELECT pg_advisory_xact_lock(2164561201)')
+   await c.query(readFileSync('before-v5.sql','utf8'))
    await c.query(readFileSync('schema.sql','utf8'))
   })
   else await c.exec(readFileSync('schema.sql','utf8'))

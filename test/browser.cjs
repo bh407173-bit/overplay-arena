@@ -47,26 +47,26 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
  await mobile.reload()
  await mobile.getByText('1/16 flips').waitFor()
  await mobile.screenshot({path:'verification/mobile-memory.png',fullPage:true})
- const pack=['extreme','roulette','baccarat','flight','aviator-spribe','cricket','teen-patti','k3','5d','mines','plinko','limbo','chicken-road-2','vortex','dragon-tiger','blackjack','spin','slots','fishing','coinflip','tower','patti-duel','open-cards','andar-bahar']
+ const pack=['scripted','quiz','one-day','lucky-seven','extreme','roulette','baccarat','flight','aviator-spribe','cricket','teen-patti','k3','5d','mines','plinko','limbo','chicken-road-2','vortex','dragon-tiger','blackjack','spin','slots','fishing','coinflip','tower','patti-duel','open-cards','andar-bahar']
  for(const game of pack){
   await mobile.goto(playerURL+'/#game/'+game)
   await mobile.waitForFunction(game=>document.querySelector('.game-area.demo.pack-game,.flight-deck .game-area.demo')&&current.game.id===game,game)
   assert.equal(await mobile.evaluate(()=>document.documentElement.scrollWidth),390,game)
   if(['aviator-spribe','teen-patti','tower'].includes(game))await mobile.screenshot({path:'verification/'+game+'.png',fullPage:true})
   if(game==='aviator-spribe'){
-   const left=await mobile.locator('.takeoff').boundingBox(),right=await mobile.locator('.cashout').boundingBox()
+   const left=await mobile.locator('.takeoff').boundingBox(),right=await mobile.locator('.cashout').first().boundingBox()
    assert.ok(left.x+left.width<=right.x&&left.y===right.y&&left.height>=80)
-   assert.ok(await mobile.locator('.cashout').isDisabled())
+   assert.ok(await mobile.locator('.cashout').first().isDisabled())
   }
   await mobile.locator('#play').click()
   await mobile.getByText('Your round',{exact:true}).waitFor()
   if(game==='aviator-spribe'){
-   assert.ok(await mobile.locator('.cashout').isDisabled())
+   assert.ok(await mobile.locator('.cashout').first().isDisabled())
    await mobile.waitForSelector('.cashout:enabled')
-   await mobile.locator('.cashout').click()
+   await mobile.locator('.cashout').first().click()
    await mobile.getByText('Round complete',{exact:true}).waitFor()
    await mobile.getByText(/Collected · settled/).waitFor()
-   assert.ok(await mobile.locator('.cashout').isDisabled())
+   assert.ok(await mobile.locator('.cashout').first().isDisabled())
    console.log('PASS mobile timed takeoff and collection')
    continue
   }

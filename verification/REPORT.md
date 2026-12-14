@@ -1,101 +1,24 @@
-# OverPlay Arena verification · 13 December 2026
+# OverPlay Arena V5 verification
 
-Tested locally using a fresh PostgreSQL 18 test database, separate Node services, randomized accounts and Chromium. Additional screenshot and multi-session checks used the development PGlite service. No production user records, cookies or passwords are in this report.
+## Reference and visual review
 
-## Reference inspection
+The cricket lobby and match pages were reviewed at 390 and 1440 CSS pixels with the four supplied mobile screens and a 41-second recording. The walkthrough opened 33 fixtures using the public demo flow. 26 offered scorecards. The other seven had different or partial content. See [measurements and decisions](V5-INVENTORY.md). The guest Jili catalogue required sign-in on 212 launches. Eight demo launches stopped at splash screens, loaders or blank frames. The internals of those games could not be compared.
 
-On 13 December 2026 Chromium opened the requested Lotus Jili catalogue and the previous production lobby at mobile and desktop widths. The public reference used a horizontal provider strip, category controls and a dense image grid. The mobile view fit four titles per row. All 212 game entries in this specific catalogue displayed a notice requiring login. No protected game interface was accessible. No sign-in, private source collection, or bypass was attempted. The game-specific visuals are original work using the existing OverPlay media. They cannot be verified as visual matches to restricted screens.
+The old player repeated match information above the list. V5 uses compact fixture rows with visible scores and separate expand controls. A dark competition rail, innings tabs, player lines and replay sit alongside practice controls on large screens. Phone screens stack them. The reference uses light tables and compact financial controls. OverPlay uses charcoal panels, two-line fixtures, clearly identified simulation and non-cash practice actions. No third-party game artwork was imported. Game comparisons use the preceding OverPlay build wherever available. Differences under review included control spacing, board positioning on narrow screens, result wording, loading and retry feedback. No pixel parity is asserted.
 
-## Results
+## Local results
 
-- All 36 templates passed guest preview, authenticated start, a legal move, replay or recovery checks and mobile interaction. The browser tests exercise representative moves. They do not enumerate every possible game or end state.
-- Flight Multiplier passed 200 generated timing cases, early collect rejection, duplicate and simultaneous requests, launch and deadline boundaries, seed disclosure after completion, live collection and refresh during countdown. Practice points were debited once. Store and ledger totals agreed after a PostgreSQL restart.
-- Account tests passed denial of public registration, staff-issued credentials, duplicate username rejection, wrong password, logout, password rotation, staff permissions, session revocation and suspension. Attempts to transfer or deduct scores and to edit individual game results were rejected. Demo access, replay, overdraft, reset and early collection checks passed.
-- Browser checks passed lobby search, studio filtering, sidebar collapse, avatar and favourite API changes, mobile game previews, timed flight collection, a memory turn on a second browser session, reconnection, history, simulated dealer playback, card reveal and expanded table mode. The final dealer framing and larger card layouts were rechecked on all six widths.
-- Cricket tests passed scheduling, toss, targets, multipliers, stale slips, simultaneous picks, Stop All, resumption, next-ball locking, corrected scores, separate settlements on 8+ and 12+ targets, refunds, commentary and audit history.
-- Admin checks included owner and restricted staff login, staff creation, password change, user lookup, account activity, charts, session records, cricket management and catalogue editor display. The API and PostgreSQL connection are checked by /health. The dashboard defines active sessions as those seen within five minutes.
-- Layout checks covered 360, 390, 430, 768, 1024 and 1440 CSS pixels in Chromium, including 216 game preview width checks. Selected screenshots were reviewed and the mobile navigation, hero cropping, card sizes and recorded dealer framing were adjusted.
-- The JavaScript build check passed. npm audit --omit=dev returned zero known vulnerabilities at test time. No independent penetration test, long-duration load test, physical iPhone/Android or Safari run was performed.
+- The PostgreSQL suite recorded 102 PASS lines. It covered account isolation, wrong passwords, administrative roles, concurrent submissions, ledger persistence after restart, cricket scoring, browser actions and game mechanics. A separate migration rehearsal started with the previous schema. It preserved a 420 PTS fixture, its ledger and history through two migrations, verified the private data copy and exercised the PostgreSQL league scheduler.
+- Chromium previews covered 40 titles at 360, 390, 430, 768, 1024, 1440 and 1920 px. Active input captures covered all 40 at 390 and 1440 px. Each title also reached a terminal result through browser controls at 390 px and a legal path in the engine suite. The supplementary control run logged 115 actions with no reported errors. All 40 recovered from a deliberately injected 503 response. Loading and error screenshots are controlled tests.
+- Two-browser checks covered memory moves, points, sign-in, history, session reload, network recovery, simulated match pause and resume, blocked predictions, scoring permissions and admin controls. Cricket coverage includes fixture search and saving, scorecard, both innings, lineups, commentary, replay, fullscreen, quality and offline recovery. Dashboard, charts, ledger search, dealer profiles and game settings were exercised.
+- Flight checks covered movement, graph, audio, collection, early and duplicate requests, partial expiry and paired positions. Dealer checks covered video time, progressive deal, reveal and wide mode. 10,000 Extreme draws produced 50,000 total winning seats with 515 entrant wins. The separate scripted lesson had two successes in ten steps.
 
-- Chromium exercised all 36 games in guest mode on 390 × 844 and 1440 × 945 viewports. All 72 runs started a real round and submitted a legal move. Both runs of this capture suite recorded no measured width failures. Visual review found oversized fishing labels, desktop dealer alignment, a cricket style collision, and unclear board pieces. These were corrected and the affected views rechecked. The separate mobile control suite performed 107 additional actions at 360px, including alternate picks and card decisions. The count can vary across independent draws.
-- All 36 engines reached a terminal result in the legal-path engine suite. The browser suite sampled decisions and did not exhaust every path or all possible game states. The media suite observed video playback, cards appearing progressively, all twelve dealt cards, three revealed player cards, the winner, fullscreen layout, a running Web Audio context, moving aircraft, graph coordinates, multiplier changes and a valid collection. Audio output quality was not measured.
-- New engine coverage included all 37 roulette pockets, 1,000 baccarat draw-rule combinations and 10,000 Extreme draws. The final PostgreSQL test run recorded 478 entrant wins out of 10,000. An earlier independent run had 511. Every draw contained exactly five distinct winning seats out of 100. Each tested commitment matched the revealed values. These are randomized samples, not a guarantee of a particular account's return.
-- The PostgreSQL suite covered receipt persistence, two simultaneous guest reveal requests, immutable staff outcomes, startup migrations, ledger reconciliation and restart. The admin UI tests changed chart date and metric, searched transactions, paused the Extreme template, verified the denial of a new guest entry and restored availability. Flight and Teen Patti fullscreen controls were exercised in Chromium.
+## Performance sample
 
-## Boundaries
+Headless Chromium 156 on Linux, local service, 390 px viewport. One first-view sample took 944 ms with DOMContentLoaded at 358 ms, 27 resources and 1,197,495 transferred bytes. HD cricket changed in 100 sampled frames over 1,653 ms, flight in 99 over 1,659 ms. Both measured about 60 animation callbacks per second with 16.8 ms p95 frame intervals. These short measurements describe the test machine only. The 60 Hz dealer interface plays 24 fps video. Browser checks confirmed 540, 720 and 1080 pixel source widths. Only the procedural stadium has a 3840 × 2160 drawing mode. Device speed, network and background throttling vary.
 
-Practice only. There are no payment or transfer routes that move value. Historical adjustments remain visible. Free starter and refill amounts are system credits. Password recovery is staff-assisted. Email verification and external sports data are not configured. Recorded dealer footage was inherited from the project with Pexels attribution in the README. The video is prerecorded and the cards and state labels are animated independently. The classic card table expands within the browser window.
+## Coverage limits
 
-Active sessions, recent rounds and log views are bounded or paginated in the UI. The directory still loads the staff-visible account list before pagination. Rate limits and demo sessions are process-local. Multi-replica hosting would require a shared limiter and temporary store. No managed production backup, data restoration, comprehensive performance benchmark, external identity provider or email delivery was tested. Production data was not used for QA. See DEPLOYMENT_REPORT.md for backup and restore steps.
+No authorized live sports API was supplied. Scores are fictional or staff practice. The Test preset is a shortened practice format. Games share shell, controls and some engine components. Several use stylized 2D boards and abbreviated practice rules. Existing working games were retained. The prerecorded dealer clip loops and is paired with state-based presentation and procedural card movement. It is not motion capture of each possible hand. Accounts are staff-issued with staff-assisted recovery. No payments, cash-equivalent exchange or public signup.
 
-## Per-game checks
-
-The following list is generated from the successful integration run. Each listed game was also exercised in the browser.
-
-- k3
-- 5d
-- flight
-- spin
-- trx
-- fishing
-- rummy
-- ludo
-- mines
-- plinko
-- snakes
-- chess
-- rps
-- cricket
-- super-over
-- penalty
-- fruit
-- memory
-- puzzle
-- wheel
-- aviator-spribe
-- teen-patti
-- limbo
-- chicken-road-2
-- vortex
-- dragon-tiger
-- blackjack
-- slots
-- coinflip
-- tower
-- patti-duel
-- open-cards
-- andar-bahar
-- extreme
-- baccarat
-- roulette
-
-## Release files relative to 2edf2b4
-
-- DEPLOYMENT_REPORT.md
-- README.md
-- games.cjs
-- package.json
-- public/admin.js
-- public/arena.css
-- public/arena.js
-- public/desk.css
-- public/pack.js
-- public/player.html
-- public/player.js
-- public/premium.css
-- public/studio.js
-- schema.sql
-- server.cjs
-- tables.cjs
-- test/browser.cjs
-- test/controls.cjs
-- test/cricket-browser.cjs
-- test/cricket.cjs
-- test/finish.cjs
-- test/integration.cjs
-- test/motion.cjs
-- test/screens.cjs
-- test/smoke.cjs
-- test/tables.cjs
-- test/visual.cjs
-- verification/REPORT.md
+Evidence covers representative paths, not every button permutation, physical Android or iOS hardware, every browser or long-running production load. The local SQL upgrade rehearsal does not verify an independent production backup. Keep source, local captures and live verification distinct.

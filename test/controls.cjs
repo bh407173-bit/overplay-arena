@@ -3,6 +3,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
 const assert=require('node:assert/strict')
 const range=(n,b=0)=>Array.from({length:n},(_,i)=>i+b)
 const options={
+ 'one-day':[0,1],'lucky-seven':[0,1,2],quiz:[0,1,2],scripted:['Next'],
  baccarat:['Player','Banker','Tie'],roulette:['Red','Black','Odd','Even',0,1,36],
  'dragon-tiger':['Dragon','Tiger','Tie'],'open-cards':[0,1],'patti-duel':[0,1],
  'andar-bahar':[0,1],limbo:[1.5,2,3,5,10,20],rps:[0,1,2],cricket:[0,1,2],

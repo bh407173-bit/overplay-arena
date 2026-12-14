@@ -28,3 +28,14 @@ for(let p=0;p<=9;p++)for(let b=0;b<=9;b++)for(let z=0;z<=9;z++){
  assert.equal(draw.player.length===3,p<=5&&b<8)
 }
 console.log('PASS 37 roulette pockets and 1,000 baccarat third-card cases')
+const log=init('scripted')
+for(let i=0;i<10;i++){
+ const turn=step('scripted',log,'Next')
+ assert.equal(turn.multiple,i===9?1:undefined)
+}
+assert.equal(log.log.filter(Boolean).length,2)
+assert.throws(()=>step('scripted',log,'Next'))
+assert.equal(view('one-day',init('one-day'),false).hands.flat().filter(n=>n===null).length,4)
+assert.equal(view('quiz',init('quiz'),false).ids,undefined)
+for(let k=0;k<52;k++)assert.equal(step('lucky-seven',{card:k},k%13===6?1:k%13<6?0:2).multiple,k%13===6?12:2)
+console.log('PASS scripted 2/10, one-day and quiz masking, 52 Lucky 7 ranks')

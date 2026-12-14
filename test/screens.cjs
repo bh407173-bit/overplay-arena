@@ -20,7 +20,7 @@ const url=id=>base+'#game/'+id
    await p.waitForSelector('.card')
    await capture('home')
    await p.click('[data-provider="Card Studio"]')
-   assert.equal(await p.locator('.card').count(),4)
+   assert.equal(await p.locator('.card').count(),5)
    await p.goto(base+'#games')
    await p.waitForSelector('.all-titles')
    await capture('library')
@@ -58,7 +58,7 @@ const url=id=>base+'#game/'+id
       await p.getByRole('button',{name:'Show',exact:true}).click()
       await p.waitForSelector('.winner')
      }
-     if(['teen-patti','extreme','roulette','baccarat','patti-duel','dragon-tiger','andar-bahar','plinko'].includes(id)){
+     if(['one-day','lucky-seven','teen-patti','extreme','roulette','baccarat','patti-duel','dragon-tiger','andar-bahar','plinko'].includes(id)){
       await p.waitForTimeout(id==='roulette'?1800:700);await capture(id+'-result')
      }
      console.log('PASS',w,id)

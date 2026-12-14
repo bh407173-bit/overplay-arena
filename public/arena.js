@@ -1,30 +1,28 @@
 // Vector scenery. All timings here are cosmetic.
 function nightRunway(){
- const blocks=Array.from({length:58},(_,i)=>{
-  const h=4+(i*i*41+7*i)%24
-  return '<rect x="'+i*6.4+'" y="'+(228-h)+'" width="6.6" height="'+(h+2)+'"/><path d="M'+(i*6.4+1)+' '+(230-h)+'v'+h+'" stroke="#f8645f" stroke-width="1" stroke-dasharray="1 4" opacity=".45"/>'
- }).join('')
- return `<svg viewBox="0 0 360 230" class="night" preserveAspectRatio="none" aria-hidden="true">
- <defs><pattern id="ticks" width="30" height="25" patternUnits="userSpaceOnUse"><path d="M30 0H0V25" stroke="#fff" stroke-opacity=".09" fill="none"/><circle cx="1" cy="1" r=".55" fill="#ffffff54"/></pattern>
- <linearGradient id="skyline" x2="0" y2="1"><stop stop-color="#060609"/><stop offset=".67" stop-color="#170e1b"/><stop offset="1" stop-color="#c02d41"/></linearGradient></defs>
- <rect width="360" height="230" fill="url(#skyline)"/><rect width="360" height="230" fill="url(#ticks)"/>
- <circle cx="307" cy="163" r="29" fill="#ff9b72" opacity=".8"/>
- <path d="M0 203L40 171 55 179 88 152 108 174 118 171 156 202 187 177 222 193 258 167 272 175 290 167 304 180 342 149 360 158V230H0Z" fill="#43132b"/>
- <path d="M0 191L35 181 65 195 108 183 147 206 200 184 230 200 253 198 276 183 312 194 360 172V230H0Z" fill="#241124"/>
- <g fill="#0b0912">${blocks}<path d="M260 219h12v-29h-4v-14h-2v14h-6z"/></g>
- </svg><div class="sky-streaks"></div><span class="timer-bar"></span>`
+ return `<div class="radar"></div><div class="speedlines"></div><svg viewBox="0 0 360 230" class="night" preserveAspectRatio="none" aria-hidden="true">
+ <defs><pattern id="ticks" width="30" height="25" patternUnits="userSpaceOnUse"><path d="M30 0H0V25" stroke="#fff" stroke-opacity=".09" fill="none"/><circle cx="1" cy="1" r=".65" fill="#ffffff54"/></pattern></defs>
+ <rect width="360" height="230" fill="url(#ticks)"/></svg><div class="seconds">${[0,3,6,9,12,15,18].map(t=>'<i>'+t+'s</i>').join('')}</div><span class="timer-bar"></span>`
 }
 function redJet(){
- return `<svg viewBox="-35 0 165 72" class="airliner" aria-hidden="true">
- <defs><linearGradient id="jetbody" x2="0" y2="1"><stop stop-color="#ffb4a0"/><stop offset=".36" stop-color="#ff4b52"/><stop offset="1" stop-color="#a30023"/></linearGradient></defs>
- <path class="flame" d="M15 33L-33 38L16 44Z" fill="#ff7213"/><path d="M18 35L-18 38L18 41Z" fill="#fffab4"/>
- <path d="M59 30L21 3H37L96 28" fill="#d12037"/><path d="M56 28L39 15L68 28" fill="white"/>
- <path d="M8 39L0 10H11L35 30L76 26Q85 9 105 26Q123 29 128 37Q117 46 93 46H35L9 41Z" fill="url(#jetbody)" stroke="#ff9090"/>
- <path d="M79 26Q87 12 103 26Z" fill="#101423"/><path d="M82 24Q90 15 98 24Z" fill="#9ae4f2"/>
- <path d="M9 38L30 34L118 36L36 40M43 39L19 69L40 67L94 39" fill="#f8eee9"/>
- <path d="M24 68L59 40L87 40L39 66Z" fill="#ef2140"/><path d="M5 14L22 29H10Z" fill="#fff"/></svg>`
+ return `<svg viewBox="-48 0 310 139" class="airliner" aria-hidden="true">
+ <defs>
+ <linearGradient id="jetbody" x2="0" y2="1"><stop stop-color="#ffc6af"/><stop offset=".12" stop-color="#ff3b34"/><stop offset=".44" stop-color="#f60b22"/><stop offset=".53" stop-color="#820010"/><stop offset=".85" stop-color="#330415"/><stop offset="1" stop-color="#f72c41"/></linearGradient>
+ <linearGradient id="glass" x2=".75" y2="1"><stop stop-color="#02060e"/><stop offset=".22" stop-color="#9cd5ef"/><stop offset=".43" stop-color="#354455"/><stop offset=".65" stop-color="#090e23"/><stop offset="1" stop-color="#030303"/></linearGradient>
+ <linearGradient id="smoke"><stop stop-color="#ff212d" stop-opacity="0"/><stop offset="1" stop-color="#ffeece"/></linearGradient>
+ </defs>
+ <path d="M78 64L-48 56V90L72 78" fill="url(#smoke)"/>
+ <path d="M112 55L54 9L85 10L193 54Z" fill="url(#jetbody)" stroke="#ff5141"/>
+ <path d="M14 74L3 19Q15 11 25 21L56 54L103 48Q145 10 167 46L208 44Q229 49 230 66T202 96Q124 94 14 74" fill="url(#jetbody)" stroke="#ff9279" stroke-width="2"/>
+ <path d="M106 48Q141 15 165 46Z" fill="url(#glass)" stroke="white"/><path d="M136 31L144 46M192 44V96M202 44V96" stroke="#eee" stroke-width="2"/>
+ <path d="M0 65L188 55L41 69L-4 83L-19 79Z" fill="#ffe7cb"/>
+ <path d="M155 82L139 117M178 77L159 117" fill="none" stroke="#bbb" stroke-width="4"/>
+ <ellipse fill="#111" stroke="#555" cx="149" cy="120" rx="14" ry="11"/><path fill="url(#jetbody)" d="M112 117Q160 97 171 120L139 122Z"/>
+ <path d="M119 70L41 121L90 118L195 68Z" fill="url(#jetbody)" stroke="#ff9979" stroke-width="2"/><path d="M69 102L120 109L108 115L57 111Z" fill="white"/>
+ <ellipse cx="219" cy="68" rx="9" ry="22" fill="#12111a"/><path class="spinner" d="M230 68Q209 5 230 1L234 64Q252 132 233 138Z" fill="#fff"/><path d="M223 57Q267 68 223 79Z" fill="url(#jetbody)"/></svg>`
 }
 function immersive(on){
+ if(document.body.classList.contains('big-pitch'))return
  document.body.classList.toggle('immersive',on)
  const area=main.querySelector('.game-layout')
  area?.classList.toggle('cinema',on)
@@ -91,10 +89,10 @@ function chessMan(c){
   k:'M24 2V14M18 7H30M13 37L6 20Q7 10 24 15Q41 10 42 20L35 37ZM24 15V27M13 31H35'}
  return `<svg class="chessman" viewBox="0 0 48 48" fill="${light?'#fff8de':'#182137'}" stroke="${light?'#44382b':'#0b0d16'}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="${paths[kind]}"/><path d="M11 35H37L41 43H7Z"/><path d="M16 38H32" stroke="${light?'#cf9c65':'#899bb0'}"/></svg>`
 }
-function raceBoard(s,snake){
+function raceBoard(s,snake,finished=false){
  const a=snake?[s.player||0]:s.player||[0,0],b=snake?[s.cpu||0]:s.cpu||[0,0]
  const pos=v=>v.map(n=>n||'Start').join(' · ')
- const tag=(v,n,cls)=>v.map((x,i)=>x===n?`<i class="token ${cls}">${snake?'':i?'B':'A'}</i>`:'').join('')
+ const tag=(v,n,cls)=>v.map((x,i)=>x===n?`<i class="token ${cls}" data-pin="${cls}${i}">${snake?'':i?'B':'A'}</i>`:'').join('')
  const order=snake?range(36).map(i=>36-Math.floor(i/6)*6-(Math.floor(i/6)%2?5-i%6:i%6)):[1,2,3,4,5,16,0,0,0,6,15,0,0,0,7,14,0,0,0,8,13,12,11,10,9]
  const cells=order.map(n=>n?`<span><small>${n}</small>${tag(a,n,'gold-pin')}${tag(b,n,'pink-pin')}</span>`:'<div></div>').join('')
  const point=n=>{const k=order.indexOf(n);return [k%6*60+34,Math.floor(k/6)*60+35]}
@@ -102,7 +100,7 @@ function raceBoard(s,snake){
   const [x,y]=point(start),[u,v]=point(end)
   if(end<start)return `<path stroke="#ff6282" stroke-width="8" d="M${x} ${y}C${x+36} ${y+25} ${u-30} ${v-36} ${u} ${v}"/><circle fill="#ff6282" cx="${x}" cy="${y}" r="7"/><circle fill="#3c0611" cx="${x+3}" cy="${y}" r="2"/>`
   return `<path stroke="#ffce72" stroke-width="12" d="M${x} ${y}L${u} ${v}"/><path stroke="#27433c" stroke-linecap="butt" stroke-dasharray="7 3" stroke-width="8" d="M${x} ${y}L${u} ${v}"/>`
- }).join('')+'</svg>':`<div class="ludo-hub">${dieFace(s.roll||5)}<small>HOME · 16</small></div>`
+ }).join('')+'</svg>':`<div class="ludo-hub"><div class="start-pins">${tag(a,0,'gold-pin')}${tag(b,0,'pink-pin')}</div>${dieFace(s.roll||5)}<small>HOME · 16</small></div>`
  const action=snake?move('Roll'):[0,1].map(i=>a[i]<16?move(i,'Move token '+(i?'B':'A')):'').join('')
- return [`<div class="race"><div class="runners"><strong>You &nbsp; ${pos(a)}</strong><strong>CPU &nbsp; ${pos(b)}</strong></div><div class="course">${cells}${tracks}</div><b>${snake?s.rolls?'Rolled '+s.rolls.join(' / '):'First to 36':'Roll '+(s.roll||5)+' · Choose a token'}</b></div>`,action]
+ return [`<div class="race"><div class="runners"><strong>You &nbsp; ${pos(a)}</strong><strong>CPU &nbsp; ${pos(b)}</strong></div><div class="course">${cells}${tracks}</div><b>${finished?'Race complete':snake?s.rolls?'Rolled '+s.rolls.join(' / '):'First to 36':'Roll '+(s.roll||5)+' · Choose a token'}</b></div>`,action]
 }

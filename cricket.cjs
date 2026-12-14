@@ -71,7 +71,7 @@ function evaluate(q,m){
  if(k==='boundaries')return finish(true,yes(balls.filter(x=>x.extra!=='wide'&&[4,6].includes(x.runs)).length>=t))
  return finish(true,yes(runs>=t))
 }
-const state=(q,m)=>q.result==='refund'?'refunded':q.result?'settled':evaluate(q,m).closed?'locked':(q.paused||m.stopped)?'suspended':'open'
+const state=(q,m)=>q.result==='refund'?'refunded':q.result?'settled':evaluate(q,m).closed?'locked':(q.paused||m.stopped||m.interrupted)?'suspended':'open'
 const earned=(p,result)=>result==='refund'?p.stake:p.side===result?Math.floor(p.stake*p.rate10/10):0
 async function history(c,id){
  const rows=(await c.query(`SELECT p.side,p.stake,p.reward,p.at,q.*,p.rate10 AS accepted_rate,p.at AS picked_at,m.home,m.away
@@ -80,7 +80,7 @@ async function history(c,id){
  return rows.map(x=>({match:x.match,home:x.home,away:x.away,title:title(x),at:x.picked_at,
   rate10:x.accepted_rate,side:x.side,result:x.result,reward:x.reward,stake:x.stake,note:x.note}))
 }
-function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change}){
+function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change}){
  const admin=surface==='admin'
  const getMatch=async(c,id)=>{
   const m=await one(c,'SELECT * FROM matches WHERE id=$1 FOR UPDATE',[uuid(id)])
@@ -91,7 +91,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
  route('get','/matches',async(c,req,res,u)=>{
   // A single read snapshot prevents a score from racing its corresponding results.
   const id=req.query.id?uuid(req.query.id):null
-  const rows=(await c.query(`SELECT m.*,
+  const rows=(await c.query(`SELECT m.*,EXISTS(SELECT 1 FROM match_favorites f WHERE f.match=m.id AND f.player=$1) favorite,
    COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls,
    COALESCE((SELECT json_agg(row_to_json(y) ORDER BY y.at,y.id) FROM (
     SELECT q.*,CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10) END mine
@@ -107,6 +107,14 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   return rows
  },admin?'games':false)
  if(!admin){
+  require('./league.cjs').startLeague({db,transaction,one,publish,getMatch,settle,scoreboard})
+  route('post','/match/favorite',async(c,req,res,u)=>transaction(c,async()=>{
+   const id=uuid(req.body.match),star=req.body.favorite
+   if(typeof star!=='boolean'||!await one(c,'SELECT id FROM matches WHERE id=$1',[id]))fail('Unknown fixture.')
+   await c.query(star?'INSERT INTO match_favorites(player,match) VALUES($1,$2) ON CONFLICT DO NOTHING':'DELETE FROM match_favorites WHERE player=$1 AND match=$2',[u.id,id])
+   await publish(c,'player:'+u.id)
+   return {favorite:star}
+  }),true)
   route('post','/predict',async(c,req,res,u)=>transaction(c,async()=>{
    const b=req.body,m=await getMatch(c,b.match)
    const q=await one(c,'SELECT * FROM challenges WHERE match=$1 AND id=$2',[m.id,uuid(b.challenge||m.id)])
@@ -140,6 +148,11 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   await publish(c,'matches')
   return response
  }),'games')
+ write('/match/interrupt',async(c,b,u,m)=>{
+  if(m.winner||typeof b.pause!=='boolean'||b.revision!==m.revision||b.pause===m.interrupted)fail('Refresh this fixture first.',409)
+  await c.query("UPDATE matches SET interrupted=$2,revision=revision+1,gate=gate+1,next_tick=CASE WHEN simulation THEN greatest(starts,now()+interval '25 seconds') END WHERE id=$1",[m.id,b.pause])
+  await audit(c,u,b.pause?'cricket.interrupted':'cricket.resumed',{match:m.id})
+ })
  write('/match',async(c,b,u)=>{
   const home=label(b.home,70),away=label(b.away,70),starts=iso(b.starts)
   if(home.toLowerCase()===away.toLowerCase())fail('Choose two different teams.')
@@ -147,6 +160,17 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   const id=randomUUID()
   await c.query('INSERT INTO matches(id,home,away,home_logo,away_logo,format,starts,overs) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,home,away,b.homeLogo||null,b.awayLogo||null,label(b.format,30),starts,amount(b.overs,50)])
   await c.query("INSERT INTO challenges(id,match,kind,cutoff) VALUES($1,$1,'winner',$2)",[id,starts])
+  const sim=b.simulation===true||b.simulation==='on'
+  const xi=(value,i)=>{
+   const rows=value?label(value,570).split(',').map(x=>label(x,50)):sim?require('./league.cjs').squads[i]:[]
+   if(rows.length&&(rows.length!==11||new Set(rows.map(r=>r.toLowerCase())).size!==11))fail('Enter 11 different players separated by commas.')
+   return JSON.stringify(rows)
+  }
+  await c.query('UPDATE matches SET competition=$2,venue=$3,home_xi=$4,away_xi=$5,simulation=$6,next_tick=CASE WHEN $6 THEN starts END WHERE id=$1',[id,b.competition?label(b.competition,60):'',b.venue?label(b.venue,90):'',xi(b.homeXI,0),xi(b.awayXI,1),sim])
+  if(sim){
+   await c.query("INSERT INTO challenges(id,match,kind,cutoff) VALUES($1,$2,'toss',$3)",[randomUUID(),id,starts])
+   await require('./league.cjs').questions(c,await getMatch(c,id))
+  }
   await audit(c,u,'cricket.create',{id,home,away,starts,overs:b.overs})
   return {id}
  })
@@ -260,6 +284,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   await audit(c,u,'cricket.'+action,{match:m.id,challenge:q.id,reason:action==='void'?b.reason:null})
  })
  write('/toss',async(c,b,u,m)=>{
+  if(m.interrupted||m.simulation)fail('Staff scoring is disabled during interruptions and automated play.',409)
   if(m.balls.length||b.revision!==m.revision)fail('The score has changed or play has begun.',409)
   if(!['home','away'].includes(b.side)||!['bat','field'].includes(b.decision))fail('Select the toss winner and decision.')
   const reason=m.toss?label(b.reason,250):null
@@ -269,6 +294,7 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   await settle(c,u,m,reason)
  })
  write('/ball',async(c,b,u,m)=>{
+  if(m.interrupted||m.simulation)fail('Staff scoring is disabled during interruptions and automated play.',409)
   const correct=b.correct===true
   if((m.winner&&!correct)||new Date(m.starts)>new Date())fail('Match unavailable. Check the start time.')
   if(b.expected!==m.balls.length||b.revision!==m.revision)fail('Score changed. Refresh before adding the ball.',409)
@@ -286,6 +312,8 @@ function register({surface,route,transaction,one,fail,amount,label,iso,uuid,audi
   const params=Object.values(delivery)
   if(correct)await c.query('UPDATE balls SET runs=$3,wicket=$4,commentary=$5,extra=$6,batter=$7,caught=$8 WHERE match=$1 AND innings=$2 AND id=$9',[...params,before.id])
   else await c.query('INSERT INTO balls(match,innings,runs,wicket,commentary,extra,batter,caught) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',params)
+  delivery.bowler=b.bowler?label(b.bowler,50):''
+  await c.query('UPDATE balls SET bowler=$2 WHERE id=(SELECT id FROM balls WHERE match=$1 ORDER BY id DESC LIMIT 1)',[m.id,delivery.bowler])
   m.balls.push(delivery)
   await audit(c,u,correct?'cricket.correct':'cricket.ball',{before,delivery,reason})
   await settle(c,u,m,reason)

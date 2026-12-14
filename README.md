@@ -1,6 +1,6 @@
 # OverPlay Arena
 
-A free practice platform with 36 games, a cricket scoring desk and two separate web services. PTS are simulated scores. They cannot be purchased, transferred, redeemed or withdrawn. There is no payment integration.
+A free practice platform with 40 games, a cricket scoring desk and two separate web services. PTS are simulated scores. They cannot be purchased, transferred, redeemed or withdrawn. There is no payment integration.
 
 ## Quick start
 
@@ -28,7 +28,7 @@ Run `npm test` without DATABASE_URL for disposable embedded tests. For PostgreSQ
 
 ## Practice release
 
-There are 36 built-in game templates. European Roulette has a single zero, 37 number choices and four outside choices. Spin Challenge retains its shorter red, black and gold wheel. Baccarat follows single-deck punto banco draw rules. Teen Patti, 20–20, Open Cards and Andar Bahar have independent tables.
+There are 40 built-in game templates. European Roulette has a single zero, 37 number choices and four outside choices. Spin Challenge retains its shorter red, black and gold wheel. Baccarat follows single-deck punto banco draw rules. Teen Patti, 20–20, Open Cards and Andar Bahar have independent tables.
 
 Extreme 100 is an optional tournament under Arcade. The entry costs 100 virtual PTS. One of 100 simulated seats represents the player. A uniformly sampled set of exactly five different seats wins. The other 95 lose. A win returns 2,000 PTS including the entry. No other game's odds change. The draw is final when the entry is created. The reveal action only settles that draw.
 
@@ -39,3 +39,11 @@ The first Play creates a guest practice session. To issue a saved account open A
 ## Reproduction
 
 Run the integration suite described above. Run `node test/finish.cjs` to exercise a legal path to a terminal result in every engine. Additional local Chromium checks use PLAYWRIGHT_MODULE and CHROMIUM_PATH. With a separate disposable development service, set PORT, ADMIN_PORT and temporary owner credentials. Run `node test/visual.cjs` for viewport and admin checks, `node test/motion.cjs` for real media and flight animation checks, `node test/controls.cjs` for extra input combinations and `node test/screens.cjs` for mobile and desktop captures. These local scripts play practice rounds. The visual suite creates a test player and toggles tournament availability. Use only isolated services and run each browser suite separately to stay below request limits.
+
+## V5 cricket and graphics
+
+Open #cricket for the match centre. Search, expand or save a fixture. Open a match for innings, scorecard, commentary, practice challenges and a replay of the latest delivery. The automated practice league uses fictional scores. It is enabled in production by default and can be configured with SHOW_LEAGUE. The cricket desk can pause simulated fixtures. Only staff-created manual fixtures accept scoring changes. All formats are abbreviated practice including the Test category.
+
+The flight simulator allows two independently collectible positions on a shared trajectory. The graphics menu offers automatic, Standard, HD and Ultra HD settings. The cricket renderer draws up to 3840 × 2160. Dealer profiles use 540 × 960, 720 × 1280 and 1080 × 1920 encodes of the same 24 fps vertical clip. Scripted Ten is a free, deterministic lesson with exactly two successes on steps 3 and 8. It is separate from the random Extreme 100 draw and normal games.
+
+Additional disposable-service checks are in test/match-centre.cjs, test/play-through.cjs and test/performance.cjs. See [V5 test report](verification/REPORT.md) for coverage and limits.

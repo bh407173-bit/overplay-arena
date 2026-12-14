@@ -115,3 +115,20 @@ CREATE TABLE IF NOT EXISTS extreme_draws(
  nonce text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS extreme_time ON extreme_draws(at DESC);
+
+-- Match centre v2. Keep old score sheets and staff-managed fixtures intact.
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS venue text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS competition text NOT NULL DEFAULT '';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS home_xi jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS away_xi jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS interrupted boolean NOT NULL DEFAULT false;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS simulation boolean NOT NULL DEFAULT false;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS auto_series boolean NOT NULL DEFAULT false;
+ALTER TABLE matches ADD COLUMN IF NOT EXISTS next_tick timestamptz;
+ALTER TABLE balls ADD COLUMN IF NOT EXISTS bowler text NOT NULL DEFAULT '';
+CREATE INDEX IF NOT EXISTS feed_due ON matches(next_tick) WHERE simulation AND NOT interrupted AND winner IS NULL;
+CREATE TABLE IF NOT EXISTS match_favorites(
+ player uuid REFERENCES players ON DELETE CASCADE, match uuid REFERENCES matches ON DELETE CASCADE,
+ PRIMARY KEY(player,match)
+);
+INSERT INTO arena_migrations(version) VALUES('arena-v5') ON CONFLICT DO NOTHING;

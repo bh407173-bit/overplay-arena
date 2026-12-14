@@ -50,12 +50,12 @@ async function run(){
   await stop()
   await start('player',env.PORT)
   const lobby=await (await fetch('http://127.0.0.1:'+env.PORT+'/api/lobby')).json()
-  assert.equal(lobby.games.length,36)
+  assert.equal(lobby.games.length,40)
   const c=new Client({connectionString:env.DATABASE_URL})
   try{
    await c.connect()
    const {rows:[r]}=await c.query('SELECT count(distinct game)::int AS games, (SELECT count(*)::int FROM game_templates) AS templates FROM rounds')
-   assert.deepEqual(r,{games:36,templates:36})
+   assert.deepEqual(r,{games:40,templates:40})
    assert.equal((await c.query('SELECT id FROM players p WHERE pts<>(SELECT coalesce(sum(delta),0) FROM ledger WHERE player=p.id)')).rowCount,0)
    console.log('PASS PostgreSQL persistence, restart, template records and point balances')
   }finally{await c.end()}

@@ -17,7 +17,7 @@ function solution(board){
  }
  throw Error('No solution')
 }
-const single={k3:11,'5d':2,spin:'Gold',trx:0,fishing:0,plinko:3,snakes:'Roll',rps:1,cricket:1,'super-over':2,penalty:1,fruit:[1,2],wheel:1,limbo:2,'dragon-tiger':'Tiger',blackjack:'Stand',slots:'Spin','open-cards':0,'patti-duel':1,'andar-bahar':0,baccarat:'Banker',roulette:0,extreme:'Reveal'}
+const single={k3:11,'5d':2,spin:'Gold',trx:0,fishing:0,plinko:3,snakes:'Roll',rps:1,cricket:1,'super-over':2,penalty:1,fruit:[1,2],wheel:1,limbo:2,'dragon-tiger':'Tiger',blackjack:'Stand',slots:'Spin','open-cards':0,'patti-duel':1,'andar-bahar':0,baccarat:'Banker',roulette:0,'one-day':1,'lucky-seven':1,quiz:0,scripted:'Next',extreme:'Reveal'}
 const paths={flight:['Climb','Land'],'teen-patti':['Peek','Show'],'chicken-road-2':['Cross','Collect'],tower:[2,'Collect'],mines:[0,'Collect'],coinflip:['Tails','Collect'],vortex:['Dive','Collect']}
 for(const id of Object.keys(games)){
  let s=init(id),end

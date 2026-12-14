@@ -3,18 +3,19 @@ let sound=false,motion=!matchMedia('(prefers-reduced-motion: reduce)').matches,a
 function ping(hz=660){
  if(!sound||!window.AudioContext)return
  audioCtx??=new AudioContext()
+ if(audioCtx.state==='suspended')audioCtx.resume()
  const o=audioCtx.createOscillator(),g=audioCtx.createGain()
- o.frequency.value=hz;g.gain.setValueAtTime(.05,audioCtx.currentTime)
+ o.type='sine';o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(hz*1.45,audioCtx.currentTime+.11);g.gain.setValueAtTime(.05,audioCtx.currentTime)
  g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.16)
  o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17)
 }
 function preferences(cards=true){
- return `<div class="prefs">${button(sound?'Sound on':'Sound off','data-audio')}${button(motion?'Motion on':'Motion off','data-motion')}${cards?button('Full screen','data-wide'):''}</div>`
+ return `<div class="prefs">${renderSettings()}${button(sound?'Sound on':'Sound off','data-audio')}${button(motion?'Motion on':'Motion off','data-motion')}${cards?button('Full screen','data-wide'):''}</div>`
 }
 function airGame(g,r,history,last){
  const live=r&&!r.done,shown=r||last,s=shown?.state
- const record=history.filter(x=>x.state.engine).map(x=>`<span class="${x.state.collected?'ok':''}">${(x.state.cents/100).toFixed(2)}×</span>`).join('')
- const stake=live?r.stake:100
+ const record=(r?.done?[r,...history.filter(x=>x.id!==r.id)]:history).filter(x=>x.state.engine).map(x=>`<span class="${x.state.collected?'ok':''}">${(x.state.cents/100).toFixed(2)}×</span>`).join('')
+ const pos=r?.state.positions, stake=live?pos?.[0].stake||r.stake:100
  const own=profile?.history.filter(x=>x.game===g.id).slice(0,8)||[]
  return `<a class="breadcrumb" href="#games">‹ All games</a><div class="game-title"><h1>${esc(g.name)}</h1>${me&&!practice?button(profile?.favorites.includes(g.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div>
  <div class="game-layout flight-deck"><div class="game-area ${r?'':'demo'}">
@@ -24,10 +25,14 @@ function airGame(g,r,history,last){
  ${redJet()}
  <strong id="mult">1.00×</strong><small id="phase">Preview</small>
  </div>
- <div class="flight-entry"><label>Practice PTS<input id="stake" aria-label="Practice PTS" type="number" inputmode="numeric" min="100" max="10000" value="${stake}" ${live||!me?'disabled':''}></label>${preferences()}</div>
- <div class="pilot-controls"><button class="takeoff" id="play" ${live?'disabled':''}><b><svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 0L16 8L2 16Z"/></svg> Start</b><small>${live?'Flight active':me?'100–10,000 PTS':'100 PTS'}</small></button>
- <button class="cashout" data-move="&quot;Collect&quot;" disabled><b><svg width="17" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M7 0h2v8l3-3 1 2-5 5-5-5 1-2 3 3zM1 11h2v3h10v-3h2v5H1z"/></svg> Collect</b><small>After takeoff</small></button></div>
- ${r?.done?'<strong>'+esc(outcome(r))+'</strong>':''}
+ <div class="air-tools"><small>ONE FLIGHT · TWO POSITIONS</small>${preferences()}</div>
+ <div class="air-entries">
+ ${['A','B'].map((id,i)=>`<div><label>${i?'<input type="checkbox" id="dual-flight" '+(live?'disabled ':'')+(pos?'checked':'')+'> ':''}${id} · Practice PTS
+ <input type="number" aria-label="Position ${id} PTS" inputmode="numeric" id="${i?'stake-b':'stake'}" min="100" max="10000" value="${i?pos?.[1].stake||100:stake}" ${live||!me||i&&!pos?'disabled':''}></label>
+ <button class="cashout" data-slot="${i}" data-move="&quot;Collect${i?'B':''}&quot;" disabled><b>Collect ${id}</b><small>After takeoff</small></button></div>`).join('')}</div>
+ <div class="pilot-controls"><button class="takeoff" id="play" ${live?'disabled':''}><b><svg width="15" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M2 0L16 8L2 16Z"/></svg> Start</b><small>${live?'Flight active':'Start selected positions'}</small></button>
+ <div class="flight-cost"><small>${live?'Committed':'Total entry'}</small><b id="cost">${live?r.stake:pos?200:100} PTS</b><small>${live?'Collect separately':'Minimum 100 per position'}</small></div></div>
+ ${r?.done?'<div class="flight-result"><strong>'+esc(outcome(r))+'</strong><small>'+((r.reward-r.stake)>0?'+':'')+(r.reward-r.stake)+' net PTS</small></div>':''}
  ${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}
  </div><aside>
  <section class="panel"><h2>Your flights</h2>${own.map(x=>`<div class="scoreline"><span>${x.stake} PTS</span><b>${x.done?outcome(x):'In flight'}</b></div>`).join('')||'<p>Start a flight to see your history here.</p>'}</section>
@@ -41,13 +46,13 @@ async function syncAir(r){
  try{
   const v=await api('/round/'+r.id,{version:r.version,move:'Sync'})
   if(current?.round!==r||route()!=='game/'+r.game||pending)return
-  if(v.done){
+  if(v.done||v.version>r.version){
    current.round=v
    ping(270)
    await identity()
    if(me)profile=await api('/profile')
    if(current?.round===v&&route()==='game/'+r.game){
-    current.recent=[v,...current.recent.filter(x=>x.id!==v.id)].slice(0,8)
+    if(v.done)current.recent=[v,...current.recent.filter(x=>x.id!==v.id)].slice(0,8)
     main.innerHTML=gamePage()
    }
   }else Object.assign(r.state,v.state,{base:performance.now()})
@@ -58,26 +63,30 @@ function animateAir(el){
  const r=current.round,origin=performance.now(),s=r?.state
  if(s)s.base??=origin
  const line=el.querySelector('.trail'),fill=el.querySelector('.shade'),jet=el.querySelector('.airliner')
- const text=el.querySelector('#mult'),status=el.querySelector('#phase'),btn=main.querySelector('.cashout')
+ const text=el.querySelector('#mult'),status=el.querySelector('#phase'),buttons=main.querySelectorAll('.cashout'),seconds=el.querySelector('.seconds')
  let last=0,lastSync=origin,stage=''
  function frame(t){
   if(!el.isConnected)return
-  if(t-last<(motion?15:175)){requestAnimationFrame(frame);return}
+  if(t-last<(motion?(document.documentElement.dataset.detail==='0'?30:15):175)){requestAnimationFrame(frame);return}
   last=t
   const demo=!r,ms=demo?(motion?(t-origin+5800)%12500:5300):r.done?s.ended-s.launch:s.serverTime-s.launch+t-s.base
   const stale=!demo&&!r.done&&t-s.base>2300
   const mode=demo?'Practice preview':r.done?s.collected?'Collected · settled':'Flight ended · settled':stale?'Reconnecting…':ms<0?'Takeoff in '+Math.ceil(-ms/1000):'Running'
   const cents=r?.done?s.cents:Math.floor(100*Math.exp(Math.max(0,Math.min(ms,17800))/6000))
-  if(stage!==mode){stage=mode;status.textContent=mode;el.dataset.mode=mode.split(' ')[0];if(!demo)ping(ms<0?420:800)}
+  if(stage!==mode){stage=mode;status.textContent=mode;el.dataset.mode=mode.split(' ')[0];if(!demo){ping(ms<0?420:800);if(mode==='Running')flyby(1);if(r.done)flyby(.45)}}
   const display=stale?'—':(cents/100).toFixed(2)+'×'
   if(text.textContent!==display)text.textContent=display
-  const disabled=mode!=='Running'||pending
-  if(btn.disabled!==disabled)btn.disabled=disabled
-  const amount=mode==='Running'?Math.floor(r.stake*cents/100)+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
-  if(btn.querySelector('small').textContent!==amount)btn.querySelector('small').textContent=amount
-  const p=Math.min(1,Math.max(0,ms/17800)),x=36+280*p,y=195-131*p*p
+  buttons.forEach((btn,i)=>{
+   const position=s?.positions?.[i],off=i===1&&!position
+   const disabled=mode!=='Running'||pending||!!off||position?.paid!=null
+   if(btn.disabled!==disabled)btn.disabled=disabled
+   const amount=position?.paid!=null?'Saved · '+position.paid+' PTS':off?(r&&!r.done?'Inactive':'Optional'):mode==='Running'?Math.floor((position?.stake||r.stake)*cents/100)+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
+   if(btn.lastElementChild.textContent!==amount)btn.lastElementChild.textContent=amount
+  })
+  const p=Math.min(1,Math.max(0,ms/17800)),x=36+267*p,y=190-139*p*p
+  seconds.style.setProperty('--elapsed',p*100+'%')
   el.querySelector('.timer-bar').style.transform='scaleX('+Math.max(0,Math.min(1,-ms/3000))+')'
-  const d='M 0 212 L 36 195 Q '+(36+(x-36)*.5)+' 195 '+x+' '+y
+  const d='M 0 190 L 36 190 Q '+(36+(x-36)*.5)+' 190 '+x+' '+y
   line.setAttribute('d',d);fill.setAttribute('d',d+' V230 H0Z')
   jet.style.cssText='left:'+x/3.6+'%;top:'+y/2.3+'%;transform:translate(-50%,-50%) rotate(-'+(3+38*p)+'deg)'
   if(!demo&&!r.done&&t-lastSync>950){lastSync=t;syncAir(r)}
@@ -92,6 +101,12 @@ document.addEventListener('DOMContentLoaded',()=>{
  }
  new MutationObserver(observe).observe(main,{childList:true})
  observe()
+ main.addEventListener('input',e=>{
+  if(!e.target.closest('.air-entries'))return
+  const b=main.querySelector('#stake-b'),dual=main.querySelector('#dual-flight').checked
+  b.disabled=!dual||!me
+  main.querySelector('#cost').textContent=(Number(main.querySelector('#stake').value)+(dual?Number(b.value):0))+' PTS'
+ })
  main.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
@@ -106,3 +121,37 @@ document.addEventListener('DOMContentLoaded',()=>{
  })
  window.addEventListener('hashchange',()=>{immersive(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})})
 })
+
+// Small synthesized audio cues, instantiated only after explicit user interaction.
+function gameSound(id){
+ if(!sound)return
+ const index=Object.keys(lobby.games).findIndex(k=>lobby.games[k].template===id)
+ const base=174.61*2**((index%19)/12)
+ const table=['teen-patti','patti-duel','one-day','lucky-seven','open-cards','andar-bahar','rummy','blackjack','baccarat','dragon-tiger'].includes(id)
+ if(table||['roulette','wheel','spin','k3','plinko'].includes(id)){
+  const duration=table?.085:.04,len=Math.floor(audioCtx.sampleRate*duration)
+  const noise=audioCtx.createBuffer(1,len,audioCtx.sampleRate),data=noise.getChannelData(0)
+  for(let i=0;i<len;i++)data[i]=(Math.random()-.5)*.16*(1-i/len)**2
+  for(let i=0;i<(table?2:8);i++){
+   const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter()
+   filter.type='bandpass';filter.frequency.value=base*(table?9:4)
+   src.buffer=noise;src.connect(filter).connect(audioCtx.destination)
+   src.start(audioCtx.currentTime+i*.05+i*i*.006)
+  }
+ }else{
+  ping(base);setTimeout(()=>ping(base*(index%2?1.5:1.25)),83)
+ }
+}
+function flyby(size){
+ if(!sound||!audioCtx)return
+ const ctx=audioCtx,t=ctx.currentTime
+ for(const hz of [69,70.4,142,283]){
+  const wave=ctx.createOscillator(),gain=ctx.createGain()
+  wave.type='triangle';wave.frequency.setValueAtTime(hz,t)
+  wave.frequency.exponentialRampToValueAtTime(hz*(size===1?2.25:.44),t+1.18)
+  gain.gain.setValueAtTime(.0001,t)
+  gain.gain.exponentialRampToValueAtTime(size*.041,t+.18)
+  gain.gain.exponentialRampToValueAtTime(.0001,t+1.4)
+  wave.connect(gain).connect(ctx.destination);wave.start(t);wave.stop(t+1.45)
+ }
+}

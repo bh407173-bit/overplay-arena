@@ -26,7 +26,7 @@ module.exports=async function verify({admin,operator,guest,player,second,client,
  }
  const dash=await ok(manager,'/dashboard')
  assert.equal(dash.logs.length+dash.players.length+dash.loginHistory.length,0)
- assert.equal(dash.games.length,36)
+ assert.equal(dash.games.length,40)
  assert.equal((await manager('/results',{})).status,403)
  const fixture={home:'Bengal',away:'Delhi',format:'T10',overs:10,starts:new Date(Date.now()+360000).toISOString()}
  const {id:match}=await ok(manager,'/match',fixture)

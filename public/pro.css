@@ -1,0 +1,194 @@
+.flight-panel .radar,.speedlines{position:absolute;inset:0;z-index:-4;background:radial-gradient(ellipse at 20% 120%,#90092399,transparent 72%),repeating-conic-gradient(from -5deg at 0 100%,#151218 0deg 6deg,#0a090f 6deg 12deg)}
+.speedlines{background:repeating-linear-gradient(170deg,transparent 10px,#ff9e9e25 11px,transparent 12px 35px);background-size:100% 205px;animation:speed .8s linear infinite;mask-image:linear-gradient(20deg,black,transparent 50%)}
+@keyframes speed{to{background-position:0 205px}}
+#main .flight-panel .airliner{width:clamp(85px,29%,190px);z-index:0;pointer-events:none;will-change:top,left,transform}
+.flight-panel #mult,.flight-panel #phase,.flight-panel .fly-status{position:relative;z-index:1;pointer-events:none}
+.flight-panel .trail{filter:drop-shadow(0 0 5px #ff1831)}
+.flight-panel .spinner{transform-origin:232px 68px;animation:prop .09s linear infinite}
+@keyframes prop{50%{transform:scaleY(.03);opacity:.45}}
+.flight-panel[data-mode="Flight"] .airliner,.flight-panel[data-mode="Collected"] .airliner{animation:depart .95s cubic-bezier(.49,.15,.89,.3) both}
+@keyframes depart{to{translate:60vw -42vh;opacity:0}}
+.seconds{display:flex;position:absolute;bottom:6px;left:10%;right:16%;justify-content:space-between;font:500 10px system-ui;color:#e4c6cd}
+.seconds i{font-style:normal}.seconds:before{content:'';position:absolute;left:0;right:0;top:-6px;height:1px;background:linear-gradient(to right,#fb344e var(--elapsed),#ffffff42 var(--elapsed))}
+.air-tools,.air-entries{width:100%;display:flex;justify-content:space-between;align-items:center;gap:4px}
+.air-tools small{font-size:10px;color:#c3b7bb;letter-spacing:.1em}
+.air-tools .prefs{flex-wrap:nowrap;gap:3px}
+.air-tools .prefs button{font-size:11px;padding:6px;white-space:nowrap}
+#main .flight-deck .game-area{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;align-items:stretch}
+#main .flight-deck .game-area>*{grid-column:1/-1;min-width:0}
+#main .flight-deck .pilot-controls,.air-entries,.air-entries>div{display:contents}
+.air-entries label,.flight-cost{font-size:12px;display:flex;align-items:center;justify-content:space-between;gap:5px;background:#1e1c24;border:1px solid #37333e;padding:7px 9px;border-radius:10px;color:#e3dce1;margin:0;min-width:0}
+.air-entries label{grid-column:1/-1}
+.air-entries input[type=number]{max-width:42%;padding:7px;text-align:center;font-size:16px;font-weight:700;margin:0 0 0 auto}
+.air-entries input[type=checkbox]{width:18px;height:18px;accent-color:#f5334a;margin:0}
+#main .flight-deck #play{grid-row:5;grid-column:1}
+.air-entries button[data-slot="0"]{grid-row:5;grid-column:2}
+.air-entries button[data-slot="1"]{grid-row:7;grid-column:2}
+#main .flight-deck button.cashout{display:grid;align-content:center;min-height:62px;border-radius:12px;gap:5px}
+#main .flight-deck button.cashout small{color:inherit}
+.flight-cost{flex-direction:column;justify-content:center}.flight-cost b{font-size:16px;color:#fff}
+.flight-cost small{font-size:10px}
+#main .flight-deck .air-entries label:has(#dual-flight){cursor:pointer}
+@media(min-width:900px){#main .flight-deck .game-area{grid-template-columns:repeat(2,minmax(0,1fr))}#main .flight-deck .air-tools small{font-size:12px}}
+@media(max-width:490px){.air-tools>small{display:none}.air-tools .prefs{width:100%;justify-content:space-evenly}.air-tools .prefs button{flex:1}#main .flight-deck .flight-panel{height:clamp(215px,32svh,315px)}}
+body.immersive #main .flight-deck .game-area{overflow:auto;max-height:100svh}
+@media(orientation:landscape) and (max-height:560px){body.immersive #main .flight-deck .game-area{grid-template-columns:1fr 138px 138px}body.immersive #main .flight-deck .game-area>*:not(.flight-panel),body.immersive #main .flight-deck .air-entries label{grid-column:2/4}body.immersive #main .flight-deck .flight-panel{grid-area:1/1/10/2}body.immersive #main .flight-deck #play{grid-column:2}body.immersive #main .air-entries .cashout{grid-column:3}.air-tools>small{display:none}}
+.static .airliner,.static .spinner,.static .speedlines{animation:none!important}
+#main .flight-deck .game-area{justify-items:stretch}
+#main .flight-deck button.cashout{width:100%;justify-self:stretch}
+#main .air-entries label{width:100%;justify-self:stretch}
+#main .playfield.patti{background:radial-gradient(ellipse at 50% 70%,#16604e,#093a33 47%,#071d1d 75%);box-shadow:inset 0 -12px 18px #010f0f,0 0 0 3px #0b090c,0 0 0 4px #79592e}
+#main .playfield.patti .seats:before{content:'OVERPLAY   •   CLUB';position:absolute;bottom:5%;inset-inline:-5%;height:90%;font:700 10px system-ui;letter-spacing:.24em;display:flex;align-items:center;justify-content:center;color:#e8d2a151;border-bottom:1px dashed #ecd6a447;border-radius:0 0 50% 50%;pointer-events:none;z-index:-1}
+#main .patti .seats{isolation:isolate;row-gap:18px}
+#main .playfield.patti .fan{gap:1px;perspective:500px}
+#main .playfield.patti .poker.back{color:#b79767;background-color:#360b14;background-image:linear-gradient(45deg,#9b2434 25%,transparent 25%,transparent 75%,#9b2434 75%),linear-gradient(-45deg,#99162a 25%,transparent 25%,transparent 75%,#99162a 75%);background-size:7px 7px;box-shadow:0 4px 6px #0006,inset 0 0 0 1px #ddba7d}
+#main .playfield.patti .poker:not(.back){animation:turnCard .56s both;box-shadow:0 3px 6px #001b18;background:linear-gradient(120deg,#fff,#fffbf2 70%,#cfcbbe)}
+#main .playfield.patti .seat.winner>b{box-shadow:0 0 14px #ffd15292}
+@keyframes turnCard{0%{opacity:0;transform:rotateY(-95deg) translateZ(20px)}65%{transform:rotateY(6deg)}}
+#main .playfield.patti .host-film video{width:min(100%,52svh)}
+#main .patti .host-film .cue{position:absolute;bottom:28px;right:12px;background:#0c0d11db;font-size:10px;color:#ffdda3;letter-spacing:.06em;text-transform:uppercase;border:1px solid #ae9a6855;border-radius:6px;padding:5px 8px;font-weight:700}
+.deal-progress{position:absolute;bottom:0;left:0;right:0;height:4px;transform-origin:left;transform:scaleX(0);background:#ffcf73}
+#main .game-layout .game-area .patti .host-film{height:clamp(215px,33svh,405px)}
+@media(min-width:760px){#main .game-layout .game-area .patti .host-film{height:clamp(300px,43svh,520px)}}
+@media(max-height:780px) and (max-width:600px){#main .game-layout .game-area .patti .host-film{height:28svh}}
+body.immersive #main .game-area[data-board=teen-patti]{overflow:auto;max-height:100svh}
+
+.sports-cover{padding:22px 20px;background:linear-gradient(90deg,#050e1cee 0%,transparent 92%),url(/art/panorama.webp) 100% 78%/146% auto;border-radius:14px;margin:9px 0 12px;box-shadow:inset 0 0 0 1px #ffffff22}
+.sports-cover span{color:#ffd292;font-size:10px;font-weight:800;letter-spacing:.18em}
+#main .sports-cover h1{font-size:clamp(23px,4vw,32px);margin:3px 0 9px;letter-spacing:-.04em}
+.sports-cover b{font-size:12px;background:#052822cc;color:#85f1cd;padding:4px 8px;border:1px solid #69e5bf5a;border-radius:5px}
+.find-team,.quick-sports{display:flex;width:100%;gap:6px;margin:8px 0;overflow-x:auto;scrollbar-width:none}
+.find-team input{font-size:14px;padding:10px;margin:0}
+#main .quick-sports button{padding:8px 13px;font-size:12px;white-space:nowrap;border-radius:22px;background:#21212a;color:#dedee4;border:1px solid #353641}
+#main .quick-sports button[aria-pressed=true]{background:#f6ebd9;color:#181619;border-color:#ffe6c5}
+#main .quick-sports+.quick-sports button{border-radius:5px;background:none;border:none;padding:7px 9px}
+#main .quick-sports+.quick-sports button[aria-pressed=true]{color:#ffba72;background:#382727}
+#main .sports-home .match-rail{display:grid;grid-template-columns:1fr;overflow:visible;gap:7px}
+.fixture-sheet{position:relative;background:#191a21;border-radius:9px;border:1px solid #33343b;min-width:0;overflow:hidden;font-size:12px}
+.fixture-sheet>div,.on-air{background:#18343a;color:#e3f5fb;display:flex;align-items:center;gap:8px;font-weight:700;font-size:11px;padding:6px 9px}
+.fixture-sheet>div span,.on-air span{margin-left:auto;color:#bcddde}
+.fixture-sheet a{display:grid;grid-template-columns:48px 1fr 53px;align-items:center;padding:6px 30px 6px 7px;gap:4px;min-height:62px}
+.fixture-sheet:hover{background:#20242e}
+.fixture-sheet a>div>div{display:grid;grid-template-columns:20px minmax(0,1fr) auto 39px;gap:5px;align-items:center;min-height:24px}
+.fixture-sheet time,.fixture-sheet em{font-size:10px;font-weight:650;color:#efc28c;text-align:center;font-style:normal}
+.fixture-sheet time small{display:block;font-size:10px;margin-top:2px}
+.fixture-sheet .now{color:#65e4bd}
+.fixture-sheet a b{overflow-wrap:anywhere;color:#f8f9ff;font-size:12px}
+.fixture-sheet a strong{font-variant-numeric:tabular-nums;color:#eef7ff}
+.fixture-sheet a small{font-size:10px;color:#c4cad8}
+.team-badge{width:19px;height:21px;object-fit:contain}
+#main button.fixture-star{width:32px;height:36px;padding:0;background:none;border:0;font-size:21px;color:#ffcb68}
+.fixture-sheet .fixture-star{position:absolute;right:0;bottom:19px}
+@media(min-width:820px){#main .sports-home .match-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.fixture-sheet a{grid-template-columns:54px 1fr 60px}.fixture-sheet a b{font-size:13px}.sports-cover{padding:28px;background-size:100% 100%,115% auto;background-position:center,100% 80%}}
+#main .cricket-layout>div:first-child{position:static;min-width:0}
+#market-feed{min-width:0}
+.broadcast{background:#111e29;border-radius:9px;overflow:hidden;border:1px solid #2f444e;font-size:12px}
+.broadcast .on-air{padding-block:0;text-transform:uppercase}
+.boards{background:linear-gradient(#02071680,#0a1829c9),url(/art/panorama.webp) 0 87%/200% auto;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:5px;padding:10px 9px}
+.boards>div:not(.rates){display:grid;grid-template-columns:29px minmax(0,1fr);align-items:center;gap:2px 7px}
+.boards>div:last-child{text-align:right;grid-template-columns:minmax(0,1fr) 29px}
+.boards>div:last-child .team-badge{grid-column:2}.boards>div:last-child b{grid-area:1/1}
+.boards b{overflow-wrap:anywhere;font-weight:650;font-size:13px}
+.boards strong{grid-column:1/-1;font-size:20px;letter-spacing:-.03em}.boards strong small{color:#e6effc;font-size:12px;letter-spacing:0}
+.boards .team-badge{width:29px;height:32px}.rates{font-size:10px;text-align:center;color:#f4dfae;font-weight:700;line-height:1.75}
+.result-line,.playing,.broadcast .strip{padding:5px 9px;text-align:center}
+.result-line{color:#ffe5af;background:#112e47;font-weight:650}
+.playing{display:flex;justify-content:space-between;color:#c2d9eb;font-size:11px}
+.broadcast .strip{margin:0;border:none;gap:6px;justify-content:flex-start}
+.broadcast .strip .ball-chip{margin:0;width:24px;height:24px}
+#main table.figures{width:100%;border-collapse:collapse;margin:0;font-size:11px;line-height:1.25;font-variant-numeric:tabular-nums}
+#main .figures td,#main .figures th{text-align:right;padding:4px 8px;background:#121f28;color:#e7eedf;border:0}
+#main .figures td:first-child,#main .figures th:first-child{text-align:left;overflow-wrap:anywhere;max-width:120px;width:39%}
+#main .figures th{background:#1a3b3b;color:#a0e3d4}
+.replay{position:relative;margin:7px 0;overflow:hidden;border-radius:9px;background:#131d29}
+.replay canvas{width:100%;height:auto;display:block}
+.replay figcaption,#main .replay button{border-radius:6px;font-weight:650;font-size:10px;padding:6px 7px;position:absolute;top:7px;left:7px;background:#02111ad9;color:#eff3fb}
+#main .replay button{left:auto;right:7px;border:1px solid #eff2ff66;padding:7px 11px}
+#main .score-details,#main .pick-help,.settled-list{font-size:12px;padding:8px;background:#181b22;color:#e9edf6;border-radius:7px;margin:6px 0}
+#main .score-details summary,#main .pick-help summary,.settled-list summary{color:#e9edf6;font-size:12px;cursor:pointer}
+#main .score-details .over-line{color:#f7f8ff;background:transparent;gap:4px;font-size:11px;flex-wrap:wrap}
+#main .pick-help p,.venue,.lineups{color:#d4dce9;line-height:1.8}
+.lineups{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.lineups ol{padding-left:20px}.lineups li{overflow-wrap:anywhere}
+#main .settled-list{margin:0;border-radius:0}.settled-list .market-row{margin-block:4px}
+@media(min-width:820px){#main .cricket-layout{grid-template-columns:minmax(0,1fr) minmax(0,1.13fr)}#main table.figures{font-size:13px}}
+
+.sports-cover{background-size:auto,200% auto;background-position:center,100% 80%}
+#main .find-team input{flex:1;min-width:0;max-width:none}
+#main .day-room{background:radial-gradient(ellipse,#185f76,#0a2539 78%);box-shadow:inset 0 0 0 5px #0c2128,inset 0 0 0 6px #e2bb77}
+.day-hands{display:grid;justify-items:center;gap:7px;width:100%;text-align:center}
+.day-hands i{border-radius:50%;background:#e6cc93;color:#152039;padding:6px;font-size:11px;font-weight:bold}
+.day-hands .lit{color:#ffdd85;filter:drop-shadow(0 0 9px #ffc26870)}
+.day-hands .fan{margin:6px}
+#main .day-hands .poker{width:clamp(44px,12vw,65px)}
+#main .seven{background:repeating-conic-gradient(from 0deg at 50% 43%,#ffffff09 0deg 8deg,transparent 8deg 16deg),radial-gradient(circle,#aa1f39,#270a21 85%)}
+.seven-halo{border:1px solid #f4ce95;box-shadow:0 0 25px #ffd48959,inset 0 0 45px #ffba635c;border-radius:50%;width:174px;height:174px;display:grid;place-content:center}
+#main .seven-halo .poker{width:82px;font-size:24px;animation:turnCard .65s both}
+.ranks{display:flex;width:100%;max-width:390px;gap:2px;justify-content:center;margin-top:19px}
+.ranks i{display:grid;place-items:center;flex:1;background:#071522aa;color:#ffd8aa;border-radius:5px;font-style:normal;font-size:12px;padding:8px 0}
+.ranks i.lit,.ranks i:nth-child(7){background:#f3c472;color:#481821}.ranks i.lit{outline:2px solid white;transform:translateY(-8px)}
+#main .lesson{background:radial-gradient(ellipse at top,#163453,#0e121e)}.lesson>strong{font-size:21px}.lesson>p{font-size:13px}
+.steps,.quiz-over{display:grid;width:100%;max-width:356px;gap:6px;grid-template-columns:repeat(5,1fr)}
+.steps i,.quiz-over b{background:#141521cc;display:grid;place-items:center;border-radius:10px;border:1px solid #ffffff2a;aspect-ratio:1;color:#efdfbd;font:700 13px system-ui}
+.quiz-over{grid-template-columns:repeat(3,1fr);max-width:118px;margin:auto auto 5px}
+#main .quiz-box{background:linear-gradient(#06102044,#071320ee),url(/art/panorama.webp) left bottom/200% 200%;text-shadow:0 1px 6px black}
+#main .quiz-box h2{font-size:20px;text-align:center;margin:10px auto;max-width:330px}
+#main .quiz-box small{color:white}
+#main .stage .good{background:#086854;color:#bcffde;animation:turnCard .42s both}
+#main .stage .miss{background:#913346;color:#ffe4de;animation:turnCard .42s both}
+#main .poster.new-cover{display:grid;place-items:center;background:url(/art/panorama.webp) right top/200% 200%;isolation:isolate}
+#main .poster.new-cover b{font-size:clamp(26px,6vw,54px);color:#ffe6a4;letter-spacing:-.05em;text-shadow:0 2px 2px #351408,0 3px 22px #070714;font-weight:950;font-style:italic}
+#main .poster.lucky-seven{background:radial-gradient(#ec3444a6,#370318),url(/art/panorama.webp) right top/200% 200%}
+#main .poster.lucky-seven b{font-size:clamp(56px,9vw,90px);font-family:Georgia}
+#main .poster.quiz{background-position:0 100%}
+#main .poster.scripted{background:repeating-radial-gradient(circle,#181432 3px,#332f75 5px,#141738 14px)}
+#main .game-area:not(.demo) .choices button{transition:transform .16s,background .16s}
+#main .game-area .choices button:enabled:active{transform:scale(.95)}
+#main .actions>strong{border-radius:8px;padding:6px 13px;font-size:15px;animation:turnCard .44s both;color:#ffdda2}
+#main .game-area .prefs{order:-1}
+#main .stage .field-label{max-width:96%;line-height:1.25}
+@media(prefers-reduced-motion:reduce){.airliner,.speedlines,.spinner,.poker,.good,.miss{animation:none!important}}
+
+#main .library .hero:is(.run,.deal,.bat){background:#0d1019;border-radius:12px;min-height:clamp(164px,21vw,258px)}
+.feature-photo{position:absolute;right:0;top:0;bottom:0;width:77%;z-index:-1;background:url(/art/panorama.webp) 0 9%/200% auto;mask-image:linear-gradient(90deg,transparent,#0009 28%,black 54%);animation:arrive .55s both}
+.hero.deal .feature-photo{background-position:100% 6%}
+.hero.bat .feature-photo{background-position:100% 85%}
+@keyframes arrive{from{opacity:.45;scale:1.025}}
+#main .hero .hero-copy{max-width:56%;padding:24px 3.5%;text-shadow:0 1px 8px #000}
+#main .hero-copy h1{font-size:clamp(24px,3.25vw,44px);font-weight:850;letter-spacing:-.05em;line-height:1.05}
+#main .hero-copy small{font-size:11px;letter-spacing:.12em;color:#ffd899}
+#main .hero-copy p{font-size:14px;line-height:1.3}
+#main .hero .gold{color:white;background:#dc183a;text-shadow:none;box-shadow:0 4px 12px #7c122b44}
+#main .hero .gold:before{border-left-color:white}
+.sport-ticker{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid #32464c;background:#122328;border-radius:9px;margin:-3px 0 16px;white-space:nowrap;font-size:13px;color:#e5f1ef}
+.sport-ticker span{color:#81efc6;font-size:10px;font-weight:750}
+.sport-ticker small{margin-left:auto;color:#e0eee6}
+.sport-ticker em{color:#839ba6}
+.sport-ticker b{color:#ffda9e}
+.sport-ticker strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+#main .library .card{transition:transform .2s,box-shadow .2s}
+#main .library .card:hover{transform:translateY(-3px);box-shadow:0 8px 20px #010105bb}
+#main .library .card:focus-visible{outline:2px solid #f3cf89}
+@media(max-width:650px){
+ #main .hero .hero-copy{padding:16px 13px}
+ #main .hero-copy small{font-size:9px;letter-spacing:.05em}
+ #main .hero-copy p{font-size:12px}
+ #main .hero .gold{font-size:12px;padding:8px 12px}
+ .feature-photo{width:87%}
+ .sport-ticker{font-size:11px;gap:5px;padding:9px 7px}
+ .sport-ticker .team-badge{width:16px;height:17px;flex-shrink:0}
+ .sport-ticker small{font-size:10px}
+ .bottom a svg{margin-inline:auto;display:block;margin-bottom:3px}
+}
+#main [data-board=super-over] .chase{background:linear-gradient(#08142255,#081422dd),url(/art/panorama.webp) left bottom/200% 200%;text-shadow:0 2px 12px black}
+#main [data-board=cricket] .park{background:linear-gradient(#0a13290a,#23522355),url(/art/panorama.webp) left bottom/200% 200%}
+#main [data-board=flight] .sunset{background:linear-gradient(#04173033,#01302544),url(/art/panorama.webp) left bottom/200% 200%}
+#main [data-board=rummy] .hand{border-bottom:2px solid #f8ce8177;padding:13px 0}
+#main [data-board=rummy] .playing-card{animation:turnCard .48s ease-out both}
+#main [data-board=trx] .digits b{animation:turnCard .5s ease-out both}
+#main [data-board=puzzle] .tiles button:active{transform:scale(.86)}
+#main [data-board=fruit] .tiles button.chosen{box-shadow:0 0 10px #ffb340}
+#main [data-board=chess] .tiles button.chosen{background:#b49231}
+#main [data-board=memory] .revealed{box-shadow:inset 0 0 0 2px #71ecc3}
+#main [data-board=penalty] .stadium{background:linear-gradient(#07182033,#08241455),url(/art/panorama.webp) left bottom/200% 200%}
+#main .poster.baccarat-photo{background:url(/art/panorama.webp) 100% 0/200% 200%}

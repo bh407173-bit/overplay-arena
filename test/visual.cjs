@@ -20,7 +20,7 @@ const random=()=>randomBytes(10).toString('hex')
    const actual=await page.evaluate(()=>document.documentElement.scrollWidth)
    assert.equal(actual,w,label+' at '+w+' overflow '+actual)
   }
-  const sizes=[360,390,430,768,1024,1440]
+  const sizes=[360,390,430,768,1024,1440,1920]
   const resize=width=>page.setViewportSize({width,height:width>=768?950:844})
   await page.goto(base)
   await page.locator('.card').first().waitFor()
@@ -37,7 +37,7 @@ const random=()=>randomBytes(10).toString('hex')
   assert.equal(await page.locator('.card').count(),1)
   await page.fill('#search','')
   await page.selectOption('#studio','Card Studio')
-  assert.equal(await page.locator('.card').count(),4)
+  assert.equal(await page.locator('.card').count(),5)
   await page.selectOption('#studio','')
   await resize(390)
   const name='visual_'+random(),pass=random()
@@ -110,7 +110,7 @@ const random=()=>randomBytes(10).toString('hex')
     }
    }
   }
-  console.log('PASS 36 previews × six widths, search, sidebar, studio filter')
+  console.log('PASS 40 previews × seven widths, search, sidebar, studio filter')
   await resize(390)
   await page.goto(base+'/#game/teen-patti')
   await page.click('[data-wide]')
