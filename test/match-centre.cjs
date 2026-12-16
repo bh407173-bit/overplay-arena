@@ -47,7 +47,9 @@ const sizes=[360,390,430,768,1024,1440,1920]
   }
   await p.locator('.trow a').first().click()
   const graph='.replay canvas'
-  await p.waitForSelector(graph)
+  await p.waitForSelector('.watch-play summary')
+  if(!await p.locator('.watch-play').evaluate(t=>t.open))await p.click('.watch-play summary')
+  await p.waitForSelector('.replay canvas')
   const match=await p.evaluate(()=>fixtures[0].id)
   const drawing=()=>p.locator(graph).evaluate(c=>c.toDataURL('image/jpeg',.3).slice(-18000))
   await p.click('[data-replay]')

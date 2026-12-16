@@ -212,3 +212,92 @@ html[data-detail="2"] .poker{box-shadow:0 12px 24px #01051055}
  .trow .tteam{gap:3px;padding-inline:3px}
  .trow .tteam b{font-size:11.5px}
 }
+
+/* Practice centre. One pair of score columns across every competition. */
+#main .ticker-block{background:#fff;border:0}
+#main .ticker-block h2,#main .market h2{background:#10272b;font-size:15px;font-weight:650;letter-spacing:0;padding:9px 11px;border-radius:0}
+#main .ticker-block .headings{background:#e8eeef;color:#37474d}
+#main .trow{background:#fff;border-color:#d9e1e3}
+#main .trow a.ticker-grid{color:#172127}
+#main .trow a.ticker-grid:hover,#main .trow.is-live{background:#f5fbfb}
+#main .trow :is(time,time small,em){color:#475866}
+#main .trow .now{color:#00684b}
+#main .trow .tpoints{background:#a5d7fc;color:#102131}
+#main .trow .tovers{background:#f8ced9;color:#302027}
+#main .trow .row-summary{color:#075e60}
+#main .trow>button{color:#445762}
+#main .trow>button.fixture-star[aria-pressed=true]{color:#b76d00}
+#main .cricket-layout{font-variant-numeric:tabular-nums}
+#main .watch-play,#main .score-details,#main .pick-help{border-radius:6px;margin:4px 0;background:#edf1f3;color:#17272f;padding:0;overflow:hidden;font-size:13px}
+#main .watch-play summary,#main .score-details summary,#main .pick-help summary{padding:10px 12px;cursor:pointer;font-weight:630}
+#main .watch-play{background:#142b33;color:white}
+#main .watch-play summary{color:#afead8}
+#main .pick-help p{padding:0 12px}
+#main .watch-play .replay{margin:0}
+#main .market{border:0;border-radius:6px;background:white;margin-bottom:7px}
+#main .team-line,#main .line-caption{grid-template-columns:minmax(0,1fr) 23% 23%;padding:3px 4px 3px 10px}
+#main .line-caption{background:#e9edef;color:#2e404a;font-size:11px;min-height:28px}
+#main .market .team-line>strong{font-size:15px;font-weight:600}
+#main .market .team-line .answers span{font-weight:600;font-size:12px}
+#main .market .team-line [data-predict]{font-size:15px;background:#a8d9fe;color:#112b40}
+#main .market .answers button{border-radius:3px;min-height:47px}
+#main .market .answers button:focus-visible{outline:2px solid #187367}
+#main .market .answers button:not(:disabled):hover{filter:brightness(.94)}
+#main .market-row{grid-template-columns:minmax(0,1fr) 46%;padding:4px 4px 4px 10px;gap:4px}
+#main .market .question strong{display:block;font-weight:550;overflow-wrap:anywhere}
+#main .market .question .projection{color:#00634e;font-weight:650;font-size:12px}
+#main .market .question small:empty{display:none}
+#main .market-tabs button[aria-pressed=true],#main .market-switch button[aria-pressed=true]{background:#14383d;color:white}
+#pick-slip .risk{display:block;margin:8px 0 15px;color:#334e5a;font-size:12px;line-height:1.35}
+#pick-slip #return{font-size:14px;color:#124d43;font-weight:700}
+@media(max-width:899px){
+ body:has(.cricket-layout) .exchange-nav{display:none}
+ #main:has(.cricket-layout) .breadcrumb{display:inline-block;margin:1px 0 6px}
+ #main .cricket-layout{gap:2px}
+ #main .cricket-layout .boards{padding:6px}
+ #main .cricket-layout .boards strong{font-size:20px}
+ #main .cricket-layout .playing{padding:5px 9px}
+ #main .cricket-layout .match-top{padding-bottom:6px}
+ #main .cricket-layout .match-top strong{font-size:15px}
+ #main .cricket-layout .pick-help{background:transparent;color:#a9bbcb}
+ #main .cricket-layout .pick-help summary{padding:5px 9px;font-size:12px}
+}
+/* Focused play view. Rules and history stay available in the title bar. */
+body.arena-exchange:has(.game-layout){padding:0;margin:0}
+body:has(.game-layout) :is(.exchange-nav,footer,.bottom,#rail),#main .game-layout aside{display:none}
+body.arena-exchange:has(.game-layout) #main{padding:0 6px 4px;margin:0 auto;width:100%;max-width:900px;min-height:0}
+body:has(.game-layout) #main .game-title{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;padding:4px 0;margin:0;min-height:42px}
+body:has(.game-layout) #main .game-title h1{font:650 clamp(14px,3.7vw,18px)/1.12 var(--font);margin:0;flex:1;letter-spacing:-.02em}
+#main .game-title :is(a,button){display:grid;place-items:center;min-width:32px;min-height:34px;padding:5px 8px;font-size:12px;border-radius:7px;background:#20242c;color:#f0f3fb;border:1px solid #323742;text-decoration:none}
+#main .game-title a{font:24px/1 sans-serif}
+#main .game-title button[aria-pressed=true]{color:#ffc358}
+#main .game-layout:not(.cinema){display:block;margin:0;padding:0;min-width:0}
+#main .game-layout:not(.cinema)>.game-area{margin:0;padding:8px;border-radius:12px;transform-origin:top center}
+#main .game-layout .actions,#main .game-layout .choices{margin:6px 0;gap:6px}
+#main .game-layout .practice-note{margin:3px 0;font-size:11px}
+#main .game-layout .game-area>.prefs{margin:4px 0}
+#main .game-layout .game-area>.eyebrow{margin:2px 0;font-size:10px}
+#main .game-layout .stage{margin:5px 0}
+#main .flight-deck:not(.cinema) .flight-panel{height:clamp(165px,calc(100dvh - 527px),390px)}
+#game-info{padding:12px;max-height:82dvh;width:min(94vw,480px);border-radius:16px;background:#14161d;color:#fff;border:1px solid #353a44;overflow:auto;overflow-wrap:anywhere}
+#game-info form{position:sticky;top:0;float:right;padding:0;background:none;border:0}
+#game-info form button{font-size:20px;min-width:36px;padding:5px}
+#game-info .panel{color:#e5edf4;background:#1e222c;margin-bottom:6px}
+#game-info .panel h2{font-size:17px;margin:0 35px 8px 0;color:white}
+#game-info .panel p{font-size:14px;line-height:1.55;color:#d1d6df}
+#game-info::backdrop{background:#03060bba}
+@media(max-width:460px){#main .game-title :is(a,button){padding-inline:6px}}
+
+#main .flight-deck:not(.cinema) .game-area{gap:6px}
+#main .flight-deck:not(.cinema) :is(.takeoff,.cashout,.flight-cost){min-height:64px;padding:6px 4px;gap:3px}
+#main .flight-deck:not(.cinema) :is(.takeoff,.cashout,.flight-cost) small{font-size:11px;line-height:1.2}
+#main .flight-deck:not(.cinema) .air-entries label{padding:4px 8px}
+#main .game-layout:not(.cinema)>.game-area{row-gap:6px}
+#main .game-layout:not(.cinema).fit-height{height:var(--room);overflow:clip}
+#main .game-layout:not(.cinema).fit-height>.game-area{transform:scale(var(--fit))}
+@media(min-width:1060px){body:has(.game-layout) header .hamb{display:none}}
+@media(max-width:460px){
+ #main .game-layout:not(.cinema) .game-area>.prefs{margin:0}
+ #main .game-layout:not(.cinema) .choices button{min-height:40px}
+}
+@media(min-height:800px){#main .flight-deck:not(.cinema) :is(.takeoff,.cashout){min-height:82px}}

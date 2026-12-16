@@ -40,6 +40,8 @@ const base='http://127.0.0.1:'+process.env.PORT+'/'
   }
   await p.goto(base+'#cricket')
   await p.locator('.trow a').first().click()
+  await p.waitForSelector('.watch-play summary')
+  if(!await p.locator('.watch-play').evaluate(t=>t.open))await p.click('.watch-play summary')
   await p.waitForSelector('.replay canvas')
   await p.selectOption('[data-quality]','HD')
   await p.click('[data-replay]')

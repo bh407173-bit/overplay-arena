@@ -305,3 +305,12 @@ body #admin .over-tools button,body #admin .schedule>summary{font-size:16px;back
 body #admin .schedule>summary{background:#007560;border-color:#218f80}
 body #admin .over-tip{color:#b7e9ff;background:#102138;padding:12px;border-left:3px solid #5dbde7;line-height:1.5}
 @media(max-width:600px){body #admin .over-tools{grid-template-columns:1fr 1fr}}
+
+body #admin .opening-rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:12px;align-items:end}
+body #admin .opening-rates h3{font-size:14px;margin:0 0 9px}
+body #admin .opening-rates .ratebar{display:grid;grid-template-columns:44px 1fr 44px;text-align:center;align-items:center}
+body #admin .over-tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+body #admin .over-tools button{padding:9px 5px;font-size:13px;min-height:42px;line-height:1.25}
+body #admin .give.reduce summary{background:#431f2f;border:1px solid #8a425c;color:#ffdcdf}
+body #admin .give.reduce .gold{background:#ac334e;color:white}
+@media(max-width:760px){body #admin .over-tools{grid-template-columns:repeat(2,minmax(0,1fr))}}

@@ -14,8 +14,10 @@ Visitors can browse, search, select studios and see scripted previews. Play or c
 
 ## Admin practice points
 
-1. Owner opens Admins or Players and chooses PTS dein under the recipient. The owner issues free practice PTS directly. This does not debit the owner.
-2. The operator opens Players, creates a player and chooses PTS dein. Check the recipient and amount, then confirm. The amount comes out of the operator's balance. Only their own active players qualify.
+[Cricket desk, role permissions, migration notes and browser screenshots](verification/compact/README.md)
+
+1. Owner opens Admins or User management and chooses PTS dein under the recipient. The owner issues free practice PTS directly. This does not debit the owner.
+2. The operator opens User management, creates a player and chooses PTS dein. Check the recipient and amount, then confirm. The amount comes out of the operator's balance. Only their own active players qualify.
 3. Open PTS history for the latest 200 adjustments visible to your role. Game Change cannot issue PTS.
 
 The startup migration adds players.managed_pts with a false default. Allocations use the existing ledger, allocations and activity tables. The server locks sender and recipient and checks request IDs within one transaction. Cricket desk supports one-over and cumulative run targets, toss and bulk scheduling.

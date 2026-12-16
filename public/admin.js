@@ -35,21 +35,24 @@ const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${attr(valu
 const fieldPair=(...fields)=>`<div class="pair">${fields.join('')}</div>`
 const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="${attr(value)}" aria-pressed="${active}">${esc(label)}</button>`
 const roleLabel=r=>({admin:'Owner',operator:'Sub-admin',game_change:'Game Change',player:'Player'})[r]
-const menu={over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
+const menu={match_runs:'Match runs',match_bounds:'Match boundaries',over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
 function schedule(){
  return form('Match details','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
   fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Har innings mein kitne over?','overs','number',20))+
   input('Start · '+Intl.DateTimeFormat().resolvedOptions().timeZone,'starts','datetime-local')+
   fieldPair(input('Tournament or league','competition','text','',true),input('Venue','venue','text','',true))+
+  '<div class="opening-rates"><div><h3>Match winner · PTS</h3>'+rateControl(20,null,'winRate')+'</div><div>'+
+  check('Toss challenge','addToss',true)+rateControl(20,null,'tossRate')+'</div></div>'+
+  '<small>Automatic match mein toss hamesha shamil hai. Dono teams ka multiplier ek hai.</small>'+
   check('Automated practice feed · 25s per delivery','simulation',false)+
   '<small>Automated play locks the toss and scoring controls. A practice XI is assigned if the team sheet is blank.</small>'+
   '<details><summary>Playing XI · 11 comma-separated names</summary>'+input('Home XI','homeXI','text','',true)+input('Away XI','awayXI','text','',true)+'</details>'+
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
   '<small>Match winner opens automatically until the scheduled start.</small>','Match banayein')
 }
-function rateControl(rate=20,q=null){
+function rateControl(rate=20,q=null,field='rate10'){
  return `<div class="ratebox"><div class="ratehead"><b>Return multiplier</b><output>100 → ${rate*10} PTS</output></div>
- <div class="ratebar"><button type="button" data-step="-1" aria-label="Lower rate">−</button><input name="rate10" type="hidden" value="${rate}"><strong>${(rate/10).toFixed(1)}×</strong><button type="button" data-step="1" aria-label="Raise rate">+</button>${q?`<button type="button" data-save-rate="${q.id}" data-revision="${q.gate}" disabled>Save rate</button>`:''}</div>
+ <div class="ratebar"><button type="button" data-step="-1" aria-label="Lower rate">−</button><input name="${field}" type="hidden" value="${rate}"><strong>${(rate/10).toFixed(1)}×</strong><button type="button" data-step="1" aria-label="Raise rate">+</button>${q?`<button type="button" data-save-rate="${q.id}" data-revision="${q.gate}" disabled>Save rate</button>`:''}</div>
  <small>${q?'New entries only. Existing picks keep their rate.':'Applies to either side. Includes entry PTS.'}</small></div>`
 }
 function batch(m){
@@ -69,10 +72,10 @@ function batchRows(f){
  return [...f.querySelectorAll('.target-line')].map(line=>({kind:f.elements.measure.value,over:+line.children[0].firstElementChild.value,target:+line.children[1].firstElementChild.value}))
 }
 function maker(m){
- const global=['toss','tie'].includes(kind),isBall=kind==='ball',fall=kind==='fall'
+ const whole=['match_runs','match_bounds'].includes(kind),global=whole||['toss','tie'].includes(kind),isBall=kind==='ball',fall=kind==='fall'
  const fields=hidden('match',m.id)+hidden('kind',kind)+
   `<div class="chips">${Object.entries(menu).map(([id,name])=>chip(name,'kind',id,kind===id)).join('')}</div>`+
-  (global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
+  (whole?input(kind==='match_runs'?'Dono innings ke total runs':'Dono innings ke fours + sixes','target','number',kind==='match_runs'?300:30):global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
     ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
     fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
   (['over','total'].includes(kind)?'<div class="chips">'+(kind==='over'?[6,8,10,12,15]:[50,100,150,200]).map(n=>chip(n+'+','target',n)).join('')+'</div>':'')+
@@ -88,7 +91,7 @@ function preview(){
  if(!q)return
  const {innings:i,over:n,target:t,ball:b}=Object.fromEntries(new FormData(q.closest('form')))
  q.textContent=(i?'Innings '+i+'  ·  ':'')+({
-  runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
+  match_runs:t+'+ runs · dono innings',match_bounds:t+'+ boundaries · 4 aur 6 milakar',runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
   over:`Sirf over ${n} mein ${t}+ runs?`,total:`${n} overs tak kul ${t}+ runs?`,toss:'Who will win the toss?',
   tie:'Will the scores finish level?',odd:`An odd total in over ${n}?`,ball:`Over ${n}, ball ${b} • ${t}+ runs?`,
   boundaries:`Over ${n} • ${t}+ boundaries?`,fall:`${t}+ runs at wicket ${b}?`
@@ -108,7 +111,7 @@ function revise(m,q){
  m.stopped?'Save for resume':'Publish new target')}</details>`
 }
 function published(m){
- return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-state="${q.status}">
+ return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-market-kind="${q.kind}" data-state="${q.status}">
   <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
   <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
   ${['open','suspended'].includes(q.status)?rateControl(q.rate10,q):`<small>${(q.rate10/10).toFixed(1)}×</small>`}
@@ -149,12 +152,12 @@ function desk(){
  <div class="eyebrow">${m.interrupted?'Interrupted':esc(m.status)} · ${esc(m.format)} · ${m.overs} OVERS</div>
  ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
  <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
- ${m.winner?'':`<div class="over-tools">${chip('Sirf ek over','quick','over')}${chip('Kul runs','quick','total')}${chip('Toss','quick','toss')}${chip('Kai overs','quick','batch')}</div>`}
+ ${m.winner?'':`<div class="over-tools">${chip('Match winner ×','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Sirf ek over','quick','over')}${chip('Over tak runs','quick','total')}${chip('Kai overs','quick','batch')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}</div>`}
  <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}</div>
  <div class="desk-columns">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
- if(['lookup','scope','findTransfer','findGame','availability'].includes(e.target.name))filterList()
+ if(['lookup','scope','managerFilter','findTransfer','findGame','availability'].includes(e.target.name))filterList()
  if(e.target.form)delete e.target.form.dataset.request
  if(e.target.form?.dataset.endpoint==='/allocate'){
   const n=Number(e.target.value),left=dashboard.user.pts-n
@@ -164,6 +167,7 @@ app.oninput=e=>{
 }
 app.onchange=e=>{
  const el=e.target
+ if(el.name==='role')el.form.elements.initial.closest('label').hidden=el.value==='game_change'
  if(el.form?.dataset.endpoint==='/thumbnail'&&el.name==='image')el.form.querySelector('[name=media]').required=!el.files.length
  if(el.name==='dealerProfile')el.closest('.studio-controls').querySelector('video').src='/card-studio/'+(el.value==='compact'?'dealer':'studio-hd')+'.mp4'
  if(el.name==='role'){
@@ -203,6 +207,13 @@ app.onclick=async e=>{
   }
   if(d.focus)app.querySelector('[name="'+d.focus+'"]').focus()
   if(d.formlink)app.querySelector('[data-endpoint="/account"] [name=username]').focus()
+  if(d.team){
+   location.hash='accounts'
+   window.addEventListener('hashchange',()=>{
+    const field=app.querySelector('[name=managerFilter]')
+    if(field){field.value=d.team;filterList();field.scrollIntoView({block:'center'})}
+   },{once:true})
+  }
   if(d.grant){
    const amount=btn.form.elements.amount
    amount.value=d.grant
@@ -287,6 +298,14 @@ app.onclick=async e=>{
   if(d.reload)await load()
   if(d.quick){
    deskTab='questions'
+   if(['winner','toss','tie'].includes(d.quick)&&matches.find(m=>m.id===selectedMatch)?.challenges.some(q=>q.kind===d.quick&&!q.cancelled)){
+    paint()
+    const card=app.querySelector('[data-market-kind="'+d.quick+'"]')
+    card?.scrollIntoView({block:'center'})
+    card?.animate([{outline:'3px solid #6edcb6'},{outline:'3px solid transparent'}],{duration:1800})
+    return
+   }
+   if(d.quick==='winner'){toast('Match winner unavailable');return}
    kind=d.quick==='batch'?'over':d.quick
    paint()
    const section=app.querySelector(d.quick==='batch'?'[data-endpoint="/challenge/batch"]':'[data-endpoint="/challenge"]')
@@ -323,6 +342,10 @@ app.onclick=async e=>{
 function wallet(d){
  if(d.user.role!=='operator')return ''
  return `<section class="wallet"><span>Aapke paas</span><strong>${d.user.pts.toLocaleString('en-IN')} PTS</strong><small>${d.players.length} players · Sirf practice ke liye</small></section>`
+}
+function reducePoints(p){
+ if(dashboard.user.role!=='admin'||p.role!=='player'||!p.pts)return ''
+ return `<details class="give reduce"><summary>− PTS kam karein</summary>${form(p.username,'/reduce',hidden('recipient',p.id)+'<label>Kitne PTS kam karne hain?<input type="number" inputmode="numeric" name="amount" min="1" max="'+Math.min(p.pts,1000000)+'" required></label><label>Kyun? <input name="reason" required maxlength="100"></label>','Check karein →')}</details>`
 }
 function givePoints(p){
  if(p.suspended||!['player','operator'].includes(p.role))return ''
@@ -375,12 +398,14 @@ app.addEventListener('click',event=>{
 function directory(users){
  return `<section class="panel directory"><h2>Directory · ${users.length}</h2>
  ${fieldPair(input('Search username, ID or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
+ ${dashboard.user.role==='admin'&&location.hash==='#accounts'?select('Player manager','managerFilter',[['','All managers'],...dashboard.players.filter(p=>['admin','operator'].includes(p.role)).map(p=>[p.username,p.username+' · '+users.filter(x=>x.creator===p.username).length+' players'])]):''}
  <small id="found"></small><div class="people">${users.map(p=>`<article data-person="${esc(p.username)}">
  <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
  <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · Mile ${Number(p.received).toLocaleString('en-IN')} PTS</small>
- ${givePoints(p)}
+ ${givePoints(p)}${reducePoints(p)}
+ ${dashboard.user.role==='admin'&&p.role==='operator'?chip('Players dekhein','team',p.username):''}
  <details class="person-info"><summary>Account details</summary><small>ID · ${esc(p.id)}<br>Created by ${esc(p.creator||'Owner')}</small></details>
- <div class="chips">${chip('View activity','person-id',p.id)}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}</div></article>`).join('')}</div><div class="chips">${chip('Previous','page','-1')}${chip('Next','page','1')}</div></section><section id="person-report" class="panel" hidden></section>`
+ ${dashboard.user.role==='admin'?`<div class="chips">${chip('View activity','person-id',p.id)}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}</div>`:''}</article>`).join('')}</div><div class="chips">${chip('Previous','page','-1')}${chip('Next','page','1')}</div></section><section id="person-report" class="panel" hidden></section>`
 }
 function filterList(){
  const val=name=>app.querySelector('[name="'+name+'"]')?.value.toLowerCase().trim()||''
@@ -389,7 +414,7 @@ function filterList(){
  const index=new Map((dashboard.players||[]).map(x=>[x.username,x]))
  for(const el of app.querySelectorAll('[data-person]')){
   const p=index.get(el.dataset.person)
-  el.hidden=!(p.username+' '+p.id+' '+(p.creator||'')).toLowerCase().includes(query)||!(scope==='all'||scope===p.role||scope==='active'&&!p.suspended||scope==='paused'&&p.suspended||scope==='zero'&&!p.pts)
+  el.hidden=!!(val('managerFilter')&&val('managerFilter')!==p.creator?.toLowerCase())||!(p.username+' '+p.id+' '+(p.creator||'')).toLowerCase().includes(query)||!(scope==='all'||scope===p.role||scope==='active'&&!p.suspended||scope==='paused'&&p.suspended||scope==='zero'&&!p.pts)
   if(!el.hidden){el.hidden=Math.floor(count/10)!==listPage;count++}
  }
  if(app.querySelector('#found')){
@@ -418,9 +443,9 @@ function paint(){
   const debit=users.filter(p=>p.role!=='game_change')
   const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
   const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Admins':'Players'}</h1><p>${staff?'Admin banayein, phir uske naam ke neeche PTS dein.':owner?'Player ka naam khojein aur PTS dein.':'Player banayein, phir apne balance se PTS dein.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Admin banayein':'＋ Player banayein','formlink','/account')}${chip('Find user','focus','lookup')}${chip('PTS history','focus','findTransfer')}</div>${directory(users)}<div class="forms">
-  ${form(staff?'Naya admin':'Naya player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1'),'Create')}
-  ${users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
+  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Admins':'Players'}</h1><p>${staff?'Admin ko shuru mein ya baad mein free practice PTS dein. Owner ka balance nahi katega.':owner?'Player ka naam khojein aur PTS dein.':'Player banayein, phir apne balance se PTS dein.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Admin banayein':'＋ Player banayein','formlink','/account')}${chip('Find user','focus','lookup')}${chip('PTS history','focus','findTransfer')}</div>${directory(users)}<div class="forms">
+  ${form(staff?'Naya admin':'Naya player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1')+input(owner?'Starting PTS · 0 to 10,00,000':'Starting PTS · aapke balance se','initial','number',owner&&!staff?1000:0),'Create')}
+  ${owner&&users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
   <section class="panel transfer-list"><h2>PTS history · Kisne kisko diye</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
  }else if(tab==='cricket'){
   content=desk()
@@ -468,7 +493,7 @@ function paint(){
    </form>
   </details>`
  }
- app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(({Staff:'Admins',Accounts:'Players',Dashboard:'Home'})[x]||x)}</a>`).join('')}</nav>${content}`
+ app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(({Staff:'Admins',Accounts:'User management',Dashboard:'Home'})[x]||x)}</a>`).join('')}</nav>${content}`
  app.querySelectorAll('.responsive-table').forEach(t=>{
   const field=document.createElement('input')
   field.type='search';field.placeholder='Search records';field.setAttribute('aria-label','Search records')
@@ -503,6 +528,11 @@ app.onsubmit=async e=>{
  const submit=f.querySelector('button.gold');submit.disabled=true
  try{
   const b=Object.fromEntries(new FormData(f))
+  if(b.role==='game_change')b.initial=0
+  if(endpoint==='/account'&&dashboard.user.role==='operator'&&Number(b.initial)>0){
+   if(Number(b.initial)>dashboard.user.pts)throw Error('Balance kam hai.')
+   if(!confirm(b.username+' ke liye '+b.initial+' PTS aapke balance se jayenge. Account banayein?'))return
+  }
   if(endpoint==='/password'){
    if(b.confirm!==b.password)throw Error('New passwords do not match.')
    if(b.old===b.password)throw Error('Choose a different password.')
@@ -511,7 +541,7 @@ app.onsubmit=async e=>{
    toast('Password changed. Sign in again.')
    return
   }
-  for(const key of ['marketGate','matchGate','rate10','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
+  for(const key of ['marketGate','matchGate','rate10','winRate','tossRate','initial','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
   if(endpoint==='/challenge/revise'&&!confirm('Replace with '+b.target+'+ at '+(b.rate10/10).toFixed(1)+'×? Old picks remain unchanged.'))return
   if(endpoint==='/challenge/batch'){
@@ -541,6 +571,12 @@ app.onsubmit=async e=>{
    for(let i=0;i<6;i++)if(b['title'+i])b.banners.push({title:b['title'+i],subtitle:b['subtitle'+i],game:b['game'+i],art:await upload(b['banner'+i])||b['art'+i]||null})
    for(const key of Object.keys(b))if(!['renderDefault','dealerProfile','brand','maintenance','announcement','banners'].includes(key))delete b[key]
   }
+  if(endpoint==='/reduce'){
+   const person=dashboard.players.find(p=>p.id===b.recipient)
+   if(!person||b.amount>person.pts)throw Error('Balance check karein.')
+   if(!confirm(person.username+' se '+b.amount+' PTS kam karein? Bachega '+(person.pts-b.amount)+' PTS.'))return
+   b.request=f.dataset.request ||= request()
+  }
   if(endpoint==='/allocate'){
    const person=dashboard.players.find(p=>p.id===b.recipient)
    if(!person||!Number.isSafeInteger(b.amount)||b.amount<1)throw Error('PTS check karein.')
@@ -552,14 +588,14 @@ app.onsubmit=async e=>{
   if(endpoint==='/match'){selectedMatch=response.id;deskTab='questions';kind='over'}
   await load()
   if(endpoint==='/login')document.getElementById('toast').textContent=''
-  else if(endpoint==='/account'||endpoint==='/allocate'){
+  else if(['/account','/allocate','/reduce'].includes(endpoint)){
    const name=b.username||dashboard.players.find(p=>p.id===b.recipient)?.username
    const lookup=app.querySelector('[name=lookup]')
    if(lookup&&name){
     lookup.value=name;filterList()
     app.querySelector('[data-person]:not([hidden])')?.scrollIntoView({block:'center'})
    }
-   toast(endpoint==='/account'?name+' ka account ban gaya':response.duplicate?'Ye PTS pehle hi diye gaye hain':name+' ko '+b.amount+' PTS mil gaye')
+   toast(endpoint==='/account'?name+' ka account ban gaya':response.duplicate?'Pehle hi save ho gaya':endpoint==='/reduce'?name+' se '+b.amount+' PTS kam hue':name+' ko '+b.amount+' PTS mil gaye')
   }
   else toast('Saved.')
  }catch(err){error.textContent=err.message;if(err.status===401&&endpoint!=='/login')login()}

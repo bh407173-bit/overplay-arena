@@ -25,6 +25,7 @@ function scoreboard(m,balls){
 function title(q){
  const {kind:k,over_no:n,ball_no:b,target:t,innings:i}=q
  const name={
+  match_runs:`Match total · ${t}+ runs?`,match_bounds:`Match boundaries · ${t}+ fours and sixes combined?`,
   runs:q.batter+' · '+t+'+ runs?',fours:q.batter+' · '+t+'+ boundaries?',
   pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ caught dismissals?',
   toss:'Who wins the toss?',winner:'Who wins the match?',tie:'Will the match end in a tie?',
@@ -42,6 +43,10 @@ function evaluate(q,m){
  const finish=(closed,result=null)=>({closed:!!(lock||closed||result),result})
  const yes=truth=>truth?'yes':'no'
  if(q.cancelled)return finish(true,'refund')
+ if(k==='match_runs'||k==='match_bounds'){
+  const count=k==='match_runs'?m.scores.reduce((v,x)=>v+x.runs,0):m.balls.filter(x=>x.extra!=='wide'&&[4,6].includes(x.runs)).length
+  return finish(m.balls.length>0,m.winner?yes(count>=t):null)
+ }
  if(k==='toss')return finish(!!m.balls.length,m.toss||(m.balls.length?'refund':null))
  if(k==='winner')return finish(!!m.balls.length,m.winner==='tie'?'refund':m.winner)
  if(k==='tie')return finish(!!m.balls.length,m.winner?yes(m.winner==='tie'):null)
@@ -159,7 +164,7 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
   for(const url of [b.homeLogo,b.awayLogo])if(url&&!/^(https:\/\/|\/media\/)/.test(url))fail('Use a secure logo URL.')
   const id=randomUUID()
   await c.query('INSERT INTO matches(id,home,away,home_logo,away_logo,format,starts,overs) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,home,away,b.homeLogo||null,b.awayLogo||null,label(b.format,30),starts,amount(b.overs,50)])
-  await c.query("INSERT INTO challenges(id,match,kind,cutoff) VALUES($1,$1,'winner',$2)",[id,starts])
+  await c.query("INSERT INTO challenges(id,match,kind,cutoff,rate10) VALUES($1,$1,'winner',$2,$3)",[id,starts,rate(b.winRate??20)])
   const sim=b.simulation===true||b.simulation==='on'
   const xi=(value,i)=>{
    const rows=value?label(value,570).split(',').map(x=>label(x,50)):sim?require('./league.cjs').squads[i]:[]
@@ -167,8 +172,10 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
    return JSON.stringify(rows)
   }
   await c.query('UPDATE matches SET competition=$2,venue=$3,home_xi=$4,away_xi=$5,simulation=$6,next_tick=CASE WHEN $6 THEN starts END WHERE id=$1',[id,b.competition?label(b.competition,60):'',b.venue?label(b.venue,90):'',xi(b.homeXI,0),xi(b.awayXI,1),sim])
+  if(sim||b.addToss==='on'||b.addToss===true){
+   await c.query("INSERT INTO challenges(id,match,kind,cutoff,rate10) VALUES($1,$2,'toss',$3,$4)",[randomUUID(),id,starts,rate(b.tossRate??20)])
+  }
   if(sim){
-   await c.query("INSERT INTO challenges(id,match,kind,cutoff) VALUES($1,$2,'toss',$3)",[randomUUID(),id,starts])
    await require('./league.cjs').questions(c,await getMatch(c,id))
   }
   await audit(c,u,'cricket.create',{id,home,away,starts,overs:b.overs})
@@ -217,12 +224,13 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
  })
  async function createChallenge(c,b,u,m){
   const {kind}=b
-  const global=kind==='toss'||kind==='tie'
+  const fullMatch=['match_runs','match_bounds'].includes(kind)
+  const global=fullMatch||kind==='toss'||kind==='tie'
   if(!global&&!['over','total','odd','boundaries','ball','fall','runs','fours','pair','caught'].includes(kind))fail('Invalid challenge type.')
   const q={id:randomUUID(),match:m.id,kind,innings:global?0:amount(b.innings,2),
    over_no:global||['fall','runs','fours','pair','caught'].includes(kind)?0:amount(b.over,m.overs),
    ball_no:['ball','fall','pair'].includes(kind)?amount(b.ball,kind==='ball'?6:10):0,
-   target:global||kind==='odd'?0:amount(b.target,5000),
+   target:(global&&!fullMatch)||kind==='odd'?0:amount(b.target,5000),
    cutoff:b.cutoff?iso(b.cutoff):global?m.starts:null,batter:['runs','fours'].includes(kind)?label(b.batter,50):'',rate10:rate(b.rate10??20)}
   if(kind==='toss'&&+new Date(q.cutoff)>+new Date(m.starts))fail('Close toss predictions by match start.')
   if(m.winner||evaluate(q,m).closed)fail('This interval has started or the cutoff has passed. Choose a future interval.',409)

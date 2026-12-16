@@ -262,6 +262,44 @@ function pilotControls(round){
  <button type="button" class="cashout" ${ready?'data-move="&quot;Collect&quot;"':'disabled'}>${glyph('M14 2H18V15L24 9L27 12L16 23L5 12L8 9L14 15ZM3 21H7V26H25V21H29V30H3Z')}<b>Cash Out</b><small>${ready?amount+' PTS':live?'Glide first':'After takeoff'}</small></button>
  ${live&&level<9?'<button type="button" class="accelerate" data-move="&quot;Boost&quot;">Boost · Advance 2 stages</button>':''}</div>`
 }
+// Keep the game and controls together. Do not shrink below usable tap targets.
+let fittingBoard
+function fitGame(){
+ const layout=fittingBoard?.parentElement
+ if(!layout?.isConnected||layout.classList.contains('cinema'))return
+ const available=Math.floor(innerHeight-layout.getBoundingClientRect().top-scrollY-6)
+ const scale=available/fittingBoard.offsetHeight
+ layout.classList.toggle('fit-height',scale<1&&scale>=.78)
+ layout.style.setProperty('--fit',String(scale))
+ layout.style.setProperty('--room',available+'px')
+}
+const fitObserver=new ResizeObserver(fitGame)
+new MutationObserver(()=>{
+ const board=main.querySelector('.game-layout>.game-area')
+ if(board===fittingBoard)return
+ fittingBoard=board
+ fitObserver.disconnect()
+ if(board){fitObserver.observe(board);fitObserver.observe(main.querySelector('.game-title'))}
+}).observe(main,{childList:true})
+window.addEventListener('resize',fitGame)
+document.addEventListener('fullscreenchange',()=>requestAnimationFrame(fitGame))
+function gameHeader(game){
+ const fav=profile?.favorites.includes(game.id)
+ return `<div class="game-title"><a href="#games" aria-label="Back to games">‹</a><h1>${esc(game.name)}</h1>${me&&!practice?button(fav?'★':'☆','aria-label="Favourite" aria-pressed="'+fav+'" data-favorite'):''}${button('Rules','data-info="rules"')}${button('History','data-info="history"')}</div>`
+}
+const gameInfo=document.createElement('dialog')
+gameInfo.id='game-info'
+document.body.append(gameInfo)
+window.addEventListener('hashchange',()=>gameInfo.close())
+main.addEventListener('click',event=>{
+ const btn=event.target.closest('[data-info]')
+ if(!btn)return
+ const rules=btn.dataset.info==='rules'
+ const items=[...main.querySelectorAll('.game-layout aside>section')].filter(el=>el.classList.contains('rules')===rules)
+ gameInfo.innerHTML='<form method="dialog"><button aria-label="Close">×</button></form>'
+ gameInfo.append(...items.map(el=>el.cloneNode(true)))
+ gameInfo.showModal()
+})
 function gamePage(){
  const {game,round,demo,recent}=current
  if(game.template==='aviator-spribe'&&(!round||round.state.engine))return airGame(game,round,recent,current.last)
@@ -269,7 +307,7 @@ function gamePage(){
  const active=round&&!round.done
  const special=packBoard(game.template,state,active,!!round)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `<a class="breadcrumb" href="#games">← All games</a><div class="game-title"><h1>${esc(game.name)}</h1>${me&&!practice?button(profile?.favorites.includes(game.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div><div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}${preferences(true)}</div><aside><section class="panel"><h2>How to play</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}${preferences(true)}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
  if(id==='profile'&&(!me||practice))return `<section class="panel"><h1>Guest practice</h1><p>${practice?practice.user.pts:100} PTS · Refresh to reset your demo.</p><div class="actions"><a class="pill gold" href="#games">Browse games</a>${practice?button('Exit demo','data-logout'):''}</div></section><section class="panel"><h2>Player account</h2><p>Accounts are issued by your admin.</p>${button('Use my player account','data-login')}</section>`
@@ -279,7 +317,7 @@ function userSection(id){
  return `<div class="panel"><div class="profile-avatar">${esc(me.avatar)}</div><h1>${esc(me.username)}</h1><p class="muted">Player ID ${esc(me.id)}</p><div class="actions">${['⚡','👑','🎯','🦊','🐉','⭐'].map(i=>button(i,`data-avatar="${i}"`)).join('')}</div><div class="stats"><div class="panel"><strong>${me.pts}</strong>PTS</div><div class="panel"><strong>${profile.stats.wins}</strong>Wins</div><div class="panel"><strong>${profile.stats.losses}</strong>Losses</div></div><h2>Achievements</h2><p>${profile.stats.wins>=10?'🏆 Ten wins':profile.stats.wins?'🥇 First win':profile.history.length?'🎮 First round':'Play a round to start earning achievements.'}</p><h2>Favourite games</h2>${profile.favorites.length?cards(lobby.games.filter(g=>profile.favorites.includes(g.id))):'<p class="muted">No favourites yet.</p>'}<form data-password><h2>Change password</h2><label>Current password<input name="old" type="password" required></label><label>New password<input name="password" type="password" minlength="10" required></label><button class="gold">Change password</button></form><p>${button('Log out','data-logout')}</p></div>`
 }
 let feedTab='All'
-const groups={runs:'W/P Market',fours:'W/P Market',pair:'W/P Market',caught:'Extra Market',winner:'Match winner',tie:'Match winner',toss:'Toss',over:'Sessions',total:'Sessions',odd:'Odd/Even',boundaries:'Extra Market',ball:'Ball by ball',fall:'W/P Market'}
+const groups={match_runs:'Match totals',match_bounds:'Match totals',runs:'W/P Market',fours:'W/P Market',pair:'W/P Market',caught:'Extra Market',winner:'Match winner',tie:'Match tie',toss:'Toss',over:'Sessions',total:'Sessions',odd:'Odd/Even',boundaries:'Extra Market',ball:'Ball by ball',fall:'W/P Market'}
 const sideName=(m,side)=>({home:m.home,away:m.away,yes:'Yes',no:'No',refund:'Refund'})[side]
 function pickHistory(){
  if(!profile.cricket?.length)return ''
@@ -303,9 +341,9 @@ function pickRow(m,q){
  const overlay=q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''
  if(q.teams){
   const summary=q.result?'Result · '+sideName(m,q.result):q.cutoff?'Closes '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'Choose a team'
-  return `<div data-market="${q.kind}" class="team-lines"><div class="line-caption"><strong>${esc(summary)}</strong><span>Pick</span><span>Return</span></div>
+  return `<div data-market="${q.kind}" class="team-lines"><div class="line-caption"><strong>${esc(summary)}</strong><span>Pick</span><span>100 PTS</span></div>
   ${sides.map(side=>`<div class="team-line"><strong>${esc(m[side])}${q.mine?.side===side?'<small class="my-pick">Your pick · '+q.mine.stake+' PTS</small>':''}</strong>
-  <div class="answers ${q.status}"><button type="button" data-predict="${q.id}" data-side="${side}" aria-label="Pick ${esc(m[side])}" aria-pressed="${q.mine?.side===side}" ${q.status==='open'?'':'disabled'}>${q.result===side?'Won':q.mine?.side===side?'Picked':'Select'}</button><span>${((q.mine?.rate10??q.rate10)/10).toFixed(1)}×</span>${overlay}</div></div>`).join('')}
+  <div class="answers ${q.status}"><button type="button" data-predict="${q.id}" data-side="${side}" aria-label="Pick ${esc(m[side])}" aria-pressed="${q.mine?.side===side}" ${q.status==='open'?'':'disabled'}>${q.result===side?'Won':q.mine?.side===side?'Picked':((q.mine?.rate10??q.rate10)/10).toFixed(2)+'×'}</button><span>${(q.mine?.rate10??q.rate10)*10} PTS</span>${overlay}</div></div>`).join('')}
   ${q.note?'<small>'+esc(q.note)+'</small>':''}</div>`
  }
  const label=({over:'Only '+q.over_no+' Over Runs',total:q.over_no+' Over Runs',fall:'Fall of Wicket '+q.ball_no+' Runs',odd:'Over '+q.over_no+' · Odd Runs',runs:q.batter+' Runs',fours:q.batter+' Boundaries',pair:'Partnership '+q.ball_no+' Boundaries',caught:'Caught Out',boundaries:'Over '+q.over_no+' Boundaries'})[q.kind]||q.title.replace(/^Innings [12] · /,'')
@@ -313,17 +351,18 @@ function pickRow(m,q){
  const tracked=['over','total'].includes(q.kind)
  const deliveries=tracked?m.balls.filter(b=>b.innings===q.innings&&(q.kind==='over'?b.over===q.over_no:b.over<=q.over_no)):[]
  const runs=deliveries.reduce((sum,b)=>sum+b.total,0)
- const progress=deliveries.length?`<small class="run-progress">${runs} runs · ${q.result||q.status==='refunded'?'Final':runs>=q.target?'Target reached':(q.target-runs)+' needed'}</small>`:''
+ const full=q.kind==='match_runs'||q.kind==='match_bounds'
+ const progress=full?`<small class="run-progress">Both innings · ${q.kind==='match_runs'?m.scores.reduce((v,x)=>v+x.runs,0)+' runs':m.balls.filter(x=>x.extra!=='wide'&&[4,6].includes(x.runs)).length+' boundaries'}</small>`:deliveries.length?`<small class="run-progress">${runs} runs · ${q.result||q.status==='refunded'?'Final':runs>=q.target?'Target reached':(q.target-runs)+' needed'}</small>`:''
  const open=q.status==='open'
  const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):['total','runs','fours','caught'].includes(q.kind)?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
  return `<div class="market-row" data-market="${q.kind}">
- <div class="question"><strong>${esc(label)} ${context}</strong>${q.replaced_by?'<small>Original target · your pick stands</small>':q.opening_balls&&open?'<small>Updated · closes next delivery</small>':''}${progress}
+ <div class="question"><strong>${esc(label)} ${context}</strong>${q.replaced_by?'<small>Original target · your pick stands</small>':q.opening_balls&&open?'<small>Updated · closes next delivery</small>':''}${progress}${open&&!q.mine?'<small class="projection">100 → '+q.rate10*10+' PTS</small>':''}
  <small class="${q.status}" title="${esc(info)}">${open?q.kind==='total'?q.target+'+ runs by '+q.over_no+' overs':q.cutoff?'Until '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'':q.result?esc(info):''}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
  <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${q.target?(side==='yes'?'≥ '+q.target:'≤ '+(q.target-1)):esc(sideName(m,side))}<small>${(q.target?(side==='yes'?'Yes ':'No '):'')+((q.mine?.rate10??q.rate10)/10).toFixed(1)+'×'}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
 }
 function marketFeed(m){
- const types=['All',...['Ball by ball','Sessions','W/P Market','Odd/Even','Extra Market','Match winner','Toss'].filter(t=>m.challenges.some(q=>groups[q.kind]===t)),'Commentary']
+ const types=['All',...['Match winner','Toss','Sessions','Match totals','Match tie','Ball by ball','W/P Market','Odd/Even','Extra Market'].filter(t=>m.challenges.some(q=>groups[q.kind]===t)),'Commentary']
  if(!types.includes(feedTab))feedTab='All'
  const tabs=types.filter(x=>x!=='Commentary').map(x=>button(x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
  const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
@@ -336,7 +375,7 @@ function marketFeed(m){
 }
 function matchCard(m){
  return `<div class="cricket-layout"><div>${liveCard(m)}
- <details class="pick-help"><summary>How to play · 100–10,000 PTS per pick</summary>
+ <details class="pick-help"><summary>Practice rules · 100–10,000 PTS</summary>
  <p>Choose a team or Yes / No. The displayed multiplier includes your entry. Fractional PTS round down. Your accepted rate stays fixed. Switching before close is free.</p>
  <p>8+ includes 8. Single overs count only that over. Sessions start at ball one of the innings. Both include extras and close on the first delivery of their interval or an earlier cutoff.</p>
  <p>Ball picks include any extras before that legal ball. Wides and no-balls add a penalty run. Boundary picks count fours and sixes off the bat. Wicket picks close at the previous wicket or target, whichever comes first. Wicket 1 closes when play begins.</p>
@@ -354,6 +393,8 @@ function choose(id,side){
  slip.innerHTML=`<form><button class="close" type="button" aria-label="Close">×</button>
  <small>${esc(m.home)} v ${esc(m.away)}</small><h2>${esc(q.title)}</h2><div class="slip-choice">${(b.rate10/10).toFixed(1)}× · ${q.mine?esc(sideName(m,q.mine.side))+' → ':''}${esc(sideName(m,side))}</div>
  ${q.mine?'<p>Switch for free · '+b.stake+' PTS entered</p>':me?`<label>Entry · 100–10,000 PTS<input type="number" inputmode="numeric" min="100" max="10000" required value="100"></label><div class="quick">${[100,200,500,1000,1500,2000,5000,10000].map(n=>button(n,'data-qty="'+n+'"')).join('')}</div><div class="slip-tools"><button type="button" data-qty="100">Min</button><button type="button" data-qty="${Math.min(10000,Number(me.pts)||100)}">Max</button><button type="button" data-qty="">Clear</button></div><p id="return">Correct pick returns ${10*b.rate10} PTS</p>`:'<p>Guest practice · 100 PTS · Resets on refresh.</p>'}
+ ${q.mine||!me?`<p id="return">Correct pick returns ${Math.floor(b.rate10*b.stake/10)} PTS · Profit +${Math.floor(b.rate10*b.stake/10)-b.stake} PTS</p>`:''}
+ <small class="risk">Incorrect pick returns 0 PTS. Total includes your entry.</small>
  <button type="button" id="cancelPick">Cancel</button>
  <button class="gold" type="submit">${q.mine?'Change pick':'Confirm · 100 PTS'}</button><p class="form-error" role="alert"></p></form>`
  slip.querySelector('.close').onclick=()=>slip.close()
@@ -436,6 +477,7 @@ async function render(){
  }
  if(version!==page)return
  const typing=document.activeElement?.id==='find-match'
+ const watchOpen=main.querySelector('.watch-play')?.open??(innerWidth>=900)
  const scoreOpen=main.querySelector('.score-details')?.open
  const helpOpen=document.querySelector('.pick-help')?.open
  if(fixtureUnavailable&&(id==='cricket'||id.startsWith('match/')))markup='<p class="notice">Feed disconnected · '+(fixtures.length?'Last known score. Entries paused.':'No recent scores.')+' '+button('Retry','data-refresh')+'</p>'+markup
@@ -443,7 +485,11 @@ async function render(){
  main.innerHTML=markup
  if(typing)document.querySelector('#find-match')?.focus({preventScroll:true})
  const canvas=main.querySelector('.replay canvas')
- if(canvas)playBall(canvas,fixtures[0])
+ if(canvas){
+  const tracker=canvas.closest('.watch-play')
+  tracker.open=watchOpen
+  tracker.ontoggle=()=>{if(tracker.open&&canvas.isConnected)playBall(canvas,fixtures[0])}
+ }
  if(scoreOpen&&main.querySelector('.score-details'))main.querySelector('.score-details').open=true
  if(helpOpen&&main.querySelector('.pick-help'))main.querySelector('.pick-help').open=true
  const activeTab=main.querySelector('.market-tabs [aria-pressed=true]')

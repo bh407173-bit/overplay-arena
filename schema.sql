@@ -75,9 +75,10 @@ ALTER TABLE balls ADD COLUMN IF NOT EXISTS caught boolean NOT NULL DEFAULT false
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS batter text NOT NULL DEFAULT '';
 DO $markets$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='challenges'::regclass AND conname='arena_market_kind') THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='challenges'::regclass AND conname='arena_market_kind_v2') THEN
+  ALTER TABLE challenges DROP CONSTRAINT IF EXISTS arena_market_kind;
   ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_kind_check;
-  ALTER TABLE challenges ADD CONSTRAINT arena_market_kind CHECK(kind IN ('winner','toss','tie','over','total','odd','boundaries','ball','fall','runs','fours','caught','pair'));
+  ALTER TABLE challenges ADD CONSTRAINT arena_market_kind_v2 CHECK(kind IN ('match_runs','match_bounds','winner','toss','tie','over','total','odd','boundaries','ball','fall','runs','fours','caught','pair'));
   ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_match_kind_innings_over_no_ball_no_target_key;
  END IF;
 END $markets$;

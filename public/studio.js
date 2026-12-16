@@ -17,7 +17,7 @@ function airGame(g,r,history,last){
  const record=(r?.done?[r,...history.filter(x=>x.id!==r.id)]:history).filter(x=>x.state.engine).map(x=>`<span class="${x.state.collected?'ok':''}">${(x.state.cents/100).toFixed(2)}×</span>`).join('')
  const pos=r?.state.positions, stake=live?pos?.[0].stake||r.stake:100
  const own=profile?.history.filter(x=>x.game===g.id).slice(0,8)||[]
- return `<a class="breadcrumb" href="#games">‹ All games</a><div class="game-title"><h1>${esc(g.name)}</h1>${me&&!practice?button(profile?.favorites.includes(g.id)?'★ Favourite':'☆ Favourite','data-favorite'):''}</div>
+ return `${gameHeader(g)}
  <div class="game-layout flight-deck"><div class="game-area ${r?'':'demo'}">
  <div class="ribbon">${record||'Flight history starts after the first round'}</div>
  <div class="flight-panel" data-flight aria-live="off">${nightRunway()}<div class="fly-status">${r?r.done?'Round complete':'Your round':'Animated demo'}</div>
@@ -36,7 +36,7 @@ function airGame(g,r,history,last){
  ${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}
  </div><aside>
  <section class="panel"><h2>Your flights</h2>${own.map(x=>`<div class="scoreline"><span>${x.stake} PTS</span><b>${x.done?outcome(x):'In flight'}</b></div>`).join('')||'<p>Start a flight to see your history here.</p>'}</section>
- <section class="panel"><h2>How to play</h2><p>${esc(g.help)}</p><details><summary>Fairness & timing</summary><p>One independent draw per flight. After the 3-second countdown, the multiplier grows as exp(seconds / 6), rounded down to 2 decimals. Collect before the server deadline. Network delay counts.</p><p>Duration in ms = 1800 + floor(16000 × first 8 hexadecimal seed digits / 2³²). Verify the seed as UTF-8 with SHA-256.</p>
+ <section class="panel rules"><h2>Rules</h2><p>${esc(g.help)}</p><details><summary>Fairness & timing</summary><p>One independent draw per flight. After the 3-second countdown, the multiplier grows as exp(seconds / 6), rounded down to 2 decimals. Collect before the server deadline. Network delay counts.</p><p>Duration in ms = 1800 + floor(16000 × first 8 hexadecimal seed digits / 2³²). Verify the seed as UTF-8 with SHA-256.</p>
  ${s?.commit?'<p>Commitment</p><code>'+esc(s.commit)+'</code>':''}${s?.seed?'<p>Seed · '+s.lifetime+' ms</p><code>'+esc(s.seed)+'</code>':''}</details></section></aside></div>`
 }
 let syncBusy=false
