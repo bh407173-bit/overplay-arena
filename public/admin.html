@@ -1,1 +1,23 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OverPlay Arena Admin</title><link rel="stylesheet" href="/style.css"><link rel="stylesheet" href="/desk.css"></head><body><header><div class="bar"><button id="fold" type="button" aria-label="Toggle sidebar">☰</button><a href="#dashboard" class="brand"><span class="mark">◈</span><span>OVERPLAY<small>ADMIN</small></span></a><button type="button" id="logout" hidden>Log out</button></div></header><main id="admin"><div class="skeleton"></div></main><div id="toast" role="status"></div><script src="/socket.io/socket.io.js" defer></script><script src="/admin.js" defer></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>OverPlay Arena · Admin</title>
+<link rel="stylesheet" href="/desk.css?v=6">
+</head>
+<body>
+<header><div class="bar">
+<button id="fold" type="button" aria-label="Toggle navigation" hidden></button>
+<a href="#dashboard" class="brand">
+<svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2559de"/><path fill="#a4cfff" d="M7 8l11 8-11 8z"/><path fill="#fff" d="M14 7l12 9-12 9z"/></svg>
+<span>OverPlay <small>Admin</small></span></a>
+<span id="identity"></span><button type="button" id="logout" hidden>Log out</button>
+</div></header>
+<main id="admin"><div class="skeleton"></div></main>
+<div id="toast" role="status"></div>
+<script src="/socket.io/socket.io.js" defer></script>
+<script src="/staff.js?v=6" defer></script>
+<script src="/admin.js?v=6" defer></script>
+</body></html>

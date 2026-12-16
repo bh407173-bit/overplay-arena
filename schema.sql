@@ -63,6 +63,11 @@ INSERT INTO cricket_picks(id,challenge,player,side,stake,reward,at)
 
 ALTER TABLE players ADD COLUMN IF NOT EXISTS creator uuid REFERENCES players;
 ALTER TABLE players ADD COLUMN IF NOT EXISTS managed_pts boolean NOT NULL DEFAULT false;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS suspended_until timestamptz;
+ALTER TABLE players ADD COLUMN IF NOT EXISTS suspended_by uuid REFERENCES players;
+-- The database clock decides when a temporary restriction has expired, even after restart.
+CREATE OR REPLACE FUNCTION arena_blocked(flag boolean, deadline timestamptz) RETURNS boolean
+LANGUAGE sql STABLE AS $$ SELECT flag AND (deadline IS NULL OR deadline > now()) $$;
 UPDATE players p SET creator=a.actor FROM activity a WHERE p.creator IS NULL AND p.role='player' AND a.action='account.create' AND a.detail->>'name'=p.username;
 CREATE TABLE IF NOT EXISTS allocations(id uuid PRIMARY KEY REFERENCES ledger,sender uuid REFERENCES players,recipient uuid REFERENCES players,amount int CHECK(amount>0),at timestamptz DEFAULT now());
 

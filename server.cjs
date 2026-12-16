@@ -40,7 +40,7 @@ const password=value=>{if(typeof value!=='string'||value.length<10||Buffer.byteL
 const uuid=value=>{if(typeof value!=='string'||!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value))fail('Invalid request ID.');return value}
 const digest=t=>createHash('sha256').update(t).digest('hex')
 const json=JSON.stringify
-const current=(con,id)=>one(con,'SELECT id,username,role,pts,avatar,suspended FROM players WHERE id=$1',[id])
+const current=(con,id)=>one(con,'SELECT id,username,role,pts,avatar,arena_blocked(suspended,suspended_until) AS suspended FROM players WHERE id=$1',[id])
 const audit=(c,u,action,detail)=>c.query('INSERT INTO activity(actor,action,detail) VALUES($1,$2,$3)',[u.id,action,json(detail)])
 async function change(c,id,user,delta,reason){
  const existing=await one(c,'SELECT player,delta,reason FROM ledger WHERE id=$1',[id])
@@ -131,7 +131,7 @@ function appFor(surface,port){
    try{
     const result=await db(async c=>{
      const cookie=(req.headers.cookie||'').split(/;\s*/).find(i=>i.startsWith(cookieName+'='))?.split('=')[1]
-     const user=cookie? await one(c,'SELECT p.id,p.username,p.role,p.pts,p.avatar,p.managed_pts FROM players p JOIN sessions s ON s.player=p.id WHERE s.token=$1 AND s.surface=$2 AND s.expires>now() AND NOT p.suspended',[digest(cookie),surface]):null
+     const user=cookie? await one(c,'SELECT p.id,p.username,p.role,p.pts,p.avatar,p.managed_pts FROM players p JOIN sessions s ON s.player=p.id WHERE s.token=$1 AND s.surface=$2 AND s.expires>now() AND NOT arena_blocked(p.suspended,p.suspended_until)',[digest(cookie),surface]):null
      if(user&&(surface==='player')!==(user.role==='player'))fail('Access denied.',403)
      if(user)await c.query("UPDATE sessions SET last_seen=now() WHERE token=$1 AND (last_seen IS NULL OR last_seen<now()-interval '30 seconds')",[digest(cookie)])
      if(role&&!user)fail('Sign in to continue.',401)
@@ -156,12 +156,12 @@ function appFor(surface,port){
   if(record.count>=12)fail('Too many attempts. Try again later.',429)
   record.count++
   signupAttempts.set(key,record)
-  const u=await one(c,'SELECT * FROM players WHERE username=$1',[name])
-  if(!u||u.suspended||(surface==='player'?u.role!=='player':u.role==='player')||!await bcrypt.compare(password(req.body.password),u.hash))fail('Invalid login.',401)
+  const u=await one(c,'SELECT * FROM players WHERE username=$1 AND NOT arena_blocked(suspended,suspended_until)',[name])
+  if(!u||(surface==='player'?u.role!=='player':u.role==='player')||!await bcrypt.compare(password(req.body.password),u.hash))fail('Invalid login.',401)
   signupAttempts.delete(key)
   const token=randomBytes(32).toString('hex')
   await transaction(c,async()=>{
-   if(!await one(c,'SELECT id FROM players WHERE id=$1 AND hash=$2 AND NOT suspended FOR UPDATE',[u.id,u.hash]))fail('Account changed.',401)
+   if(!await one(c,'SELECT id FROM players WHERE id=$1 AND hash=$2 AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE',[u.id,u.hash]))fail('Account changed.',401)
    await c.query('INSERT INTO sessions(token,player,surface,last_seen) VALUES($1,$2,$3,now())',[digest(token),u.id,surface])
    await c.query('INSERT INTO login_history(player,surface) VALUES($1,$2)',[u.id,surface])
   })
@@ -192,6 +192,7 @@ function appFor(surface,port){
    if(row.pts>=100)fail('Refill available below 100 PTS.',409)
    await change(c,randomUUID(),u.id,1000-row.pts,'Practice refill')
    await publish(c,'points')
+   await publish(c,'accounts')
   }),true)
   // Ephemeral capability. It never authorizes an account, and is lost on reload.
   const practice=new Map()
@@ -367,10 +368,10 @@ function appFor(surface,port){
   }),'admin')
   async function allocate(c,u,id,to,amount){
    if(!Number.isSafeInteger(amount)||amount<1||amount>1000000)fail('Enter 1 to 1,000,000 whole PTS.')
-   const from=await one(c,'SELECT id,role,pts,username FROM players WHERE id=$1 AND NOT suspended FOR UPDATE',[u.id])
+   const from=await one(c,'SELECT id,role,pts,username FROM players WHERE id=$1 AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE',[u.id])
    if(!from||!['admin','operator'].includes(from.role))fail('Access denied.',403)
    const issue=from.role==='admin'
-   const target=await one(c,"SELECT id,username,pts FROM players WHERE id=$1 AND NOT suspended AND (($2 AND role IN ('operator','player')) OR (role='player' AND creator=$3)) FOR UPDATE",[to,issue,u.id])
+   const target=await one(c,"SELECT id,username,pts FROM players WHERE id=$1 AND NOT arena_blocked(suspended,suspended_until) AND (($2 AND role IN ('operator','player')) OR (role='player' AND creator=$3)) FOR UPDATE",[to,issue,u.id])
    if(!target)fail('Choose an active account under your control.',403)
    const prior=await one(c,'SELECT sender,recipient,amount FROM allocations WHERE id=$1',[id])
    if(prior){
@@ -378,7 +379,7 @@ function appFor(surface,port){
     return {duplicate:true}
    }
    if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request already used.',409)
-   if(!issue&&from.pts<amount)fail('Balance kam hai. Owner se PTS maangein.',409)
+   if(!issue&&from.pts<amount)fail('Insufficient balance. Ask the owner for more practice points.',409)
    if(target.pts+amount>1000000000)fail('Balance limit reached.',409)
    if(!issue)await change(c,randomUUID(),u.id,-amount,'Practice PTS to '+target.username)
    await change(c,id,target.id,amount,'Practice PTS from '+from.username)
@@ -392,8 +393,9 @@ function appFor(surface,port){
    const id=uuid(q.body.request),to=uuid(q.body.recipient),amount=q.body.amount
    const reason=typeof q.body.reason==='string'?q.body.reason.trim():''
    if(!reason||reason.length>100||!Number.isSafeInteger(amount)||amount<1||amount>1000000)fail('Enter whole PTS and a short reason.')
-   if(!await one(c,"SELECT id FROM players WHERE id=$1 AND role='admin' AND NOT suspended FOR UPDATE",[u.id]))fail('Access denied.',403)
-   const p=await one(c,"SELECT id,username,pts FROM players WHERE id=$1 AND role='player' FOR UPDATE",[to])
+   const actor=await one(c,"SELECT role FROM players WHERE id=$1 AND role IN ('admin','operator') AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE",[u.id])
+   if(!actor)fail('Access denied.',403)
+   const p=await one(c,"SELECT id,username,pts FROM players WHERE id=$1 AND role='player' AND ($2 OR creator=$3) FOR UPDATE",[to,actor.role==='admin',u.id])
    if(!p)fail('Player unavailable.',403)
    const old=await one(c,'SELECT * FROM deductions WHERE id=$1',[id])
    if(old){
@@ -401,20 +403,23 @@ function appFor(surface,port){
     return {duplicate:true}
    }
    if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request already used.',409)
-   if(amount>p.pts)fail('Player ke paas itne PTS nahi hain.',409)
-   await change(c,id,p.id,-amount,'Owner adjustment · '+reason)
+   if(amount>p.pts)fail('The player has fewer points than the requested amount.',409)
+   await change(c,id,p.id,-amount,'Adjustment by '+u.username+' · '+reason)
    await c.query('INSERT INTO deductions(id,actor,recipient,amount,reason) VALUES($1,$2,$3,$4,$5)',[id,u.id,p.id,amount,reason])
    await audit(c,u,'points.reduce',{id,player:p.username,amount,reason})
    await publish(c,'points')
    return {duplicate:false}
-  }),'admin')
+  }),true)
   async function accounts(c,u){
    const args=[u.role==='admin',u.id]
-   const players=(await c.query(`SELECT p.id,p.username,p.role,p.pts,p.suspended,o.username AS creator,
+   const players=(await c.query(`SELECT p.id,p.username,p.role,p.pts,arena_blocked(p.suspended,p.suspended_until) AS suspended,
+   CASE WHEN p.suspended_until>now() THEN p.suspended_until END AS suspended_until,
+   ($1 OR NOT arena_blocked(p.suspended,p.suspended_until) OR p.suspended_by IS NOT DISTINCT FROM $2) AS can_manage_status,
+   o.username AS creator,
    coalesce((SELECT sum(amount) FROM allocations WHERE recipient=p.id AND ($1 OR sender=$2)),0) AS received
    FROM players p LEFT JOIN players o ON o.id=p.creator WHERE $1 OR (p.role='player' AND p.creator=$2) ORDER BY p.username`,args)).rows
-   const transfers=(await c.query(`SELECT t.at,a.username AS sender,b.username AS recipient,t.amount,'' AS reason FROM allocations t JOIN players a ON a.id=t.sender JOIN players b ON b.id=t.recipient WHERE $1 OR t.sender=$2 OR t.recipient=$2 UNION ALL SELECT d.at,a.username,b.username,-d.amount,d.reason FROM deductions d JOIN players a ON a.id=d.actor JOIN players b ON b.id=d.recipient WHERE $1 OR d.recipient=$2 ORDER BY at DESC LIMIT 200`,args)).rows
-   return {user:u,players,transfers}
+   const transfers=(await c.query(`SELECT t.at,a.username AS sender,b.username AS recipient,t.amount,'' AS reason FROM allocations t JOIN players a ON a.id=t.sender JOIN players b ON b.id=t.recipient WHERE $1 OR t.sender=$2 OR t.recipient=$2 UNION ALL SELECT d.at,a.username,b.username,-d.amount,d.reason FROM deductions d JOIN players a ON a.id=d.actor JOIN players b ON b.id=d.recipient WHERE $1 OR d.actor=$2 ORDER BY at DESC LIMIT 200`,args)).rows
+   return {user:u,players,transfers,serverTime:Date.now()}
   }
   route('get','/dashboard',async(c,q,r,u)=>u.role==='operator'?accounts(c,u):({
    ...(u.role==='admin'?await accounts(c,u):{user:u,players:[]}),
@@ -454,7 +459,7 @@ function appFor(surface,port){
   route('post','/account',async(c,q,r,u)=>transaction(c,async()=>{
    const role=q.body.role||'player'
    if(!['player','operator','game_change'].includes(role)||!(u.role==='admin'||(u.role==='operator'&&role==='player')))fail('Permission denied.',403)
-   if(!await one(c,'SELECT id FROM players WHERE id=$1 AND NOT suspended FOR UPDATE',[u.id]))fail('Access revoked.',403)
+   if(!await one(c,'SELECT id FROM players WHERE id=$1 AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE',[u.id]))fail('Access revoked.',403)
    const initial=q.body.initial??(role==='player'&&u.role==='admin'?1000:0)
    if(!Number.isSafeInteger(initial)||initial<0||initial>1000000||(role==='game_change'&&initial))fail('Choose 0 to 1,000,000 practice PTS.')
    const name=username(q.body.username)
@@ -465,18 +470,30 @@ function appFor(surface,port){
    await audit(c,u,'account.create',{name,role})
   }),true)
   for(const path of ['/account/status','/account/reset'])route('post',path,async(c,q,r,u)=>transaction(c,async()=>{
-   if(u.role!=='admin')fail('Permission denied.',403)
+   const status=path==='/account/status'
+   if(u.role!=='admin'&&!(status&&u.role==='operator'))fail('Permission denied.',403)
    const b=q.body,name=username(b.username)
-   if(!(await one(c,'SELECT id FROM players WHERE id=$1 AND NOT suspended FOR UPDATE',[u.id])))fail('Access revoked.',403)
-   const p=await one(c,"SELECT * FROM players WHERE username=$1 AND role<>'admin' FOR UPDATE",[name])
+   const actor=await one(c,'SELECT role FROM players WHERE id=$1 AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE',[u.id])
+   if(!actor||actor.role!==u.role)fail('Access revoked.',403)
+   const owner=actor.role==='admin'
+   const p=await one(c,"SELECT *,arena_blocked(suspended,suspended_until) AS blocked FROM players WHERE username=$1 AND role<>'admin' AND ($2 OR (role='player' AND creator=$3)) FOR UPDATE",[name,owner,u.id])
    if(!p)fail('Account outside your access.',403)
    if(path==='/account/reset')await c.query('UPDATE players SET hash=$2 WHERE id=$1',[p.id,await bcrypt.hash(password(b.password),12)])
    else{
     if(typeof b.suspended!=='boolean')fail('Choose a status.')
-    await c.query('UPDATE players SET suspended=$2 WHERE id=$1',[p.id,b.suspended])
+    if(!owner&&p.blocked&&p.suspended_by!==u.id)fail('Only the owner can change this suspension.',403)
+    const minutes=b.minutes??0
+    if(!Number.isInteger(minutes)||![0,1,5,15,30,60,360,1440].includes(minutes)||(!b.suspended&&minutes))fail('Choose a valid suspension period.')
+    if(b.suspended&&!minutes&&!owner)fail('Select a temporary suspension period.',403)
+    if(!b.suspended&&!p.blocked)fail('Account is already active.',409)
+    await c.query(`UPDATE players SET suspended=$2,suspended_by=$3,
+     suspended_until=CASE WHEN $4::integer>0 THEN now()+$4::integer * interval '1 minute' END WHERE id=$1`,
+     [p.id,b.suspended,b.suspended?u.id:null,minutes])
    }
-   await c.query('DELETE FROM sessions WHERE player=$1',[p.id])
-   await audit(c,u,path,{name,suspended:b.suspended})
+   if(!status||b.suspended)await c.query('DELETE FROM sessions WHERE player=$1',[p.id])
+   await audit(c,u,path,{name,suspended:b.suspended,minutes:status?(b.minutes??0):undefined})
+   await publish(c,'player:'+p.id)
+   await publish(c,'accounts')
   }),true)
   route('post','/media',async(c,q,r,u)=>transaction(c,async()=>{
    const m=/^data:(image\/(?:png|jpeg|webp));base64,([a-zA-Z0-9+/=]+)$/.exec(q.body.image||'')
@@ -551,6 +568,7 @@ function appFor(surface,port){
   }catch{res.status(503).json({ok:false,surface})}
  })
  app.use((req,res,next)=>{
+  if(surface==='player'&&req.path==='/staff.js')return res.sendStatus(404)
   if(['/admin.html','/player.html','/admin.js','/player.js'].includes(req.path)&&!req.path.startsWith('/'+surface+'.'))return res.sendStatus(404)
   next()
  })

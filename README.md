@@ -14,13 +14,14 @@ Visitors can browse, search, select studios and see scripted previews. Play or c
 
 ## Admin practice points
 
-[Cricket desk, role permissions, migration notes and browser screenshots](verification/compact/README.md)
+[Admin interface, controls and verification screenshots](verification/admin/README.md) · [Cricket practice and gameplay](verification/compact/README.md)
 
-1. Owner opens Admins or User management and chooses PTS dein under the recipient. The owner issues free practice PTS directly. This does not debit the owner.
-2. The operator opens User management, creates a player and chooses PTS dein. Check the recipient and amount, then confirm. The amount comes out of the operator's balance. Only their own active players qualify.
-3. Open PTS history for the latest 200 adjustments visible to your role. Game Change cannot issue PTS.
+1. The owner opens **Admins** to add an admin and issue free practice points. Issuing points does not debit the owner.
+2. Open **Manage Users** to create a player, select a manager or search for a player. Admins see only the players they created. Use **Add** to grant points from the admin's available balance. **Remove** requires a reason and retires points without crediting the admin.
+3. Open **Point history** to review the most recent 200 adjustments visible to your role. Game managers have no point-management access.
+4. Use **Suspend** for a timed suspension or **Reactivate** for immediate access. The owner can also choose an indefinite suspension. Only the owner can change owner-imposed holds or reset passwords.
 
-The startup migration adds players.managed_pts with a false default. Allocations use the existing ledger, allocations and activity tables. The server locks sender and recipient and checks request IDs within one transaction. Cricket desk supports one-over and cumulative run targets, toss and bulk scheduling.
+Startup migrations preserve existing accounts and add suspension timestamps and actor references. PostgreSQL decides when a timed suspension ends. A suspended user must sign in again after the hold ends. All balance changes use row locks, request IDs, the point ledger and the activity log.
 
 The server supplies random draws using Node crypto and validates moves. The timed simulator is at #game/aviator-spribe. The separate Flight Challenge retains step-by-step climbing. In the timed simulator, entry is 100–10,000 PTS. The server generates a 32-byte hex seed and sends its SHA-256 commitment. The three-second waiting interval precedes launch. Duration is 1800 + floor(first unsigned 32 seed bits × 16000 / 2^32) milliseconds. Collect is valid from launch inclusive to deadline exclusive using server processing time. The multiplier in hundredths is floor(100 × exp(elapsed_ms / 6000)). Network delay counts. Payout is truncated to whole points. The seed and duration are released after settlement. A sweep finalizes abandoned registered flights. This commitment lets a user check consistency, not the statistical independence of an operator. No admin API controls the draw.
 

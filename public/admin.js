@@ -16,11 +16,13 @@ const check=(label,name,value)=>`<label><span><input type="checkbox" name="${nam
 const form=(title,endpoint,fields,action='Save')=>`<form class="panel" data-endpoint="${endpoint}"><h2>${esc(title)}</h2>${fields}<button class="gold">${esc(action)}</button><p class="form-error" role="alert"></p></form>`
 const table=(cols,rows)=>`<div class="responsive-table"><table><thead><tr>${cols.map(c=>'<th>'+esc(c)+'</th>').join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(s=>'<td>'+esc(s)+'</td>').join('')}</tr>`).join('')}</tbody></table></div>`
 const localDate=d=>{if(!d)return '';const dt=new Date(d);return new Date(+dt-dt.getTimezoneOffset()*60000).toISOString().slice(0,16)}
-const date=d=>new Date(d).toLocaleString()
+const date=d=>new Date(d).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
 const request=()=>crypto.randomUUID()
 function login(){
  dashboard=null
  logout.hidden=true
+ document.getElementById('identity').textContent=''
+ document.querySelector('#fold').hidden=true
  app.innerHTML=`<div class="admin-login"><div class="eyebrow">OverPlay Arena</div>${form('Admin sign in','/login',input('Username','username')+input('Password','password','password')+'<button type="button" id="showpass">Show password</button>','Sign in')}<p class="muted">Staff access only · Use your assigned account.</p></div>`
  app.querySelector('#showpass').onclick=e=>{
   const field=app.querySelector('[name=password]')
@@ -34,21 +36,21 @@ let selectedMatch,deskTab='questions',kind='over'
 const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${attr(value)}">`
 const fieldPair=(...fields)=>`<div class="pair">${fields.join('')}</div>`
 const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="${attr(value)}" aria-pressed="${active}">${esc(label)}</button>`
-const roleLabel=r=>({admin:'Owner',operator:'Sub-admin',game_change:'Game Change',player:'Player'})[r]
+const roleLabel=r=>({admin:'Owner',operator:'Admin',game_change:'Game manager',player:'Player'})[r]
 const menu={match_runs:'Match runs',match_bounds:'Match boundaries',over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
 function schedule(){
  return form('Match details','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
-  fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Har innings mein kitne over?','overs','number',20))+
+  fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Overs per innings','overs','number',20))+
   input('Start · '+Intl.DateTimeFormat().resolvedOptions().timeZone,'starts','datetime-local')+
   fieldPair(input('Tournament or league','competition','text','',true),input('Venue','venue','text','',true))+
   '<div class="opening-rates"><div><h3>Match winner · PTS</h3>'+rateControl(20,null,'winRate')+'</div><div>'+
   check('Toss challenge','addToss',true)+rateControl(20,null,'tossRate')+'</div></div>'+
-  '<small>Automatic match mein toss hamesha shamil hai. Dono teams ka multiplier ek hai.</small>'+
+  '<small>Automatic matches include a toss. Each multiplier applies to both teams.</small>'+
   check('Automated practice feed · 25s per delivery','simulation',false)+
   '<small>Automated play locks the toss and scoring controls. A practice XI is assigned if the team sheet is blank.</small>'+
   '<details><summary>Playing XI · 11 comma-separated names</summary>'+input('Home XI','homeXI','text','',true)+input('Away XI','awayXI','text','',true)+'</details>'+
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
-  '<small>Match winner opens automatically until the scheduled start.</small>','Match banayein')
+  '<small>Match winner opens automatically until the scheduled start.</small>','Create match')
 }
 function rateControl(rate=20,q=null,field='rate10'){
  return `<div class="ratebox"><div class="ratehead"><b>Return multiplier</b><output>100 → ${rate*10} PTS</output></div>
@@ -75,7 +77,7 @@ function maker(m){
  const whole=['match_runs','match_bounds'].includes(kind),global=whole||['toss','tie'].includes(kind),isBall=kind==='ball',fall=kind==='fall'
  const fields=hidden('match',m.id)+hidden('kind',kind)+
   `<div class="chips">${Object.entries(menu).map(([id,name])=>chip(name,'kind',id,kind===id)).join('')}</div>`+
-  (whole?input(kind==='match_runs'?'Dono innings ke total runs':'Dono innings ke fours + sixes','target','number',kind==='match_runs'?300:30):global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
+  (whole?input(kind==='match_runs'?'Runs across both innings':'Fours and sixes across both innings','target','number',kind==='match_runs'?300:30):global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
     ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
     fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
   (['over','total'].includes(kind)?'<div class="chips">'+(kind==='over'?[6,8,10,12,15]:[50,100,150,200]).map(n=>chip(n+'+','target',n)).join('')+'</div>':'')+
@@ -83,16 +85,16 @@ function maker(m){
   '<div class="preview" id="question"></div>'+rateControl()+
   input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
   `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entry range · 100–10,000 PTS.</small>`
- const tip=kind==='over'?'Sirf chune hue over ke runs gine jayenge. Jaise 3rd over mein 8 ya zyada.':kind==='total'?'Pehle over se chune hue over tak sab runs gine jayenge. Jaise 10 overs mein 80 ya zyada.':''
- return form('Naya challenge','/challenge',(tip?'<p class="over-tip">'+tip+'</p>':'')+fields,'Publish challenge')
+ const tip=kind==='over'?'Count only the selected over, including extras. A target of 8 includes exactly 8 runs.':kind==='total'?'Count all runs from the start of the innings through the selected over.':''
+ return form('New challenge','/challenge',(tip?'<p class="over-tip">'+tip+'</p>':'')+fields,'Publish challenge')
 }
 function preview(){
  const q=document.getElementById('question')
  if(!q)return
  const {innings:i,over:n,target:t,ball:b}=Object.fromEntries(new FormData(q.closest('form')))
  q.textContent=(i?'Innings '+i+'  ·  ':'')+({
-  match_runs:t+'+ runs · dono innings',match_bounds:t+'+ boundaries · 4 aur 6 milakar',runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
-  over:`Sirf over ${n} mein ${t}+ runs?`,total:`${n} overs tak kul ${t}+ runs?`,toss:'Who will win the toss?',
+  match_runs:t+'+ runs · both innings',match_bounds:t+'+ boundaries · fours and sixes',runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
+  over:`Over ${n} only · ${t}+ runs?`,total:`${t}+ runs by ${n} overs?`,toss:'Who will win the toss?',
   tie:'Will the scores finish level?',odd:`An odd total in over ${n}?`,ball:`Over ${n}, ball ${b} • ${t}+ runs?`,
   boundaries:`Over ${n} • ${t}+ boundaries?`,fall:`${t}+ runs at wicket ${b}?`
  })[kind]
@@ -145,23 +147,26 @@ function desk(){
  selectedMatch=m?.id
  return `<div class="desk-header"><h1>Cricket desk</h1>${chip('Refresh','reload','1')}</div>
  <div id="fresh" hidden>Scores or questions changed. Refresh before saving.</div>
- <details class="panel schedule" ${!m?'open':''}><summary>＋ Naya match banayein</summary>${schedule()}</details>
- ${!m?'':`<div class="desk-match">${select('Match chunein','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
+ <details class="panel schedule" ${!m?'open':''}><summary>＋ New match</summary>${schedule()}</details>
+ ${!m?'':`<div class="desk-match">${select('Select match','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
   ${!m.winner?`<button class="gate" type="button" data-gate="${m.gate}" data-id="${m.id}">${m.stopped?'Stopped · Resume predictions':'Stop all predictions'}</button><small>Applies to this fixture. Scoring continues. Individually suspended markets stay paused.</small>`:''}
  <div class="feed-control"><div><b>${m.simulation?'Simulator':'Manual scoring'}</b><small>${esc(m.competition||'Practice')} · ${esc(m.venue||'Venue unspecified')}</small></div>${m.winner?'':chip(m.interrupted?'Resume match':'Interrupt match','interrupt',m.id)}</div>
  <div class="eyebrow">${m.interrupted?'Interrupted':esc(m.status)} · ${esc(m.format)} · ${m.overs} OVERS</div>
  ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
  <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
- ${m.winner?'':`<div class="over-tools">${chip('Match winner ×','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Sirf ek over','quick','over')}${chip('Over tak runs','quick','total')}${chip('Kai overs','quick','batch')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}</div>`}
+ ${m.winner?'':`<div class="over-tools">${chip('Match winner','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Single over','quick','over')}${chip('Runs by over','quick','total')}${chip('Multiple overs','quick','batch')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}</div>`}
  <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}</div>
  <div class="desk-columns">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
+ if(['lookup','scope','managerFilter'].includes(e.target.name))listPage=0
  if(['lookup','scope','managerFilter','findTransfer','findGame','availability'].includes(e.target.name))filterList()
  if(e.target.form)delete e.target.form.dataset.request
- if(e.target.form?.dataset.endpoint==='/allocate'){
-  const n=Number(e.target.value),left=dashboard.user.pts-n
-  e.target.form.querySelector('output').textContent=!e.target.validity.valid?'':dashboard.user.role==='admin'?n+' practice PTS':left<0?'Balance kam hai':'Aapke paas bachenge '+left+' PTS'
+ const f=e.target.form,path=f?.dataset.endpoint
+ if(['/allocate','/reduce'].includes(path)){
+  const p=dashboard.players.find(x=>x.id===f.elements.recipient.value)
+  const field=f.elements.amount,n=Number(field.value)
+  f.querySelector('output').textContent=!field.validity.valid?'':'New balance · '+fmt(p.pts+(path==='/allocate'?n:-n))+' PTS'
  }
  if(e.target.closest('form')?.dataset.endpoint==='/challenge')preview()
 }
@@ -205,8 +210,13 @@ app.onclick=async e=>{
    await api('/challenge/rate',{match:selectedMatch,challenge:d.saveRate,gate:Number(d.revision),rate10})
    await load();toast('Saved · '+(rate10/10).toFixed(1)+'× for new entries')
   }
-  if(d.focus)app.querySelector('[name="'+d.focus+'"]').focus()
-  if(d.formlink)app.querySelector('[data-endpoint="/account"] [name=username]').focus()
+  if(d.create)return openAccount(d.create==='staff')
+  if('dismiss' in d)return btn.closest('dialog').close()
+  if(d.userAction||d.resetId){
+   const p=dashboard.players.find(x=>d.resetId?x.id===d.resetId:x.username===btn.closest('[data-person]').dataset.person)
+   if(p)accountAction(d.userAction||'reset',p)
+   return
+  }
   if(d.team){
    location.hash='accounts'
    window.addEventListener('hashchange',()=>{
@@ -231,6 +241,7 @@ app.onclick=async e=>{
   if(d.personId){
    const row=dashboard.players.find(x=>x.id===d.personId),data=await api('/person/'+d.personId)
    if(!btn.isConnected)return
+   btn.closest('dialog')?.close()
    const el=document.querySelector('#person-report')
    el.hidden=false
    el.innerHTML=`<h2>${esc(row.username)} · ${row.pts} PTS</h2><code>${esc(row.id)}</code>
@@ -246,15 +257,6 @@ app.onclick=async e=>{
    dest.elements.id.value=d.duplicate.slice(0,30)+'-'+request().slice(0,6)
    dest.elements.enabled.checked=false
    dest.elements.id.focus();toast('Disabled draft. Review and create.')
-  }
-  if(d.jump){
-   const name=btn.closest('[data-person]').dataset.person
-   const f=app.querySelector('[data-endpoint="'+d.jump+'"]')
-   f.elements.username.value=name;delete f.dataset.request
-   const field=f.elements.amount||f.elements.password||f.elements.status
-   if(f.elements.status)field.value=dashboard.players.find(p=>p.username===name).suspended?'active':'suspended'
-   else field.value=''
-   field.focus()
   }
   if(d.csv){
    const rows=[...app.querySelectorAll('.transfer-list tr:not([hidden])')]
@@ -339,19 +341,6 @@ app.onclick=async e=>{
  }catch(err){toast(err.message)}
 }
 
-function wallet(d){
- if(d.user.role!=='operator')return ''
- return `<section class="wallet"><span>Aapke paas</span><strong>${d.user.pts.toLocaleString('en-IN')} PTS</strong><small>${d.players.length} players · Sirf practice ke liye</small></section>`
-}
-function reducePoints(p){
- if(dashboard.user.role!=='admin'||p.role!=='player'||!p.pts)return ''
- return `<details class="give reduce"><summary>− PTS kam karein</summary>${form(p.username,'/reduce',hidden('recipient',p.id)+'<label>Kitne PTS kam karne hain?<input type="number" inputmode="numeric" name="amount" min="1" max="'+Math.min(p.pts,1000000)+'" required></label><label>Kyun? <input name="reason" required maxlength="100"></label>','Check karein →')}</details>`
-}
-function givePoints(p){
- if(p.suspended||!['player','operator'].includes(p.role))return ''
- return `<details class="give"><summary>＋ PTS dein</summary>
- ${form(p.username,'/allocate',hidden('recipient',p.id)+'<label>Kitne PTS dene hain?<input type="number" inputmode="numeric" min="1" max="1000000" name="amount" required></label><div class="chips">'+[100,500,1000,5000].map(n=>chip(n,'grant',n)).join('')+'</div><output aria-live="polite"></output>','Check karein →')}</details>`
-}
 let analyticsMetric='plays',selectedDay=6
 function cricketHealth(a){
  const c=a?.cricket
@@ -395,18 +384,6 @@ app.addEventListener('click',event=>{
  }
 })
 
-function directory(users){
- return `<section class="panel directory"><h2>Directory · ${users.length}</h2>
- ${fieldPair(input('Search username, ID or creator','lookup','search','',true),select('Show','scope',[['all','All accounts'],['active','Active'],['paused','Suspended'],['zero','No PTS'],['player','Players'],['operator','Sub-admins'],['game_change','Game Change']]))}
- ${dashboard.user.role==='admin'&&location.hash==='#accounts'?select('Player manager','managerFilter',[['','All managers'],...dashboard.players.filter(p=>['admin','operator'].includes(p.role)).map(p=>[p.username,p.username+' · '+users.filter(x=>x.creator===p.username).length+' players'])]):''}
- <small id="found"></small><div class="people">${users.map(p=>`<article data-person="${esc(p.username)}">
- <div class="person-row"><strong>${esc(p.username)}</strong><b>${p.pts} PTS</b></div>
- <small>${roleLabel(p.role)} · ${p.suspended?'Suspended':'Active'} · Mile ${Number(p.received).toLocaleString('en-IN')} PTS</small>
- ${givePoints(p)}${reducePoints(p)}
- ${dashboard.user.role==='admin'&&p.role==='operator'?chip('Players dekhein','team',p.username):''}
- <details class="person-info"><summary>Account details</summary><small>ID · ${esc(p.id)}<br>Created by ${esc(p.creator||'Owner')}</small></details>
- ${dashboard.user.role==='admin'?`<div class="chips">${chip('View activity','person-id',p.id)}${chip('Reset password','jump','/account/reset')}${chip(p.suspended?'Reactivate':'Suspend','jump','/account/status')}</div>`:''}</article>`).join('')}</div><div class="chips">${chip('Previous','page','-1')}${chip('Next','page','1')}</div></section><section id="person-report" class="panel" hidden></section>`
-}
 function filterList(){
  const val=name=>app.querySelector('[name="'+name+'"]')?.value.toLowerCase().trim()||''
  const query=val('lookup'),scope=val('scope')
@@ -419,7 +396,8 @@ function filterList(){
  }
  if(app.querySelector('#found')){
   if(listPage>0&&listPage*10>=count){listPage=0;return filterList()}
-  app.querySelector('#found').textContent=count+' accounts · Page '+(listPage+1)+' of '+Math.max(1,Math.ceil(count/10))
+  app.querySelector('#empty-users').hidden=count!==0
+  app.querySelector('#found').textContent=count+(count===1?' account':' accounts')+' · Page '+(listPage+1)+' of '+Math.max(1,Math.ceil(count/10))
   app.querySelector('[data-page="-1"]').disabled=listPage===0
   app.querySelector('[data-page="1"]').disabled=count<=(listPage+1)*10
  }
@@ -437,16 +415,7 @@ function paint(){
  const tab=tabs.some(x=>x.toLowerCase()===desired)?desired:'dashboard'
  let content=''
  if(tab==='accounts'||tab==='staff'){
-  const staff=tab==='staff'
-  const role=staff?select('Staff access','role',[['operator','Admin · Players aur PTS'],['game_change','Game Change · Manage games']])+`<p class="role-help">Admin apne players ko PTS de sakta hai. Game Change sirf games aur cricket sambhalta hai.</p>`:hidden('role','player')
-  const users=d.players.filter(p=>staff?['operator','game_change'].includes(p.role):p.role==='player')
-  const debit=users.filter(p=>p.role!=='game_change')
-  const chooseUser=(list)=>select('Account','username',list.map(p=>[p.username,p.username+' · '+roleLabel(p.role)+' · '+p.pts+' PTS']))
-  const active=users.filter(p=>!p.suspended&&p.role!=='game_change')
-  content=`<div class="section-intro"><span>${owner?'Owner':'Sub-admin'} / ${staff?'Access':'Directory'}</span><h1>${staff?'Admins':'Players'}</h1><p>${staff?'Admin ko shuru mein ya baad mein free practice PTS dein. Owner ka balance nahi katega.':owner?'Player ka naam khojein aur PTS dein.':'Player banayein, phir apne balance se PTS dein.'}</p></div>${wallet(d)}<div class="chips shortcuts">${chip(staff?'＋ Admin banayein':'＋ Player banayein','formlink','/account')}${chip('Find user','focus','lookup')}${chip('PTS history','focus','findTransfer')}</div>${directory(users)}<div class="forms">
-  ${form(staff?'Naya admin':'Naya player','/account',role+input('Username','username')+input('Password · 10+ characters','password','password')+chip('Generate password','generate','1')+input(owner?'Starting PTS · 0 to 10,00,000':'Starting PTS · aapke balance se','initial','number',owner&&!staff?1000:0),'Create')}
-  ${owner&&users.length?form('Account status','/account/status',chooseUser(users)+select('Status','status',[['suspended','Suspend'],['active','Reactivate']]))+form('Reset password','/account/reset',chooseUser(users)+input('New password','password','password')):''}</div>
-  <section class="panel transfer-list"><h2>PTS history · Kisne kisko diye</h2>${input('Search sender, recipient or date','findTransfer','search','',true)}${chip('Export visible CSV','csv','1')}${table(['Time','Actor','Account','PTS change','Reason'],d.transfers.map(t=>[date(t.at),t.sender,t.recipient,t.amount,t.reason||'Grant']))}</section>`
+  content=directory(d,tab==='staff')
  }else if(tab==='cricket'){
   content=desk()
  }else if(tab==='games'){
@@ -476,10 +445,10 @@ function paint(){
   content=`<h1>Audit and history</h1><section class="panel"><h2>Security & server events</h2>${table(['Time','Service','Event','Details'],d.analytics.incidents.map(i=>[date(i.at),i.surface,i.event,i.detail]))}</section><div class="panel"><h2>Activity</h2>${table(['Time','User','Action','Details'],d.logs.map(x=>[date(x.at),x.username||'Simulator',x.action,JSON.stringify(x.detail)]))}</div><div class="panel"><h2>Login history</h2>${table(['Time','User','Site'],d.loginHistory.map(x=>[date(x.at),x.username,x.surface]))}</div><div class="panel"><h2>Game rounds</h2>${table(['Time','Player','Game','Stake','Reward','Result','Round ID'],d.rounds.map(x=>[date(x.at),x.username,x.game,x.stake,x.reward,x.done?(x.corrected?'Corrected · ':'')+(x.won===null?'Returned':x.won?'Win':'Loss'):'Active',x.id]))}</div>`
  }else{
   const shortcuts=[]
-  if(owner)shortcuts.push(['Staff','Staff management','Create sub-admins and Game Change accounts'])
-  if(!manager)shortcuts.push(['Accounts',owner?'User management':'Players',owner?'Create players and review activity':'Set up a player account'])
+  if(owner)shortcuts.push(['Staff','Staff management','Set up admins and game managers'])
+  if(!manager)shortcuts.push(['Accounts','Manage Users',owner?'Create players and review activity':'Set up a player account'])
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Inspect recent game sessions'])
-  content=`<div class="section-intro"><span>Operations / Dashboard</span><h1>Overview</h1></div>${wallet(d)}<div class="easy-links">${owner?'<a href="#staff">＋ Admin banayein <small>Admin ko PTS dein →</small></a>':''}${manager?'':'<a href="#accounts">＋ Player banayein <small>Player ko PTS dein →</small></a>'}${owner||manager?'<a href="#cricket">Cricket desk <small>Match aur over banayein →</small></a>':''}</div><p class="muted">${esc(d.user.username)} · ${roleLabel(d.user.role)}</p>
+  content=`<div class="section-intro"><h1>Overview</h1></div>${wallet(d)}
   ${d.totals?`<div class="stats">${Object.entries({Players:d.totals.players,Rounds:d.totals.rounds,'Active · 5 min':d.analytics.live.active,'Sessions · 5 min':d.analytics.live.online}).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
   ${d.analytics?'<small class="health">● API responding &nbsp; · &nbsp; Database connected</small>':''}${cricketHealth(d.analytics)}${analytics(d)}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
@@ -493,7 +462,15 @@ function paint(){
    </form>
   </details>`
  }
- app.innerHTML=`<nav class="admin-nav" aria-label="Admin">${tabs.map(x=>`<a class="pill" ${x.toLowerCase()===tab?'aria-current="page"':''} href="#${x.toLowerCase()}">${esc(({Staff:'Admins',Accounts:'User management',Dashboard:'Home'})[x]||x)}</a>`).join('')}</nav>${content}`
+ const offset=app.querySelector('.admin-nav')?.scrollLeft||0
+ app.innerHTML=navigation(tabs,tab,d.user)+content
+ const nav=app.querySelector('.admin-nav')
+ nav.scrollLeft=offset
+ const pageLink=nav.querySelector('[aria-current]')
+ if(pageLink&&nav.scrollWidth>nav.clientWidth){
+  const box=pageLink.getBoundingClientRect()
+  if(box.left<0||box.right>innerWidth)nav.scrollLeft+=box.left-16
+ }
  app.querySelectorAll('.responsive-table').forEach(t=>{
   const field=document.createElement('input')
   field.type='search';field.placeholder='Search records';field.setAttribute('aria-label','Search records')
@@ -503,6 +480,7 @@ function paint(){
   if(tab==='results'&&resultFilter){field.value=resultFilter;field.oninput()}
  })
  listPage=0;filterList()
+ scheduleExpiry()
  preview()
 }
 const range=n=>Array.from({length:n},(_,i)=>i)
@@ -530,8 +508,8 @@ app.onsubmit=async e=>{
   const b=Object.fromEntries(new FormData(f))
   if(b.role==='game_change')b.initial=0
   if(endpoint==='/account'&&dashboard.user.role==='operator'&&Number(b.initial)>0){
-   if(Number(b.initial)>dashboard.user.pts)throw Error('Balance kam hai.')
-   if(!confirm(b.username+' ke liye '+b.initial+' PTS aapke balance se jayenge. Account banayein?'))return
+   if(Number(b.initial)>dashboard.user.pts)throw Error('Insufficient balance.')
+   if(!confirm('Create '+b.username+' and use '+fmt(b.initial)+' PTS from your balance?'))return
   }
   if(endpoint==='/password'){
    if(b.confirm!==b.password)throw Error('New passwords do not match.')
@@ -541,7 +519,7 @@ app.onsubmit=async e=>{
    toast('Password changed. Sign in again.')
    return
   }
-  for(const key of ['marketGate','matchGate','rate10','winRate','tossRate','initial','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
+  for(const key of ['marketGate','matchGate','rate10','winRate','tossRate','initial','minutes','amount','position','overs','runs','expected','duration','revision','target','ball','over','innings'])if(key in b)b[key]=Number(b[key])
   for(const key of ['starts','ends','cutoff'])if(b[key])b[key]=new Date(b[key]).toISOString()
   if(endpoint==='/challenge/revise'&&!confirm('Replace with '+b.target+'+ at '+(b.rate10/10).toFixed(1)+'×? Old picks remain unchanged.'))return
   if(endpoint==='/challenge/batch'){
@@ -571,43 +549,55 @@ app.onsubmit=async e=>{
    for(let i=0;i<6;i++)if(b['title'+i])b.banners.push({title:b['title'+i],subtitle:b['subtitle'+i],game:b['game'+i],art:await upload(b['banner'+i])||b['art'+i]||null})
    for(const key of Object.keys(b))if(!['renderDefault','dealerProfile','brand','maintenance','announcement','banners'].includes(key))delete b[key]
   }
-  if(endpoint==='/reduce'){
+  if(endpoint==='/allocate'||endpoint==='/reduce'){
    const person=dashboard.players.find(p=>p.id===b.recipient)
-   if(!person||b.amount>person.pts)throw Error('Balance check karein.')
-   if(!confirm(person.username+' se '+b.amount+' PTS kam karein? Bachega '+(person.pts-b.amount)+' PTS.'))return
+   if(!person||!Number.isSafeInteger(b.amount)||b.amount<1)throw Error('Enter a valid number of points.')
+   const add=endpoint==='/allocate'
+   if(!add&&b.amount>person.pts)throw Error('Amount exceeds player balance.')
+   if(add&&dashboard.user.role==='operator'&&dashboard.user.pts<b.amount)throw Error('Insufficient balance.')
+   if(!confirm((add?'Add ':'Remove ')+fmt(b.amount)+' PTS '+(add?'to ':'from ')+person.username+'?'))return
    b.request=f.dataset.request ||= request()
   }
-  if(endpoint==='/allocate'){
-   const person=dashboard.players.find(p=>p.id===b.recipient)
-   if(!person||!Number.isSafeInteger(b.amount)||b.amount<1)throw Error('PTS check karein.')
-   if(dashboard.user.role==='operator'&&dashboard.user.pts<b.amount)throw Error('Balance kam hai.')
-   if(!confirm(person.username+' ko '+b.amount+' practice PTS dein?'))return
-   b.request=f.dataset.request ||= request()
-  }
+  const keepList=app.querySelector('.directory')&&endpoint!=='/account'
+  const previous=keepList&&['lookup','scope','managerFilter'].map(key=>[key,app.querySelector('[name="'+key+'"]')?.value])
+  const previousPage=listPage
   const response=await api(endpoint,b)
   if(endpoint==='/match'){selectedMatch=response.id;deskTab='questions';kind='over'}
   await load()
+  if(previous&&app.querySelector('.directory')){
+   for(const [key,value] of previous){
+    const field=app.querySelector('[name="'+key+'"]')
+    if(field&&value!==undefined)field.value=value
+   }
+   listPage=previousPage
+   filterList()
+  }
   if(endpoint==='/login')document.getElementById('toast').textContent=''
   else if(['/account','/allocate','/reduce'].includes(endpoint)){
    const name=b.username||dashboard.players.find(p=>p.id===b.recipient)?.username
-   const lookup=app.querySelector('[name=lookup]')
-   if(lookup&&name){
-    lookup.value=name;filterList()
-    app.querySelector('[data-person]:not([hidden])')?.scrollIntoView({block:'center'})
+   if(endpoint==='/account'){
+    const rows=[...app.querySelectorAll('[data-person]')]
+    const index=rows.findIndex(el=>el.dataset.person===name)
+    if(index>=0){
+     listPage=Math.floor(index/10)
+     filterList()
+     rows[index].scrollIntoView({block:'center'})
+    }
    }
-   toast(endpoint==='/account'?name+' ka account ban gaya':response.duplicate?'Pehle hi save ho gaya':endpoint==='/reduce'?name+' se '+b.amount+' PTS kam hue':name+' ko '+b.amount+' PTS mil gaye')
+   toast(endpoint==='/account'?'Created '+name:response.duplicate?'Already saved':name+' · '+(endpoint==='/reduce'?'Removed ':'Added ')+fmt(b.amount)+' PTS')
   }
   else toast('Saved.')
  }catch(err){error.textContent=err.message;if(err.status===401&&endpoint!=='/login')login()}
  finally{submit.disabled=false}
 }
 logout.onclick=async()=>{await api('/logout',{});login()}
-window.onhashchange=()=>{if(location.hash!=='#results')resultFilter='';if(dashboard)paint()}
+window.onhashchange=()=>{if(dashboard&&['#accounts','#staff'].includes(location.hash))setTimeout(()=>queueAccounts(0),0);if(innerWidth<=850)document.body.classList.remove('folded');if(location.hash!=='#results')resultFilter='';if(dashboard)paint()}
 load().catch(e=>app.innerHTML=`<p class="error">${esc(e.message)}</p>`)
 
 const updates=io()
 updates.on('refresh',type=>{
- if(type==='points'&&dashboard?.user.role==='operator')api('/dashboard').then(d=>{if(dashboard?.user.id===d.user.id){dashboard=d;const el=document.querySelector('.wallet');if(el)el.outerHTML=wallet(d)}}).catch(()=>{})
+ if((type==='points'||type==='accounts')&&app.querySelector('.directory'))queueAccounts()
+ else if(type==='points'&&dashboard?.user.role==='operator')api('/dashboard').then(d=>{if(dashboard?.user.id===d.user.id){dashboard=d;const el=document.querySelector('.wallet');if(el)el.outerHTML=wallet(d)}}).catch(()=>{})
  const fresh=document.getElementById('fresh')
  if(type==='matches'&&fresh){
   if(app.querySelector('form:focus-within')||app.querySelector('form[data-dirty]'))fresh.hidden=false
@@ -617,7 +607,50 @@ updates.on('refresh',type=>{
 app.addEventListener('input',e=>{if(e.target.form)e.target.form.dataset.dirty='true'})
 app.addEventListener('click',e=>{if(e.target.closest('[data-runs]'))e.target.form.dataset.dirty='true'})
 
-document.querySelector('#fold').onclick=()=>document.body.classList.toggle('folded')
+const fold=document.querySelector('#fold')
+fold.innerHTML=icon('menu')
+logout.innerHTML=icon('exit')+'<span>Log out</span>'
+fold.onclick=()=>document.body.classList.toggle('folded')
+let accountRefresh
+function queueAccounts(delay=300){
+ if(!dashboard||!app.querySelector('.directory'))return
+ clearTimeout(accountRefresh)
+ const id=dashboard.user.id,current=location.hash
+ const busy=()=>app.querySelector('dialog[open], input:focus, select:focus')
+ accountRefresh=setTimeout(async()=>{
+  if(id!==dashboard?.user.id||current!==location.hash)return
+  if(busy())return queueAccounts(2000)
+  try{
+   const d=await api('/dashboard')
+   if(id!==dashboard?.user.id||current!==location.hash)return
+   if(busy())return queueAccounts(2000)
+   if(JSON.stringify(d.players)===JSON.stringify(dashboard.players)&&d.user.pts===dashboard.user.pts&&JSON.stringify(d.transfers)===JSON.stringify(dashboard.transfers)){
+    dashboard.serverTime=d.serverTime
+    scheduleExpiry()
+    return
+   }
+   const inputs=['lookup','managerFilter','scope'].map(key=>[key,app.querySelector('[name="'+key+'"]')?.value])
+   dashboard=d
+   const fragment=document.createElement('template')
+   fragment.innerHTML=directory(d,current==='#staff')
+   app.querySelector('.directory').replaceWith(fragment.content.querySelector('.directory'))
+   app.querySelector('.directory-title small').textContent=fragment.content.querySelector('.directory-title small').textContent
+   if(app.querySelector('.wallet'))app.querySelector('.wallet').outerHTML=wallet(d)
+   const table=app.querySelector('.transfer-list tbody')
+   if(table)table.replaceWith(fragment.content.querySelector('.transfer-list tbody'))
+   for(const [key,value] of inputs)if(value!==undefined)app.querySelector('[name="'+key+'"]').value=value
+   filterList()
+   scheduleExpiry()
+  }catch(e){if(e.status===401)login();else queueAccounts(12000)}
+ },delay)
+}
+function scheduleExpiry(){
+ clearTimeout(accountRefresh)
+ if(!dashboard||!app.querySelector('.directory'))return
+ const ends=dashboard.players.filter(p=>p.suspended_until).map(p=>Date.parse(p.suspended_until))
+ if(ends.length)queueAccounts(Math.max(250,Math.min(...ends)-dashboard.serverTime+150))
+}
+updates.on('connect',()=>queueAccounts())
 let refreshTimer
 function queueStats(){
  if(!dashboard||!['','#dashboard','#results','#simulation','#ledger'].includes(location.hash))return

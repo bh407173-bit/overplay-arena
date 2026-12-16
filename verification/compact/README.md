@@ -9,11 +9,13 @@ These Chromium screenshots use local fixtures, simulated games and disposable ac
 ![Match with replay expanded](match.webp)
 ![Admin cricket desk](desk.webp)
 
-## Controls
+## Original release controls
+
+These are historical screenshots. See the [current admin guide](../admin/README.md) for the updated permissions and navigation.
 
 1. As owner, open **Admins** and create an **Admin · Players aur PTS** account. Give it starting practice PTS or fund it later. Issuance does not debit the owner. The per-request limit is 1,000,000 whole PTS and balances after a grant cannot exceed 1,000,000,000. The separate Game Change role manages games, without access to player balances.
 2. The admin opens **User management**. Creating a player with starting PTS or granting PTS later uses that admin's balance. New players given a starting balance through the form, including zero, cannot use self-service refill. Existing accounts keep their refill setting.
-3. The owner can select **Players dekhein** below an admin or use **Player manager**. Only the owner can remove PTS from a player, with a reason. This retires PTS. It does not credit another user. Review the ledger and PTS history.
+3. The owner can select **Players dekhein** below an admin or use **Player manager**. The owner and the admin who created a player can remove PTS with a reason. This retires PTS. It does not credit another user. Review the ledger and PTS history.
 4. Under **Cricket**, create the match once. Choose the initial winner and toss multipliers separately. Each multiplier applies to both sides of that challenge. On a manual match the toss is optional. On an automated match it is included.
 5. On the selected match, **Sirf ek over** counts a single over. **Over tak runs** counts from the start of the innings. Both include extras. **Kai overs** adds multiple challenges. Match runs and match boundaries cover both innings. Boundaries count fours and sixes off the bat. Set the target, change the multiplier with + or −, then publish. Tie is a separate Yes/No challenge. A tie refunds ordinary winner picks.
 6. A 10+ target includes 10. A correct 100 PTS entry at 2× returns 200 PTS including the entry, an incorrect one returns zero. Stop blocks new entries. Resuming cannot reopen a closed interval. Changes only apply to new entries. Existing accepted terms are retained.
