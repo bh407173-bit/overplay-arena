@@ -27,7 +27,7 @@ function immersive(on){
  const area=main.querySelector('.game-layout')
  area?.classList.toggle('cinema',on)
  const b=area?.querySelector('[data-wide]')
- if(b)b.textContent=on?'Exit full screen':'Full screen'
+ if(b)changeTool(b,'wide',on)
 }
 document.addEventListener('fullscreenchange',()=>immersive(!!document.fullscreenElement))
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.fullscreenElement)immersive(false)})

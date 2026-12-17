@@ -9,8 +9,28 @@ function ping(hz=660){
  g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.16)
  o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17)
 }
+function toolSymbol(key,on){
+ const paths={
+  audio:'M3 9h4l5-4v14l-5-4H3z'+(on?'M16 8q4 4 0 8m3-11q7 7 0 14':'M16 10l5 5m0-5-5 5'),
+  motion:'M3 8h6M1 12h6M3 16h6'+(on?'M12 5l10 7-10 7z':'M13 6v12M19 6v12'),
+  wide:on?'M3 9h6V3M15 3v6h6M21 15h-6v6M9 21v-6H3':'M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6'
+ }
+ return uiIcon(paths[key])
+}
+function gameTool(key,on){
+ const name=key==='wide'?(on?'Exit full screen':'Full screen'):key==='audio'?'Sound':'Motion'
+ const hint=key==='wide'?name:name+(on?' on':' off')
+ return `<button type="button" title="${hint}" aria-label="${name}" data-${key} aria-pressed="${on}">${toolSymbol(key,on)}</button>`
+}
+function changeTool(button,key,on){
+ const next=document.createElement('template')
+ next.innerHTML=gameTool(key,on)
+ const fresh=next.content.firstElementChild
+ for(const name of ['title','aria-label','aria-pressed'])button.setAttribute(name,fresh.getAttribute(name))
+ button.replaceChildren(...fresh.childNodes)
+}
 function preferences(cards=true){
- return `<div class="prefs">${renderSettings()}${button(sound?'Sound on':'Sound off','data-audio')}${button(motion?'Motion on':'Motion off','data-motion')}${cards?button('Full screen','data-wide'):''}</div>`
+ return `<div class="prefs">${renderSettings()}${gameTool('audio',sound)}${gameTool('motion',motion)}${cards?gameTool('wide',document.body.classList.contains('immersive')):''}</div>`
 }
 function airGame(g,r,history,last){
  const live=r&&!r.done,shown=r||last,s=shown?.state
@@ -18,14 +38,14 @@ function airGame(g,r,history,last){
  const pos=r?.state.positions, stake=live?pos?.[0].stake||r.stake:100
  const own=profile?.history.filter(x=>x.game===g.id).slice(0,8)||[]
  return `${gameHeader(g)}
- <div class="game-layout flight-deck"><div class="game-area ${r?'':'demo'}">
+ <div class="game-layout flight-deck"><div data-venue="Flight" class="game-area ${r?'':'demo'}">
  <div class="ribbon">${record||'Flight history starts after the first round'}</div>
  <div class="flight-panel" data-flight aria-live="off">${nightRunway()}<div class="fly-status">${r?r.done?'Round complete':'Your round':'Animated demo'}</div>
  <svg viewBox="0 0 360 230" preserveAspectRatio="none" class="trajectory" aria-hidden="true"><defs><linearGradient id="fill" x2="0" y2="1"><stop stop-color="#fa2445" stop-opacity=".56"/><stop offset="1" stop-color="#fa2445" stop-opacity="0"/></linearGradient></defs><path class="shade" fill="url(#fill)"/><path class="trail" stroke="#ff3755" stroke-width="3.5" fill="none"/></svg>
  ${redJet()}
  <strong id="mult">1.00×</strong><small id="phase">Preview</small>
  </div>
- <div class="air-tools"><small>ONE FLIGHT · TWO POSITIONS</small>${preferences()}</div>
+ <div class="air-tools"><small>Flight controls</small>${preferences()}</div>
  <div class="air-entries">
  ${['A','B'].map((id,i)=>`<div><label>${i?'<input type="checkbox" id="dual-flight" '+(live?'disabled ':'')+(pos?'checked':'')+'> ':''}${id} · Practice PTS
  <input type="number" aria-label="Position ${id} PTS" inputmode="numeric" id="${i?'stake-b':'stake'}" min="100" max="10000" value="${i?pos?.[1].stake||100:stake}" ${live||!me||i&&!pos?'disabled':''}></label>
@@ -110,8 +130,8 @@ document.addEventListener('DOMContentLoaded',()=>{
  main.addEventListener('click',e=>{
   const b=e.target.closest('button')
   if(!b)return
-  if(b.hasAttribute('data-audio')){sound=!sound;b.textContent=sound?'Sound on':'Sound off';ping()}
-  if(b.hasAttribute('data-motion')){motion=!motion;b.textContent=motion?'Motion on':'Motion off';document.body.classList.toggle('static',!motion)}
+  if(b.hasAttribute('data-audio')){sound=!sound;changeTool(b,'audio',sound);ping()}
+  if(b.hasAttribute('data-motion')){motion=!motion;changeTool(b,'motion',motion);document.body.classList.toggle('static',!motion)}
   if(b.hasAttribute('data-wide')){
    const on=!document.body.classList.contains('immersive')
    immersive(on)

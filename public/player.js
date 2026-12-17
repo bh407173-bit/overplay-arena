@@ -177,14 +177,20 @@ function home(all){
  const notices=(prefs.maintenance?'<p class="notice">Maintenance in progress. You can still preview games.</p>':'')+(prefs.announcement?`<p class="notice">${esc(prefs.announcement)}</p>`:'')
  return `<div class="library ${all?'all-titles':''}">${notices}${all?'':hero()+nowPlaying()}<div class="filters"><strong>${all?'All games':'Explore'}</strong><label><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" id="search" aria-label="Search games" placeholder="Search games" value="${esc(search)}"></label><select aria-label="Filter by studio" id="studio"><option value="">All studios</option>${[...new Set(lobby.games.map(collection))].map(x=>`<option ${studio===x?'selected':''}>${x}</option>`).join('')}</select></div>
  <nav class="providers" aria-label="Studios">${['',...new Set(lobby.games.map(collection))].map(v=>button(v||'All studios',`data-provider="${esc(v)}" aria-pressed="${v===studio}"`)).join('')}</nav>
- <nav class="categories" aria-label="Game categories">${categories.map(c=>button(c==='Popular Games'?'All':c.replace(/ Games$/,''),`data-category="${esc(c)}" aria-pressed="${category===c}"`,c===category?'active':'')).join('')}</nav>
+ <nav class="categories" aria-label="Game categories">${categories.map(categoryButton).join('')}</nav>
  <div id="shelves">${contentList(all)}</div></div>`
 }
 function filterGames(e){
- if(e.target.id==='search')search=e.target.value
+ if(e.target.id==='search'){
+  // Blur fires change before the first click on a result. Keep the clicked link alive.
+  if(search===e.target.value)return
+  search=e.target.value
+ }
  else if(e.target.id==='studio'){
   studio=e.target.value
+  const providers=main.querySelector(".providers")
   main.querySelectorAll('[data-provider]').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.provider===studio)))
+  showFilter(providers,true)
  }
  else return
  document.querySelector('#shelves').innerHTML=contentList(route()!=='home')
@@ -266,8 +272,9 @@ function pilotControls(round){
 let fittingBoard
 function fitGame(){
  const layout=fittingBoard?.parentElement
- if(!layout?.isConnected||layout.classList.contains('cinema'))return
- const available=Math.floor(innerHeight-layout.getBoundingClientRect().top-scrollY-6)
+ if(!layout?.isConnected)return
+ const bottom=layout.classList.contains('cinema')?10:6
+ const available=Math.floor(innerHeight-layout.getBoundingClientRect().top-scrollY-bottom)
  const scale=available/fittingBoard.offsetHeight
  layout.classList.toggle('fit-height',scale<1&&scale>=.78)
  layout.style.setProperty('--fit',String(scale))
@@ -285,7 +292,7 @@ window.addEventListener('resize',fitGame)
 document.addEventListener('fullscreenchange',()=>requestAnimationFrame(fitGame))
 function gameHeader(game){
  const fav=profile?.favorites.includes(game.id)
- return `<div class="game-title"><a href="#games" aria-label="Back to games">‹</a><h1>${esc(game.name)}</h1>${me&&!practice?button(fav?'★':'☆','aria-label="Favourite" aria-pressed="'+fav+'" data-favorite'):''}${button('Rules','data-info="rules"')}${button('History','data-info="history"')}</div>`
+ return `<div class="game-title"><a href="#${esc(backRoute())}" aria-label="Back to games">${uiIcon("M14 5l-7 7 7 7")}</a><h1>${esc(game.name)}</h1>${me&&!practice?button(fav?'★':'☆','aria-label="Favourite" aria-pressed="'+fav+'" data-favorite'):''}${button('Rules','data-info="rules"')}${button('History','data-info="history"')}</div>`
 }
 const gameInfo=document.createElement('dialog')
 gameInfo.id='game-info'
@@ -307,7 +314,7 @@ function gamePage(){
  const active=round&&!round.done
  const special=packBoard(game.template,state,active,!!round)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}<div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}${preferences(true)}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-venue="${collection(game)}" data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><div class="board-tools"><div class="round-status"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}</div>${preferences(true)}</div><div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 function userSection(id){
  if(id==='profile'&&(!me||practice))return `<section class="panel"><h1>Guest practice</h1><p>${practice?practice.user.pts:100} PTS · Refresh to reset your demo.</p><div class="actions"><a class="pill gold" href="#games">Browse games</a>${practice?button('Exit demo','data-logout'):''}</div></section><section class="panel"><h2>Player account</h2><p>Accounts are issued by your admin.</p>${button('Use my player account','data-login')}</section>`
@@ -449,6 +456,8 @@ async function loadFixtures(version){
 async function render(){
  const id=route(), version=++page
  if(!lobby)lobby=await api('/lobby')
+ if(version!==page)return
+ if(main.querySelector('.opening')&&id.startsWith('game/'))main.innerHTML=playLoading(id)
  for(const g of lobby.games)if(!categories.includes(g.category))categories.push(g.category)
 
  if(!id.startsWith('game/'))current=null
@@ -483,6 +492,7 @@ async function render(){
  if(fixtureUnavailable&&(id==='cricket'||id.startsWith('match/')))markup='<p class="notice">Feed disconnected · '+(fixtures.length?'Last known score. Entries paused.':'No recent scores.')+' '+button('Retry','data-refresh')+'</p>'+markup
  applyQuality()
  main.innerHTML=markup
+ if(allGames||id==='home')restoreLibrary(id)
  if(typing)document.querySelector('#find-match')?.focus({preventScroll:true})
  const canvas=main.querySelector('.replay canvas')
  if(canvas){
@@ -503,21 +513,41 @@ async function render(){
  }
 }
 async function safely(fn){try{await fn()}catch(e){if(e.status===401)signIn();else toast(e.message==='Failed to fetch'?'Connection interrupted. Reconnect and try again.':e.message)}}
+function loadFailure(e){
+ const message=e.message==='Failed to fetch'?'Connection interrupted. Check your connection and retry.':e.message
+ main.innerHTML=`<div class="panel error load-error" role="alert">${uiIcon('M3 3l18 18M4 8 1 10m6 3-2 2m5 2-1 1m1-13q7-1 13 5m-9 0q3 0 6 3M12 20h.1')}<h2>Unable to load this view</h2><p>${esc(message)}</p>${button('Retry','data-retry')} <a class="pill" href="#home">Back to lobby</a></div>`
+}
 function routeRender(){
- const previous=route()
- render().catch(e=>{
-  if(previous!==route())return
-  const message=e.message==='Failed to fetch'?'Connection interrupted. Check your connection and retry.':e.message
-  main.innerHTML=`<div class="panel error" role="alert"><h2>Unable to load this view</h2><p>${esc(message)}</p>${button('Retry','data-retry')} <a class="pill" href="#home">Back to lobby</a></div>`
+ const previous=route(),version=page+1
+ return render().catch(e=>{
+  if(previous===route()&&version===page)loadFailure(e)
  })
 }
-main.addEventListener('click',e=>{if(e.target.closest('[data-retry]'))routeRender()})
-window.onhashchange=()=>{inningsFilter=0;infoTab='Scorecard';feedTab='All';dialog.close();if(!route().startsWith('games/'))search=studio='';category='Popular Games';slip.close();feedTab='All';window.scrollTo(0,0)
- if(route().startsWith('game/')||route().startsWith('match/'))main.innerHTML='<div class="skeleton" role="status" aria-label="Loading"></div><div class="skeleton short"></div>'
- routeRender()}
+async function openSession(){
+ const version=page
+ try{await identity();if(version===page)await routeRender()}
+ catch(e){if(version===page)loadFailure(e)}
+}
+main.addEventListener('click',e=>{
+ if(e.target.closest('[data-retry]')){
+  main.innerHTML=playLoading(route())
+  openSession()
+ }
+})
+window.onhashchange=()=>{
+ const next=route()
+ inningsFilter=0;infoTab='Scorecard';feedTab='All';dialog.close();slip.close()
+ current=null
+ resetLibrary(next)
+ window.scrollTo({top:0,behavior:'instant'})
+ if(next.startsWith('game/')||next.startsWith('match/'))main.innerHTML=playLoading(next)
+ routeRender()
+}
 async function play(){
  if(pending)return
  pending=true
+ const start=main.querySelector('#play')
+ start?.setAttribute('aria-busy','true')
  try{
   const target=current
   const stake=Number(document.querySelector('#stake')?.value??100)
@@ -532,7 +562,7 @@ async function play(){
   target.request=null
   current.round=round
   selection=undefined;main.innerHTML=gamePage();await identity()
- }finally{pending=false}
+ }finally{pending=false;start?.removeAttribute('aria-busy')}
 }
 async function makeMove(move){
  if(!current.round||current.round.done||pending)return
@@ -577,6 +607,7 @@ main.onclick=e=>safely(async()=>{
  if('refill' in d){await api('/refill',{});await identity();await render()}
  if(d.banner!==undefined){banner=+d.banner;main.innerHTML=home(false)}
  if(d.category){
+  const providerLeft=main.querySelector('.providers').scrollLeft
   const rail=main.querySelector('.categories').scrollLeft
   if(route().startsWith('games')){category=d.category; history.replaceState(null,'','#'+(d.category==='Popular Games'?'games':'games/'+encodeURIComponent(d.category)));main.innerHTML=home(true);main.querySelector('.categories').scrollLeft=rail}
   else{
@@ -584,6 +615,8 @@ main.onclick=e=>safely(async()=>{
    main.innerHTML=home(false)
    main.querySelector('.categories').scrollLeft=rail;main.querySelector('.categories .active')?.focus({preventScroll:true})
   }
+  main.querySelector('.providers').scrollLeft=providerLeft
+  showFilter(main.querySelector('.categories'),true)
  }
  if(d.fixture){
   fixtureStatus=d.fixture
@@ -667,7 +700,7 @@ setInterval(()=>{
   routeRender()
  }
 },3000)
-identity().then(routeRender).catch(e=>main.innerHTML=`<p class="error">${esc(e.message)}</p>`)
+openSession()
 
 // Scripted examples stay in the guest board. They never post a move or touch a balance.
 const fruitExample = [0,1,0,2,3, 4,0,2,3,1, 1,3,4,0,2, 2,4,1,3,0, 0,2,3,1,4]

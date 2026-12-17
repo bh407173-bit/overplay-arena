@@ -10,7 +10,7 @@ function grade(){
  return innerWidth>=1600&&navigator.deviceMemory>=8?2:1
 }
 function renderSettings(){
- return `<label class="quality-select"><select aria-label="Graphics quality" data-quality>${['Auto',...presets].map((name,i)=>`<option ${quality===name?'selected':''} value="${name}">${i?name:'Auto · '+presets[grade()]}</option>`).join('')}</select></label>`
+ return `<label class="quality-select"><select aria-label="Graphics quality" data-quality>${['Auto',...presets].map((name,i)=>`<option ${quality===name?'selected':''} value="${name}">${i?name:'Auto · '+['SD','HD','UHD'][grade()]}</option>`).join('')}</select></label>`
 }
 function applyQuality(){document.documentElement.dataset.detail=grade()}
 document.addEventListener('change',e=>{

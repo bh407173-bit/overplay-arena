@@ -12,6 +12,8 @@ Run `node --env-file=.env server.cjs` for both services on localhost ports 3000 
 
 Visitors can browse, search, select studios and see scripted previews. Play or confirm a practice pick to begin a temporary 100 PTS session. No login is required. To save personal progress, use Profile → Use my player account with credentials issued by authorized staff. Its temporary server token exists only in the page. Refresh clears access. Demo games are isolated from account games and expire after 30 minutes or a service restart. A signed-in account keeps progress across devices. Public registration is disabled. Owner-created players receive 1,000 starter PTS and can refill below 100 PTS. Existing accounts keep their balances and refill rules. New players created by a sub-admin start at zero and need practice PTS from their creator or the owner.
 
+[Game layouts, loading states and browser test results](verification/play/README.md)
+
 ## Admin practice points
 
 [Admin interface, controls and verification screenshots](verification/admin/README.md) · [Cricket practice and gameplay](verification/compact/README.md)
@@ -45,7 +47,7 @@ Extreme 100 is an optional tournament under Arcade. The entry costs 100 virtual 
 
 To inspect a receipt, compare the SHA-256 hash of its UTF-8 verification text with the initial commitment. The text joins a randomly generated 32-byte hex nonce, the entrant's seat and the five sorted winning numbers with vertical bars. This proves consistency after entry. Statistical checks and code review are still needed to evaluate randomness. A rejection-free sample without replacement uses Node crypto.randomInt to select each remaining seat. The database logs all draws including guests. The admin Simulation page can pause or enable new tournament entries. Audit data, outcome calculations, and already-chosen winners are read-only for staff.
 
-The first Play creates a guest practice session. To issue a saved account open Accounts and use Create player on the admin service. Players can then open Profile and choose Use my player account. Demo points, picks and progress never migrate to a player account.
+The first Play creates a guest practice session. To issue a saved account open Manage Users and use New player on the admin service. Players can then open Profile and choose Use my player account. Demo points, picks and progress never migrate to a player account.
 
 ## Reproduction
 

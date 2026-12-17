@@ -1,0 +1,196 @@
+/* Library. Fixed artwork ratios keep the scroll anchor stable as images decode. */
+#main .library{--turquoise:#60dfef}
+#main .library .filters{gap:12px;margin:0 0 10px;min-height:38px}
+#main .library .filters strong{font-size:16px;font-weight:740;letter-spacing:-.03em}
+#main .library .filters label{background:#20232b;border:1px solid #373d48;height:36px;border-radius:7px}
+#main .library .filters label:focus-within{border-color:var(--turquoise)}
+#main .library .filters input{font-size:14px}
+#main .library .filters input::placeholder{color:#a7afbd}
+#main .library :is(.providers,.categories){overflow:auto hidden;scrollbar-width:none;overscroll-behavior-inline:contain;display:flex;align-items:stretch;flex-wrap:nowrap;padding:0}
+#main .library :is(.providers,.categories) button{flex:none;white-space:nowrap;transition:color .15s,background-color .15s;touch-action:manipulation}
+#main .library .providers{margin-bottom:8px;border:1px solid #33404e;border-radius:7px;background:#171e26;gap:0}
+#main .library .providers button{padding:5px 14px;min-height:35px;font-size:12px;font-weight:700;border:0;border-right:1px solid #33404e;color:#cfd7e2}
+#main .library .providers [aria-pressed=true]{background:var(--turquoise);color:#092a33}
+#main .library .categories{gap:5px;margin:0 0 9px}
+#main .library .categories button{min-width:76px;min-height:54px;padding:6px 9px;display:flex;flex-direction:column;gap:4px;align-items:center;justify-content:center;border-radius:7px;background:#1b1e25;border:1px solid #292f38;color:#c0c8d4;font-size:11px;font-weight:560}
+#main .library .categories [aria-pressed=true]{background:#12363e;color:#85f1ff;border-color:#387b85}
+#main .library .categories button:first-child svg{fill:currentColor;stroke-width:0}
+#main .library :is(.categories,.providers) button:focus-visible{outline:2px solid #fff;outline-offset:-3px}
+#main .library .shelf{content-visibility:visible}
+#main .library .section-heading{margin:13px 0 8px}
+#main .library .section-heading h2{font-size:15px;line-height:18px}
+#main .library .section-heading small{font-size:12px;color:#a1acb9}
+#main .library .grid{gap:9px}
+#main .library .card{border-radius:9px;overflow:hidden;transition:transform .18s,box-shadow .18s;touch-action:manipulation}
+#main .library .thumb{aspect-ratio:1.61;overflow:hidden;position:relative;width:100%;border-radius:inherit}
+#main .library .thumb .poster{width:100%;top:55%}
+#main .library .thumb img{width:100%;height:100%;object-fit:cover;inset:0;z-index:auto}
+#main .library .thumb::after{transform:none;border-radius:0;border:0;background:linear-gradient(0deg,#03070cfa 0%,#050810b8 16%,#07071100 51%)}
+#main .library .card strong{bottom:9px;text-shadow:0 1px 4px #000;font-weight:720;line-height:1.15;font-size:clamp(12px,1.05vw,16px);padding:0 6px;text-wrap:balance;overflow-wrap:anywhere}
+#main .library .card:active{transform:scale(.975)}
+#main .library .card .enter{height:34px;width:34px;font-size:15px}
+#main .library .card .new-cover{top:43%}
+#main .library .new-cover b{font-size:clamp(18px,2.5vw,36px)}
+#main .library .new-cover.lucky-seven b{font-size:clamp(35px,5vw,70px)}
+@media(min-width:1200px){
+ #main .library .grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ #main .library .categories button{flex:1 0 72px}
+}
+@media(max-width:620px){
+ body:has(.library) #main{padding-inline:7px}
+ #main .library .filters input{font-size:16px}
+ #main .library .filters{padding:0 2px}
+ #main .library .providers button{padding-inline:10px}
+ #main .library .categories button{min-width:68px;font-size:10.5px}
+ #main .library .grid,#main .library.all-titles .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+ #main .library .thumb{aspect-ratio:1.38}
+ #main .library .card{border-radius:7px}
+ #main .library .card strong{bottom:6px;font-size:clamp(11px,3.05vw,13px);padding-inline:3px}
+ #main .library .card .enter{display:none}
+ #main .library .card[data-design=extreme]:before{font-size:9px;padding:1px 3px;top:4px;left:4px}
+ #main .library .card:hover{transform:none}
+ #main .library .card:hover .poster{transform:translate(-50%,-50%) scale(1.055)}
+}
+/* A genuine request indicator, including on first navigation and retry. */
+body.arena-exchange:has(.opening),body.arena-exchange:has(.load-error){padding:0}
+body:has(:is(.opening,.load-error)) :is(.exchange-nav,.bottom,footer,#rail){display:none}
+body.arena-exchange:has(:is(.opening,.load-error)) #main{margin:0 auto;padding:0;min-height:0}
+#main .opening,#main .load-error{margin:0 auto;border:0;display:flex;align-items:center;flex-direction:column;justify-content:center;text-align:center;min-height:calc(100dvh - 62px);height:auto;animation:none;background:radial-gradient(ellipse at center,#152530 0%,transparent 63%);gap:13px;color:#f6f9ff}
+#main .opening strong,#main .load-error h2{font:700 19px/1.2 var(--font);letter-spacing:-.04em;margin:4px auto}
+#main .opening small,#main .load-error p{font-size:13px;color:#aabaca;margin:0}
+#main .launch-art{position:relative;isolation:isolate;overflow:hidden;border-radius:24%;display:grid;place-items:center;width:clamp(88px,22vw,114px);aspect-ratio:1;box-shadow:0 12px 35px #0005,0 0 0 1px #ffffff29;color:#f44456;background:#14191f}
+#main .launch-art img{width:100%;height:100%;object-fit:cover}
+#main .launch-art svg{height:56%;width:56%}
+#main .launch-art .poster b{font-size:26px}
+#main .load-line{height:3px;border-radius:3px;width:180px;background:#354252;overflow:hidden}
+#main .load-line:after{content:"";display:block;background:#63e6ef;width:45%;height:100%;animation:arriving 1.2s ease-in-out infinite}
+@keyframes arriving{from{transform:translateX(-110%)}to{transform:translateX(230%)}}
+#main .load-error svg{height:42px;width:42px;color:#ffb58e}
+#main .load-error [data-retry]{background:#76e5ec;color:#0b1a25;min-width:165px;margin-top:10px}
+#main .load-error a{background:none;border:none;font-size:13px;text-decoration:underline;color:#d9e2ee}
+#main #play[aria-busy]{cursor:progress;opacity:.68}
+/* Play view. One settings strip, with the round status always beside it. */
+body.arena-exchange:has(.game-layout){background:#0b0d12}
+body.arena-exchange:has(.game-layout) header{background:#12151b;border-bottom:1px solid #222933}
+body:has(.game-layout) header .bar{height:46px;min-height:46px;padding-block:4px;max-width:922px;margin:0 auto}
+body:has(.game-layout) #main .game-title{gap:5px;min-height:43px;padding:5px 0}
+body:has(.game-layout) #main .game-title h1{font-size:clamp(14px,3.75vw,17px);padding-inline:3px;min-width:0;overflow-wrap:anywhere}
+#main .game-title :is(a,button){height:32px;min-height:32px;padding:4px 9px;font-weight:560;font-size:12px;color:#d8e1ee;border-color:#2d333e;background:#191e26}
+#main .game-title :is(a,[data-favorite]){padding:3px;font-size:20px}
+#main .game-layout:not(.cinema)>.game-area{gap:6px;padding:7px;background:#13171e;border:1px solid #29303b;box-shadow:0 14px 40px #0003}
+#main .game-area[data-venue="Card Studio"]{--table-accent:#96f0cd}
+#main .game-area[data-venue="Arcade Lab"]{--table-accent:#d5b5ff}
+#main .game-area[data-venue="Arena Sports"]{--table-accent:#9ad7ff}
+#main .game-area[data-venue="Classics"]{--table-accent:#fcda9a}
+#main .game-area :is(.board-tools,.air-tools){width:100%;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:3px}
+#main .game-area :is(.board-tools,.air-tools) .prefs{display:flex;align-items:center;justify-content:flex-end;gap:4px;flex:0 0 auto;width:auto;margin:0;order:0}
+#main .game-area .prefs :is(button,select){padding:0 5px;display:grid;place-items:center;min-width:34px;min-height:34px;border:1px solid #323947;color:#b7c4d4;background:#202631;border-radius:7px;flex:none;margin:0}
+#main .game-area .prefs button{width:35px;touch-action:manipulation}
+#main .game-area .prefs button[aria-pressed=true]{color:#80f0db;background:#163632;border-color:#26534f}
+#main .game-area .prefs svg{width:18px;height:18px}
+#main .game-area .prefs select{width:104px;max-width:29vw;font-size:11px;color:#e3e8f3;padding:0 3px}
+#main .game-area .round-status{display:grid;align-content:center;gap:1px;margin-left:4px}
+#main .game-area .round-status .eyebrow,#main .air-tools>small{display:flex;align-items:center;gap:5px;color:var(--table-accent,#ff9ca5);font-size:11px;line-height:1.2;letter-spacing:.02em;text-transform:none;font-weight:650}
+#main .game-area .round-status .eyebrow:before{content:'';flex:none;width:6px;aspect-ratio:1;border-radius:50%;background:currentColor}
+#main .game-area #clock{font-size:10px;color:#bac5d1}
+#main .game-layout .stage{margin:0;border-radius:10px}
+#main .game-layout .practice-note{font-size:11px;color:#a4afc1;line-height:1.35;text-align:center}
+#main .game-layout :is(.choices,.actions){margin:2px 0;max-width:100%}
+#main .game-layout .actions #play{width:clamp(175px,64vw,300px);border-radius:10px;min-height:45px;padding-block:10px}
+#main .flight-deck:not(.cinema) .flight-panel{height:clamp(158px,calc(100dvh - 495px),490px)}
+#main .flight-deck .ribbon{margin:0;min-height:20px}
+#main .game-layout .choices button{border-radius:8px;touch-action:manipulation}
+#main .game-layout .choices button:active{transform:scale(.96)}
+#game-info{overscroll-behavior:contain}
+@media(max-width:380px){
+ #main .game-area .prefs select{width:91px}
+ #main .game-area .prefs button{width:32px;min-width:32px}
+ #main .game-area .round-status .eyebrow{font-size:10.5px}
+}
+@media(max-height:700px){
+ body:has(.game-layout) header .bar{height:40px;min-height:40px}
+ #main .game-layout:not(.cinema)>.game-area{gap:4px;padding:5px}
+ #main .game-layout .game-area .patti .host-film{height:27dvh}
+}
+@media(prefers-reduced-motion:reduce){
+ #main .load-line:after{animation:none}
+ #main .library :is(.card,.poster,.categories button){transition:none}
+}
+
+/* Use more of the display for play on tall phones. Leave the board's own
+   proportions intact for the number grid, chessboard, wheels and deck. */
+#main .game-layout{--field-size:clamp(300px,100dvh - 313px,552px)}
+#main .game-layout.cinema{--field-size:clamp(320px,100dvh - 222px,710px)}
+#main .game-layout .game-area .stage .playfield:not(.patti,.europe,.draw-room),
+#main .game-layout .game-area:is([data-board=rps],[data-board=rummy],[data-board=penalty],[data-board=trx]) .stage{min-height:var(--field-size)}
+#main .game-layout .stage .playfield.crease{height:auto}
+#main .game-layout .stage .playfield:is(.dice-tray,.draw-machine,.orbit,.mint,.beasts,.towerfield,.reel-game,.gemvault,.spin-hall):before{width:max(100%,var(--field-size),470px)}
+#main .game-layout .stage .nebula .piece{width:max(110%,var(--field-size),390px)}
+#main .game-layout .game-area[data-board=super-over] .stage{min-height:var(--field-size);background-size:auto,600% max(600%,1860px);align-content:center;gap:16px}
+#main .game-layout .game-area .stage .patti .host-film{height:clamp(169px,100dvh - 475px,420px)}
+#main .game-layout .game-area .stage .patti .host-film video{width:100%;object-fit:cover}
+#main .game-layout .game-area .stage .patti .host-film{max-height:105vw}
+@media(min-width:640px){#main .game-layout .game-area .stage .patti .host-film video{width:min(100%,52svh)}}
+#main .game-layout .game-area:is([data-board=ludo],[data-board=snakes],[data-board=chess],[data-board=fruit],[data-board=memory],[data-board=puzzle]) .stage{
+ min-height:var(--field-size);background:radial-gradient(ellipse,#232b3b,#0d1119);align-content:center;gap:9px
+}
+#main .game-layout:not(.cinema)>.game-area{min-height:0}
+body.immersive #main .game-layout.cinema>.game-area{margin:0;padding:6px;gap:5px;transform-origin:top center;max-height:none;overflow:hidden}
+body.immersive #main .game-layout.cinema.fit-height{height:var(--room);overflow:clip}
+body.immersive #main .game-layout.cinema.fit-height>.game-area{transform:scale(var(--fit))}
+body.immersive #main .flight-deck.cinema .flight-panel{height:clamp(160px,100dvh - 388px,680px)}
+body.immersive #main .game-layout.cinema .game-area .stage .patti .host-film{height:clamp(215px,100dvh - 396px,520px)}
+@media(orientation:landscape) and (max-height:550px) and (min-width:620px){
+ body:has(.game-layout) header{display:none}
+ body:has(.game-layout) #main .game-title{height:37px;min-height:37px}
+ #main .game-layout:not(.flight-deck)>.game-area{grid-template-columns:minmax(0,1fr) 264px;align-items:center;align-content:center}
+ #main .game-layout:not(.flight-deck) .stage{grid-area:1/1/5/2;align-self:center}
+ #main .game-layout:not(.flight-deck) .game-area>:not(.stage){grid-column:2}
+ #main .game-layout .board-tools{flex-wrap:wrap;justify-content:center;gap:5px}
+ #main .game-layout .actions #play{width:232px}
+ #main .game-layout .game-area .choices button{min-width:32px;min-height:36px;padding:5px}
+ #main .game-layout [data-board=k3] .choices{grid-template-columns:repeat(4,1fr)}
+ #main .game-layout,#main .game-layout.cinema{--field-size:clamp(252px,100dvh - 68px,390px)}
+ #main .game-layout .game-area .stage .playfield.patti .host-film,body.immersive #main .game-layout.cinema .game-area .stage .patti .host-film{height:clamp(120px,100dvh - 260px,260px)}
+ #main .game-layout .game-area .stage .playfield.patti video{object-position:50% 22%}
+ #main .game-layout .game-area .stage .playfield.patti .seats{row-gap:6px}
+ #main .game-layout .game-area .stage .playfield.patti .poker{font-size:12px}
+ #main .game-layout .game-area .stage .playfield.patti .seat b{font-size:10px}
+ #main .game-layout .game-area .stage :is(.tiles,.race){max-width:min(98%,var(--field-size))}
+ #main .game-layout .game-area .stage .playfield.europe:has(.number-felt){display:grid;grid-template-columns:39fr 61fr;padding:5px 10px 36px;gap:5px;min-height:260px}
+ #main .game-layout .stage .europe .spindle{width:100%}
+ #main .game-layout .stage .draw-room{min-height:var(--field-size);padding:4px 10px 44px;gap:4px}
+ #main .game-layout .stage .draw-room .seats100{width:min(100%,100dvh - 153px);gap:2px}
+ #main .game-layout .stage .draw-room .seats100 i{font-size:10px}
+ #main .game-layout .stage .draw-room .odds-line{width:min(100%,275px)}
+ #main .game-layout .game-area>.actions{align-self:center}
+ #main .game-layout .game-area :is(.choices,.actions){grid-row:2/4}
+ #main .game-layout .game-area .board-tools{align-self:start}
+ #main .game-layout .game-area .practice-note{align-self:end}
+ #main .game-layout .stage .europe .number-felt button{min-height:28px;padding:1px}
+ #main .game-layout .game-area .stage .playfield.towerfield{gap:2px;padding:3px 6px 39px}
+ #main .game-layout .game-area .stage .towerfield .floor>*{min-height:24px;padding-block:3px}
+ #main .game-layout .game-area .stage:not(:has(.playfield)){min-height:var(--field-size)}
+ body #main .flight-deck.game-layout .game-area{grid-template-columns:minmax(0,1fr) 139px 139px;gap:4px}
+ body #main .flight-deck.game-layout .game-area>*:not(.flight-panel),body #main .flight-deck .game-area .air-entries label{grid-column:2/4}
+ body #main .flight-deck.game-layout .game-area .flight-panel{grid-area:1/1/10/2;height:var(--field-size)}
+ body #main .flight-deck.game-layout .game-area #play{grid-column:2}
+ body #main .flight-deck.game-layout .game-area .air-entries .cashout{grid-column:3}
+ body #main .flight-deck.game-layout .game-area :is(.flight-cost,.takeoff,.cashout){min-height:48px;padding:2px;gap:1px}
+ #main .game-layout .game-area .air-tools small{display:none}
+ #main .game-layout .air-tools{justify-content:center}
+ #main .flight-deck.game-layout .air-entries label{padding:2px 8px}
+ #main .flight-deck.game-layout .air-entries>div:first-child label{grid-row:3}
+ #main .flight-deck.game-layout .air-entries>div:last-child label{grid-row:6}
+ body #main .flight-deck.game-layout .game-area .flight-cost{grid-column:2;grid-row:7;text-align:center}
+ body #main .flight-deck.game-layout .game-area .practice-note{grid-row:9}
+ body #main .flight-deck.game-layout .game-area .flight-result{grid-row:8}
+ #main .flight-deck.game-layout .air-entries input[type=number]{padding-block:3px}
+}
+
+/* Flight Challenge climbs over the city. The separate timed flight uses its own runway. */
+#main [data-board=flight] .stage .sunset{background:radial-gradient(ellipse at 62% 73%,#ffea94 0%,#ff9963 17%,transparent 48%),linear-gradient(#07172e,#353056 37%,#be4150 67%,#671b2a)}
+#main [data-board=flight] .stage .sunset:before{content:"";inset:0;z-index:-1;opacity:.5;background:repeating-linear-gradient(#ffefc01c 0 1px,transparent 1px 14%)}
+#main [data-board=flight] .stage .sunset:after{clip-path:none;height:33%;background:url(/art/panorama.webp) left 37.8%/200% 480%;mask-image:linear-gradient(transparent,#000 38%)}
+#main [data-board=flight] .stage .sunset .aircraft{width:32%;filter:drop-shadow(0 8px 10px #21052066)}
+#main [data-board=flight] .stage .sunset .field-label{top:7%;bottom:auto;background:none;text-shadow:0 2px 10px #290b22;font-size:clamp(23px,4.8svh,46px);font-weight:800}

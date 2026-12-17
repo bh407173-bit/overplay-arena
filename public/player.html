@@ -9,7 +9,9 @@
   <link rel="stylesheet" href="/exchange.css?v=1">
   <link rel="stylesheet" href="/pack.css">
   <link rel="stylesheet" href="/cricket.css">
-<link rel="stylesheet" href="/premium.css"><link rel="stylesheet" href="/arena.css"><link rel="stylesheet" href="/pro.css"><link rel="stylesheet" href="/v5.css"></head>
+<link rel="stylesheet" href="/premium.css"><link rel="stylesheet" href="/arena.css"><link rel="stylesheet" href="/pro.css"><link rel="stylesheet" href="/v5.css">
+  <link rel="stylesheet" href="/play.css">
+</head>
 <body class="arena-exchange">
   <header>
     <div class="bar">
@@ -29,8 +31,7 @@
   </header>
   <aside id="rail"><small>EXPLORE</small><a href="#home">Lobby</a><a href="#games">All games</a><a href="#cricket">Match centre</a><a href="#games/Simulated%20tables">Simulated tables</a><small>QUICK PLAY</small><a href="#game/aviator-spribe">Flight Multiplier</a><a href="#game/teen-patti">Teen Patti</a><a href="#game/extreme">Extreme 100</a><a href="#games/Arcade">Arcade</a><a href="#games/Board%20Games">Board games</a><small>MY ARENA</small><a href="#games/Favourite%20Games">Favourites</a><a href="#games/Recently%20Played">Recently played</a><a href="#history">History</a><a href="#points">Practice points</a><a href="#profile">Profile</a><p>Practice only<br>PTS have no cash value.</p></aside>
   <main id="main"  aria-live="polite">
-    <div class="skeleton"></div>
-    <div class="skeleton short"></div>
+    <section class="opening skeleton" role="status"><div class="launch-art"><svg viewBox="0 0 40 40" width="50" height="50" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20 1L38 11V29L20 39L2 29V11ZM15 11V29L30 20Z"/></svg></div><strong>OverPlay Arena</strong><div class="load-line"></div><small>Loading…</small></section>
   </main>
   <footer><div>OverPlay Arena</div><small>Virtual PTS have no monetary value.</small></footer>
   <nav class="bottom" aria-label="Your arena">
@@ -55,6 +56,6 @@
   <div id="toast" role="status"></div>
   <script src="/socket.io/socket.io.js" defer></script>
   <script src="/arena.js" defer></script><script src="/pack.js" defer></script>
-  <script src="/studio.js" defer></script><script defer src="/effects.js"></script><script defer src="/quality.js"></script><script defer src="/ground.js"></script><script defer src="/sport.js"></script><script src="/player.js" defer></script>
+  <script src="/studio.js" defer></script><script defer src="/effects.js"></script><script defer src="/quality.js"></script><script defer src="/ground.js"></script><script defer src="/sport.js"></script><script src="/play.js" defer></script><script src="/player.js" defer></script>
 </body>
 </html>
