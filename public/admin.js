@@ -37,7 +37,6 @@ const hidden=(key,value)=>`<input type="hidden" name="${key}" value="${attr(valu
 const fieldPair=(...fields)=>`<div class="pair">${fields.join('')}</div>`
 const chip=(label,key,value,active=false)=>`<button type="button" data-${key}="${attr(value)}" aria-pressed="${active}">${esc(label)}</button>`
 const roleLabel=r=>({admin:'Owner',operator:'Admin',game_change:'Game manager',player:'Player'})[r]
-const menu={match_runs:'Match runs',match_bounds:'Match boundaries',over:'Single over',total:'Session total',toss:'Toss',odd:'Odd runs',boundaries:'Boundaries',ball:'Ball runs',fall:'Fall of wicket',tie:'Tied match',runs:'Batter runs',fours:'Batter boundaries',pair:'Partnership boundaries',caught:'Caught out'}
 function schedule(){
  return form('Match details','/match',fieldPair(input('Home team','home'),input('Away team','away'))+
   fieldPair(select('Format','format',[['T20','T20'],['ODI','ODI'],['T10','T10'],['Test','Test · short practice'],['Custom','Custom']]),input('Overs per innings','overs','number',20))+
@@ -52,17 +51,18 @@ function schedule(){
   '<details><summary>Team logos</summary>'+input('Home logo URL','homeLogo','url','',true)+input('Away logo URL','awayLogo','url','',true)+'</details>'+
   '<small>Match winner opens automatically until the scheduled start.</small>','Create match')
 }
-function rateControl(rate=20,q=null,field='rate10'){
+function rateControl(rate=20,q=null,field='rate10',fast=false){
  return `<div class="ratebox"><div class="ratehead"><b>Return multiplier</b><output>100 → ${rate*10} PTS</output></div>
  <div class="ratebar"><button type="button" data-step="-1" aria-label="Lower rate">−</button><input name="${field}" type="hidden" value="${rate}"><strong>${(rate/10).toFixed(1)}×</strong><button type="button" data-step="1" aria-label="Raise rate">+</button>${q?`<button type="button" data-save-rate="${q.id}" data-revision="${q.gate}" disabled>Save rate</button>`:''}</div>
+ ${fast?'<div class="factors">'+[12,15,18,20,25,30].map(r=>chip((r/10).toFixed(1)+'×','factor',r,rate===r)).join('')+'</div>':''}
  <small>${q?'New entries only. Existing picks keep their rate.':'Applies to either side. Includes entry PTS.'}</small></div>`
 }
 function batch(m){
  return `<details class="panel batch"><summary>＋ Publish multiple overs</summary><form data-endpoint="/challenge/batch">
- ${hidden('match',m.id)}${fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),select('Measure','measure',[['over','Each over only'],['total','Total by over']]))}
- <small>Add one or more targets. Only future intervals are accepted.</small>
- <div class="batch-list">${batchRow(1,8,m.overs)}</div>
- <div class="chips">${chip('+ Next over','more',m.overs)}${chip('Fill 1–'+Math.min(6,m.overs),'fill',m.overs)}</div>
+ ${hidden('match',m.id)}${fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],suggestedInnings(m,'over')),select('Measure','measure',[['over','Each over only'],['total','Total by over']]))}
+ <small>Fill using the first row as runs per over. Totals multiply that value by the over number. Published targets are skipped.</small>
+ <div class="batch-list">${batchRow(nextOver(m,suggestedInnings(m,'over'),'over')||1,8,m.overs)}</div>
+ <div class="chips">${chip('+ Next over','more',m.overs)}${chip('Next '+Math.min(6,m.overs),'fill',Math.min(6,m.overs))}${m.overs>6?chip('All remaining','series',m.overs):''}</div>
  ${input('Optional earlier cutoff','cutoff','datetime-local','',true)}
  ${rateControl()}<p class="batch-note"></p><button class="gold">Review & publish</button><p class="form-error" role="alert"></p>
  </form></details>`
@@ -72,32 +72,6 @@ function batchRow(n,t,max){
 }
 function batchRows(f){
  return [...f.querySelectorAll('.target-line')].map(line=>({kind:f.elements.measure.value,over:+line.children[0].firstElementChild.value,target:+line.children[1].firstElementChild.value}))
-}
-function maker(m){
- const whole=['match_runs','match_bounds'].includes(kind),global=whole||['toss','tie'].includes(kind),isBall=kind==='ball',fall=kind==='fall'
- const fields=hidden('match',m.id)+hidden('kind',kind)+
-  `<div class="chips">${Object.entries(menu).map(([id,name])=>chip(name,'kind',id,kind===id)).join('')}</div>`+
-  (whole?input(kind==='match_runs'?'Runs across both innings':'Fours and sixes across both innings','target','number',kind==='match_runs'?300:30):global?'':fieldPair(select('Innings','innings',[[1,'First'],[2,'Second']],m.innings),
-    ['runs','fours'].includes(kind)?input('Batter name','batter'):kind==='caught'?'':kind==='pair'?input('Partnership (1–10)','ball','number',1):fall?input('Wicket number','ball','number',1):input('Over (1–'+m.overs+')','over','number',kind==='total'?Math.min(10,m.overs):Math.min(m.overs,Math.floor(m.scores[m.innings-1].legal/6)+1+(m.balls.some(b=>b.innings===m.innings&&b.over===Math.floor(m.scores[m.innings-1].legal/6)+1)?1:0))))+
-    fieldPair(isBall?input('Ball (1–6)','ball','number',1):'',kind==='odd'?'':input(kind==='caught'?'Minimum catches':['boundaries','pair','fours'].includes(kind)?'Minimum boundaries':'Minimum runs','target','number',({total:200,caught:1,fours:2,pair:2,runs:30,boundaries:1,ball:1,fall:30})[kind]||8)))+
-  (['over','total'].includes(kind)?'<div class="chips">'+(kind==='over'?[6,8,10,12,15]:[50,100,150,200]).map(n=>chip(n+'+','target',n)).join('')+'</div>':'')+
-  (['total','over'].includes(kind)?'<div class="chips">'+(kind==='total'?[[5,40],[6,50],[10,100],[10,200],[20,180]]:[[1,8],[2,10],[6,12],[10,8],[20,15]]).filter(([n])=>n<=m.overs).map(([n,t])=>chip((kind==='total'?'By ':'Only ')+'Ov '+n+' · '+t+'+','preset',n+':'+t)).join('')+'</div>':'')+
-  '<div class="preview" id="question"></div>'+rateControl()+
-  input(global?'Close by · local time':'Earlier cutoff · optional','cutoff','datetime-local',global?localDate(m.starts):'',!global)+
-  `<small>${global?'Closes at the cutoff or when the result is entered.':['total','runs','fours','caught'].includes(kind)?'Locks on the first delivery of this innings.':fall?'Closes when the previous wicket falls, the target is reached or at the first delivery for wicket 1.':'Locks at the first delivery of this interval, including extras.'} Entry range · 100–10,000 PTS.</small>`
- const tip=kind==='over'?'Count only the selected over, including extras. A target of 8 includes exactly 8 runs.':kind==='total'?'Count all runs from the start of the innings through the selected over.':''
- return form('New challenge','/challenge',(tip?'<p class="over-tip">'+tip+'</p>':'')+fields,'Publish challenge')
-}
-function preview(){
- const q=document.getElementById('question')
- if(!q)return
- const {innings:i,over:n,target:t,ball:b}=Object.fromEntries(new FormData(q.closest('form')))
- q.textContent=(i?'Innings '+i+'  ·  ':'')+({
-  match_runs:t+'+ runs · both innings',match_bounds:t+'+ boundaries · fours and sixes',runs:t+'+ batter runs?',fours:t+'+ batter boundaries?',pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ catches?',
-  over:`Over ${n} only · ${t}+ runs?`,total:`${t}+ runs by ${n} overs?`,toss:'Who will win the toss?',
-  tie:'Will the scores finish level?',odd:`An odd total in over ${n}?`,ball:`Over ${n}, ball ${b} • ${t}+ runs?`,
-  boundaries:`Over ${n} • ${t}+ boundaries?`,fall:`${t}+ runs at wicket ${b}?`
- })[kind]
 }
 const deskAction=(q,action,name)=>`<button type="button" data-action="${action}" data-question="${q.id}">${name}</button>`
 function revise(m,q){
@@ -113,15 +87,16 @@ function revise(m,q){
  m.stopped?'Save for resume':'Publish new target')}</details>`
 }
 function published(m){
- return `<section class="panel markets"><h2>Challenges · ${m.challenges.length}</h2><div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div>${m.challenges.map(q=>`<div class="managed" data-market-kind="${q.kind}" data-state="${q.status}">
-  <div><span class="state ${q.status}">${esc(q.status)}</span> ${q.result?esc(m[q.result]||q.result):''}</div>
-  <strong>${esc(q.title)}</strong>${q.cutoff?`<small>Cutoff ${esc(date(q.cutoff))}</small>`:''}
-  ${['open','suspended'].includes(q.status)?rateControl(q.rate10,q):`<small>${(q.rate10/10).toFixed(1)}×</small>`}
+ return `<section class="panel markets"><div class="list-top"><h2>${icon('Results')} Challenges <output data-count>${m.challenges.length}</output></h2><label>${icon('search')}<input type="search" placeholder="Find a challenge" aria-label="Find a challenge" data-find-pick></label></div>
+ <div class="chips">${['All','Open','Suspended','Locked','Settled','Refunded'].map(x=>chip(x,'marketfilter',x,x==='All')).join('')}</div><p class="no-matches" ${m.challenges.length?'hidden':''}>No challenges in this view.</p>${m.challenges.map(q=>`<article class="managed" data-market-kind="${q.kind}" data-state="${q.status}">
+  <div class="q-summary"><strong>${esc(q.title)}</strong><span class="state ${q.status}">${esc(q.status)}</span></div>
+  <div class="q-activity"><span data-totals="${q.id}">${entrySummary(q)}</span>${q.result?'<b>Result · '+esc(m[q.result]||q.result)+'</b>':q.cutoff?`<span>Closes ${esc(date(q.cutoff))}</span>`:''}</div>
+  ${['open','suspended'].includes(q.status)?rateControl(q.rate10,q):`<small>${(q.rate10/10).toFixed(1)}×${q.measured!=null?' · Recorded '+q.measured:''}</small>`}
   ${revise(m,q)}
   ${q.note?`<small>${esc(q.note)}</small>`:''}
-  <div>${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
-  ${!m.winner&&['over','total'].includes(q.kind)?chip('Copy target','reuse',q.id):''}
-  ${!q.result&&!q.locked?deskAction(q,'lock','Lock permanently'):''}${!q.result?deskAction(q,'void','Void & refund'):''}</div></div>`).join('')}</section>`
+  ${m.winner||q.result?'':`<div class="q-actions">${q.status==='open'?deskAction(q,'pause','Suspend'):q.status==='suspended'&&!m.stopped?deskAction(q,'resume','Resume'):''}
+  ${['over','total'].includes(q.kind)?chip('Copy target','reuse',q.id):''}
+  ${!q.locked?deskAction(q,'lock','Lock permanently'):''}${deskAction(q,'void','Void & refund')}</div>`}</article>`).join('')}</section>`
 }
 function scoring(m){
  const last=m.balls.at(-1),base=hidden('match',m.id)+hidden('revision',m.revision)
@@ -143,22 +118,18 @@ function scoring(m){
  return `<div>${!m.winner?ball(false):''}${last?`<details class="panel"><summary>Correct last delivery</summary>${ball(true)}</details>`:''}</div><div>${toss||recent}</div>`
 }
 function desk(){
- const m=matches.find(x=>x.id===selectedMatch)||matches[0]
+ const m=currentFixture()||matches[0]
  selectedMatch=m?.id
- return `<div class="desk-header"><h1>Cricket desk</h1>${chip('Refresh','reload','1')}</div>
- <div id="fresh" hidden>Scores or questions changed. Refresh before saving.</div>
- <details class="panel schedule" ${!m?'open':''}><summary>＋ New match</summary>${schedule()}</details>
- ${!m?'':`<div class="desk-match">${select('Select match','fixture',matches.map(x=>[x.id,`${x.home} v ${x.away} · ${date(x.starts)}`]),m.id)}
-  ${!m.winner?`<button class="gate" type="button" data-gate="${m.gate}" data-id="${m.id}">${m.stopped?'Stopped · Resume predictions':'Stop all predictions'}</button><small>Applies to this fixture. Scoring continues. Individually suspended markets stay paused.</small>`:''}
- <div class="feed-control"><div><b>${m.simulation?'Simulator':'Manual scoring'}</b><small>${esc(m.competition||'Practice')} · ${esc(m.venue||'Venue unspecified')}</small></div>${m.winner?'':chip(m.interrupted?'Resume match':'Interrupt match','interrupt',m.id)}</div>
- <div class="eyebrow">${m.interrupted?'Interrupted':esc(m.status)} · ${esc(m.format)} · ${m.overs} OVERS</div>
- ${m.scores.map(s=>`<div class="desk-score"><strong>${esc(m[s.team])}</strong><b>${s.runs}/${s.wickets}</b><span>${s.overs} ov</span></div>`).join('')}
- <small>${m.toss?esc(m[m.toss])+' chose to '+esc(m.decision):'Toss not recorded'}${m.winner?' · '+(m.winner==='tie'?'Tied':esc(m[m.winner])+' won'):''}</small></div>
- ${m.winner?'':`<div class="over-tools">${chip('Match winner','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Single over','quick','over')}${chip('Runs by over','quick','total')}${chip('Multiple overs','quick','batch')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}</div>`}
- <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}</div>
- <div class="desk-columns">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):scoring(m)}</div>`}`
+ return `<div class="desk-header"><h1>Cricket desk</h1><button type="button" data-reload="1">${icon('Logs')} Refresh</button></div>
+ <div id="fresh" hidden>New scores or challenges are available. Refresh to load them.</div>
+ <details class="panel schedule" ${!m?'open':''}><summary>${icon('plus')} New match</summary>${schedule()}</details>
+ ${!m?'':`${headerPanel(m)}
+ <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Over tracker','desk','tracker',deskTab==='tracker')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}${deskTab==='questions'?chip('Manage list','jump','markets'):''}</div>
+ ${m.winner||deskTab!=='questions'?'':`<div class="over-tools">${chip('Match winner','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}${chip('Multiple overs','quick','batch')}</div>`}
+ <div class="desk-columns ${deskTab==='tracker'||m.winner&&deskTab==='questions'?'final-desk':''}">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):deskTab==='tracker'?overReport(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
+ if(e.target.hasAttribute('data-find-pick'))filterChallenges()
  if(['lookup','scope','managerFilter'].includes(e.target.name))listPage=0
  if(['lookup','scope','managerFilter','findTransfer','findGame','availability'].includes(e.target.name))filterList()
  if(e.target.form)delete e.target.form.dataset.request
@@ -172,6 +143,17 @@ app.oninput=e=>{
 }
 app.onchange=e=>{
  const el=e.target
+ if(el.name==='invite'){
+  const field=el.form.elements.password
+  field.disabled=el.checked;field.required=!el.checked
+  field.parentElement.hidden=el.checked;el.form.querySelector('[data-generate]').hidden=el.checked
+ }
+ if(el.hasAttribute('data-type'))return changeType(el.value)
+ if(el.name==='innings'&&el.closest('.builder')){
+  const f=el.form,m=currentFixture(),n=f.elements.over
+  if(n&&overStarted(m,+el.value,+n.value,kind,+f.elements.ball?.value||1))n.value=nextOver(m,+el.value,kind)||1
+  preview()
+ }
  if(el.name==='role')el.form.elements.initial.closest('label').hidden=el.value==='game_change'
  if(el.form?.dataset.endpoint==='/thumbnail'&&el.name==='image')el.form.querySelector('[name=media]').required=!el.files.length
  if(el.name==='dealerProfile')el.closest('.studio-controls').querySelector('video').src='/card-studio/'+(el.value==='compact'?'dealer':'studio-hd')+'.mp4'
@@ -181,13 +163,19 @@ app.onchange=e=>{
   else if(el.value!=='game_change'&&user.value==='game_change')user.value=''
  }
  if(el.name==='format'&&el.value!=='Custom')el.form.elements.overs.value={T10:10,T20:20,ODI:50,Test:50}[el.value]
- if(el.name==='fixture'){selectedMatch=el.value;deskTab='questions';paint()}
+ if(el.name==='fixture'){overInnings=null;selectedMatch=el.value;deskTab='questions';paint()}
 }
 app.onclick=async e=>{
  const btn=e.target.closest('button[type=button]')
  if(!btn||!dashboard)return
  const d=btn.dataset
  try{
+  if(d.jump)return app.querySelector('.markets')?.scrollIntoView({block:'start',behavior:'smooth'})
+  if(d.period){
+   btn.form.elements.over.value=d.period
+   btn.form.dataset.dirty='true'
+   preview()
+  }
   if(d.preset){
    const [n,t]=d.preset.split(':')
    btn.form.elements.over.value=n
@@ -195,15 +183,16 @@ app.onclick=async e=>{
    btn.form.dataset.dirty='true'
    preview()
   }
-  if(d.step){
+  if(d.step||d.factor){
    const box=btn.closest('.ratebox'),field=box.querySelector('input')
-   const rate=Math.max(11,Math.min(100,Number(field.value)+Number(d.step)))
+   const rate=Math.max(11,Math.min(100,d.factor?Number(d.factor):Number(field.value)+Number(d.step)))
    field.value=rate
    box.querySelector('strong').textContent=(rate/10).toFixed(1)+'×'
    box.querySelector('output').textContent='100 → '+rate*10+' PTS'
    const save=box.querySelector('[data-save-rate]')
    if(save)save.disabled=false
    if(btn.form)btn.form.dataset.dirty='true'
+   if(btn.closest('.builder'))preview()
   }
   if(d.saveRate){
    const rate10=Number(btn.closest('.ratebox').querySelector('input').value)
@@ -265,21 +254,22 @@ app.onclick=async e=>{
    link.href=URL.createObjectURL(new Blob([data],{type:'text/csv'}));link.download='transfers.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
   }
   if(d.marketfilter){
-   app.querySelectorAll('[data-state]').forEach(el=>el.hidden=d.marketfilter!=='All'&&el.dataset.state!==d.marketfilter.toLowerCase())
    btn.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===btn))
+   filterChallenges()
   }
   if(d.reuse){
    const m=matches.find(x=>x.id===selectedMatch),q=m.challenges.find(x=>x.id===d.reuse)
    kind=q.kind
    const selector='form[data-endpoint="/challenge"]'
-   app.querySelector(selector).outerHTML=maker(m)
+   app.querySelector(selector).outerHTML=maker(m,{rate10:q.rate10})
    const f=app.querySelector(selector)
    f.elements.innings.value=q.innings
    f.elements.over.value=Math.min(q.over_no+1,m.overs)
    f.elements.target.value=q.target
    preview();f.elements.over.focus()
   }
-  if(d.target){btn.form.elements.target.value=d.target;preview()}
+  if(d.target){btn.form.elements.target.value=d.target;btn.form.dataset.dirty="true";preview()}
+  if(d.series)planner(btn.form,+d.series)
   if(d.remove||d.more||d.fill){
    const f=btn.form,list=f.querySelector('.batch-list'),rows=batchRows(f),last=rows.at(-1)
    if(d.remove)btn.closest('.target-line').remove()
@@ -287,10 +277,7 @@ app.onclick=async e=>{
     if(last&&last.over>=+d.more)return toast('Last over reached.')
     list.insertAdjacentHTML('beforeend',batchRow((last?.over||0)+1,last?.target||8,+d.more))
    }
-   if(d.fill){
-    if(rows.length>1&&!confirm('Replace draft rows?'))return
-    list.innerHTML=range(Math.min(6,+d.fill)).map(i=>batchRow(i+1,(rows[0]?.target||8)*(f.elements.measure.value==='total'?i+1:1),+d.fill)).join('')
-   }
+   if(d.fill)planner(f,+d.fill)
    f.dataset.dirty='true'
   }
   if(d.runs){
@@ -319,7 +306,19 @@ app.onclick=async e=>{
    return
   }
   if(d.desk){deskTab=d.desk;paint()}
-  if(d.kind){kind=d.kind;btn.form.outerHTML=maker(matches.find(m=>m.id===selectedMatch));preview()}
+  if(d.report){overInnings=+d.report;paint()}
+  if(d.buildOver){
+   const m=currentFixture()
+   kind='over';deskTab='questions';paint()
+   const f=app.querySelector('.builder')
+   f.elements.innings.value=overInnings||m.innings
+   f.elements.over.value=d.buildOver
+   f.dataset.dirty='true'
+   preview()
+   f.scrollIntoView({block:'start'})
+   f.elements.target.focus({preventScroll:true})
+  }
+  if(d.kind)changeType(d.kind)
   if(d.interrupt){
    const m=matches.find(x=>x.id===d.interrupt)
    await api('/match/interrupt',{match:m.id,revision:m.revision,pause:!m.interrupted})
@@ -345,7 +344,7 @@ let analyticsMetric='plays',selectedDay=6
 function cricketHealth(a){
  const c=a?.cricket
  if(!c)return ''
- return `<section class="monitor"><div><span>CRICKET FEED</span><strong>${c.stale?'Update delayed':'Simulation'} · ${c.in_play} in play</strong><small>External data API disconnected · ${c.automated} automated fixtures</small></div>
+ return `<section class="monitor"><div><span>CRICKET FEED</span><strong>${c.stale?'Update delayed':'Simulation'} · ${c.in_play} in play</strong><small>${a.scoreFeed?'Separate provider configured':'No external provider'} · ${c.automated} automated fixtures</small></div>
  <div><span>LAST DELIVERY</span><strong>${c.latest?new Date(c.latest).toLocaleTimeString():'No deliveries'}</strong><small>${c.paused} interrupted · ${c.picks} account picks</small></div><a href="#cricket">Open desk ›</a></section>`
 }
 function analytics(d){
@@ -450,7 +449,7 @@ function paint(){
   if(owner||manager)shortcuts.push(['Cricket','Cricket desk','Create challenges and record the toss'],['Games','Game library','Manage availability and thumbnails'],['Results','Review results','Inspect recent game sessions'])
   content=`<div class="section-intro"><h1>Overview</h1></div>${wallet(d)}
   ${d.totals?`<div class="stats">${Object.entries({Players:d.totals.players,Rounds:d.totals.rounds,'Active · 5 min':d.analytics.live.active,'Sessions · 5 min':d.analytics.live.online}).map(([k,v])=>`<div class="panel"><strong>${esc(v)}</strong>${esc(k)}</div>`).join('')}</div>`:''}
-  ${d.analytics?'<small class="health">● API responding &nbsp; · &nbsp; Database connected</small>':''}${cricketHealth(d.analytics)}${analytics(d)}
+  ${d.analytics?'<div class="service-health"><b>API online</b><b>Database connected</b>'+(owner?'<span>Last checked backup · '+(d.analytics.backup?esc(date(d.analytics.backup.at))+' · '+fmt(Math.ceil(d.analytics.backup.bytes/1024))+' KB':'No verified archive reported')+'</span>':'')+'</div>':''}${cricketHealth(d.analytics)}${analytics(d)}
   <div class="admin-actions">${shortcuts.map(([path,title,info])=>`<a class="panel" href="#${path.toLowerCase()}"><strong>${title}</strong><small>${info}</small></a>`).join('')}</div>
   <details class="admin-security panel"><summary>Change my password</summary>
    <form data-endpoint="/password">
@@ -507,6 +506,7 @@ app.onsubmit=async e=>{
  try{
   const b=Object.fromEntries(new FormData(f))
   if(b.role==='game_change')b.initial=0
+  if(endpoint==='/account')b.invite=b.invite==='on'
   if(endpoint==='/account'&&dashboard.user.role==='operator'&&Number(b.initial)>0){
    if(Number(b.initial)>dashboard.user.pts)throw Error('Insufficient balance.')
    if(!confirm('Create '+b.username+' and use '+fmt(b.initial)+' PTS from your balance?'))return
@@ -562,7 +562,7 @@ app.onsubmit=async e=>{
   const previous=keepList&&['lookup','scope','managerFilter'].map(key=>[key,app.querySelector('[name="'+key+'"]')?.value])
   const previousPage=listPage
   const response=await api(endpoint,b)
-  if(endpoint==='/match'){selectedMatch=response.id;deskTab='questions';kind='over'}
+  if(endpoint==='/match'){selectedMatch=response.id;overInnings=null;deskTab='questions';kind='over'}
   await load()
   if(previous&&app.querySelector('.directory')){
    for(const [key,value] of previous){
@@ -571,6 +571,11 @@ app.onsubmit=async e=>{
    }
    listPage=previousPage
    filterList()
+  }
+  if(response.activation){
+   showAction('<h2>Activate '+esc(b.username)+'</h2><p>Share this code privately with the player. It works once and expires after 24 hours.</p><label>Activation code<input type="text" readonly value="'+attr(response.activation)+'"></label><p>Open Profile → Activate account on the player site. Use the username, this code and a new password.</p><button type="button" class="gold" data-dismiss>Done</button>')
+   const modal=app.querySelector('#manage')
+   modal.onclose=()=>{modal.replaceChildren();modal.onclose=null}
   }
   if(endpoint==='/login')document.getElementById('toast').textContent=''
   else if(['/account','/allocate','/reduce'].includes(endpoint)){
@@ -586,9 +591,10 @@ app.onsubmit=async e=>{
    }
    toast(endpoint==='/account'?'Created '+name:response.duplicate?'Already saved':name+' · '+(endpoint==='/reduce'?'Removed ':'Added ')+fmt(b.amount)+' PTS')
   }
+  else if(endpoint==='/challenge'||endpoint==='/challenge/batch')toast(endpoint==='/challenge'?'Challenge published.':response.count+' challenges published.')
   else toast('Saved.')
  }catch(err){error.textContent=err.message;if(err.status===401&&endpoint!=='/login')login()}
- finally{submit.disabled=false}
+ finally{submit.disabled=false;if(f.isConnected&&f.matches('.builder'))preview()}
 }
 logout.onclick=async()=>{await api('/logout',{});login()}
 window.onhashchange=()=>{if(dashboard&&['#accounts','#staff'].includes(location.hash))setTimeout(()=>queueAccounts(0),0);if(innerWidth<=850)document.body.classList.remove('folded');if(location.hash!=='#results')resultFilter='';if(dashboard)paint()}
@@ -599,8 +605,9 @@ updates.on('refresh',type=>{
  if((type==='points'||type==='accounts')&&app.querySelector('.directory'))queueAccounts()
  else if(type==='points'&&dashboard?.user.role==='operator')api('/dashboard').then(d=>{if(dashboard?.user.id===d.user.id){dashboard=d;const el=document.querySelector('.wallet');if(el)el.outerHTML=wallet(d)}}).catch(()=>{})
  const fresh=document.getElementById('fresh')
+ if(type==='cricket-entries')countEntries()
  if(type==='matches'&&fresh){
-  if(app.querySelector('form:focus-within')||app.querySelector('form[data-dirty]'))fresh.hidden=false
+  if(app.querySelector('form:focus-within,.markets:focus-within,.schedule[open],form[data-dirty],.ratebar [data-save-rate]:enabled,.markets [data-find-pick]:not(:placeholder-shown)'))fresh.hidden=false
   else load().catch(e=>toast(e.message))
  }
 })

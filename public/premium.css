@@ -51,7 +51,6 @@ body.arena-exchange :is(input,select,textarea){background-color:#202127;color:#f
 .card:is(:hover,:focus) .enter{opacity:1}
 #main .card strong{color:#fff;padding:10px 10px 0;font-size:14px;font-weight:700;min-height:0;overflow-wrap:anywhere}
 #main .card small{display:block;color:#a7a7b3;padding:3px 10px 10px;font:500 11px system-ui}
-#main .shelf{content-visibility:auto;contain-intrinsic-size:auto 240px}
 #main .game-title h1,#main h1{font-size:23px;color:#fff;overflow-wrap:anywhere}
 #main .panel,body.arena-exchange #login{background:#191a20;color:#fff;border:1px solid #34343d;overflow-wrap:anywhere}
 #main .panel :is(h1,h2,strong),body.arena-exchange #login label{color:#fff}

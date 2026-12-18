@@ -76,5 +76,5 @@ function stadiumAudio(boundary){
  source.buffer=buffer;filter.frequency.value=boundary?1100:680
  gain.gain.setValueAtTime(.48,t);gain.gain.exponentialRampToValueAtTime(.009,t+.06)
  if(boundary){gain.gain.linearRampToValueAtTime(.18,t+.4);gain.gain.exponentialRampToValueAtTime(.0005,t+1.36)}
- source.connect(filter).connect(gain).connect(ctx.destination);source.start()
+ source.connect(filter).connect(gain).connect(audioBus(ctx));source.start()
 }

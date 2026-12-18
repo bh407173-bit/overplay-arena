@@ -58,7 +58,9 @@ function showFilter(rail,animate=false){
 function restoreLibrary(id){
  if(libraryReturn?.route===id){
   main.querySelectorAll('.providers,.categories').forEach((rail,i)=>rail.scrollLeft=libraryReturn.rails[i])
-  window.scrollTo({top:libraryReturn.y,behavior:'instant'})
+  const y=libraryReturn.y
+  if(y>0)main.querySelectorAll('.shelf .grid').forEach(grid=>grid.style.contentVisibility='visible')
+  window.scrollTo({top:y,behavior:'instant'})
   libraryReturn=null
  }else showFilter(main.querySelector('.categories'))
 }
@@ -71,3 +73,8 @@ document.addEventListener('wheel',e=>{
  e.preventDefault()
  rail.scrollLeft+=e.deltaY*(e.deltaMode===1?16:1)
 },{passive:false})
+
+const railPaths=['M3 11l9-8 9 8v10h-7v-7h-4v7H3Z',libraryIcons.Arcade,libraryIcons.Cricket,libraryIcons['Simulated tables'],'M3 12l18-9-5 18-4-7zM12 14l9-11',libraryIcons['Card Games'],libraryIcons['Skill Games'],libraryIcons.Arcade,libraryIcons['Board Games'],libraryIcons['Favourite Games'],libraryIcons['Recently Played'],libraryIcons['Recently Played'],'M12 2a10 10 0 1 0 .1 0M10 18V6h3a4 4 0 0 1 0 8h-3','M4 21a8 7 0 0 1 16 0M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0']
+document.querySelectorAll('#rail a').forEach((a,i)=>a.insertAdjacentHTML('afterbegin',uiIcon(railPaths[i])))
+document.querySelector('.hamb').innerHTML=uiIcon('M3 6h18M3 12h18M3 18h14')
+document.querySelector('#balance').insertAdjacentHTML('afterbegin',uiIcon(railPaths[12]))

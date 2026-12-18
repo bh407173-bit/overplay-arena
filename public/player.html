@@ -4,13 +4,11 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#101014">
+  <link rel="icon" href="/art/mark.svg">
   <title>OverPlay Arena</title>
-  <link rel="stylesheet" href="/style.css">
-  <link rel="stylesheet" href="/exchange.css?v=1">
-  <link rel="stylesheet" href="/pack.css">
-  <link rel="stylesheet" href="/cricket.css">
-<link rel="stylesheet" href="/premium.css"><link rel="stylesheet" href="/arena.css"><link rel="stylesheet" href="/pro.css"><link rel="stylesheet" href="/v5.css">
-  <link rel="stylesheet" href="/play.css">
+  <link rel="preload" href="/art/sky-810.webp" as="image" imagesrcset="/art/sky-810.webp 810w, /art/sky-1620.webp 1620w, /art/sky-2172.webp 2172w" imagesizes="(max-width:950px) 100vw, 70vw" fetchpriority="high">
+  <script defer src="/boot.js"></script>
+  <link rel="stylesheet" href="/assets/player.css">
 </head>
 <body class="arena-exchange">
   <header>
@@ -33,7 +31,7 @@
   <main id="main"  aria-live="polite">
     <section class="opening skeleton" role="status"><div class="launch-art"><svg viewBox="0 0 40 40" width="50" height="50" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M20 1L38 11V29L20 39L2 29V11ZM15 11V29L30 20Z"/></svg></div><strong>OverPlay Arena</strong><div class="load-line"></div><small>Loading…</small></section>
   </main>
-  <footer><div>OverPlay Arena</div><small>Virtual PTS have no monetary value.</small></footer>
+  <footer><div>OverPlay Arena <a href="#games">All games</a><a href="#cricket">Cricket</a><a href="#privacy">Privacy &amp; practice rules</a></div><small>Practice only. PTS cannot be purchased, transferred, redeemed or withdrawn.</small></footer>
   <nav class="bottom" aria-label="Your arena">
     <a href="#home"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/></svg>Home</a>
     <a href="#games"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M8 7H16Q20 7 21 13L22 19Q22 22 19 20L15 16H9L5 20Q2 22 2 19L3 13Q4 7 8 7ZM6 12H10M8 10V14M16 11H16.4M18 13H18.4"/></svg>Games</a>
@@ -47,15 +45,16 @@
       <button type="button" class="close" aria-label="Close">×</button>
       <div class="signin-cover"><b>O &nbsp; OVERPLAY ARENA</b><h2>Player access</h2><span>Use the username and password provided by your admin.</span></div>
       <label>Username<input name="username" autocomplete="username" required></label>
-      <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+      <label hidden><span>Invitation code</span><input disabled required name="code" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label><span data-caption>Password</span><input name="password" minlength="10" type="password" autocomplete="current-password" required></label>
       <button type="button" id="reveal">Show password</button>
       <button class="gold">Sign in</button>
+      <div class="account-links"><button type="button" data-access="login" hidden>Sign in</button><button type="button" data-access="register">Activate account</button><button type="button" data-access="recover">Forgot password?</button></div>
       <p class="form-error" role="alert"></p>
     </form>
   </dialog>
   <div id="toast" role="status"></div>
   <script src="/socket.io/socket.io.js" defer></script>
-  <script src="/arena.js" defer></script><script src="/pack.js" defer></script>
-  <script src="/studio.js" defer></script><script defer src="/effects.js"></script><script defer src="/quality.js"></script><script defer src="/ground.js"></script><script defer src="/sport.js"></script><script src="/play.js" defer></script><script src="/player.js" defer></script>
+  <script defer src="/assets/player.js"></script>
 </body>
 </html>

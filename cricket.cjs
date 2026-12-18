@@ -2,6 +2,16 @@ const {randomUUID}=require('node:crypto')
 const opposite=s=>s==='away'?'home':'away'
 const teamKinds=['toss','winner']
 const plus=b=>Number(b.extra!=='legal')+b.runs
+const overEvents={
+ ov_fours:['fours',x=>x.extra!=='wide'&&x.runs===4],
+ ov_sixes:['sixes',x=>x.extra!=='wide'&&x.runs===6],
+ ov_wickets:['wickets',x=>x.wicket],
+ ov_dots:['dot balls',x=>x.extra==='legal'&&x.total===0]
+}
+function overStat(kind,balls){
+ if(Object.hasOwn(overEvents,kind))return balls.filter(overEvents[kind][1]).length
+ return balls.reduce((sum,x)=>sum+x.total,0)
+}
 function scoreboard(m,balls){
  const first=m.toss&&m.decision==='field'?opposite(m.toss):m.toss||'home'
  const scores=[first,opposite(first)].map(team=>({team,runs:0,wickets:0,legal:0,overs:'0.0',ended:false}))
@@ -24,7 +34,9 @@ function scoreboard(m,balls){
 
 function title(q){
  const {kind:k,over_no:n,ball_no:b,target:t,innings:i}=q
+ if(Object.hasOwn(overEvents,k))return `Innings ${i} · Over ${n} · ${t}+ ${overEvents[k][0]}?`
  const name={
+  exact:`Over ${n} · Exactly ${t} runs?`,
   match_runs:`Match total · ${t}+ runs?`,match_bounds:`Match boundaries · ${t}+ fours and sixes combined?`,
   runs:q.batter+' · '+t+'+ runs?',fours:q.batter+' · '+t+'+ boundaries?',
   pair:'Partnership '+b+' · '+t+'+ boundaries?',caught:t+'+ caught dismissals?',
@@ -72,6 +84,8 @@ function evaluate(q,m){
  const closed=balls.length>(q.opening_balls||0)||Boolean(q.opening_balls&&runs>=t)
  const full=s.legal>=(n-1)*6+(k==='ball'?b:6)
  if(!full)return finish(closed,s.ended?'refund':null)
+ if(k==='exact')return finish(true,yes(runs===t))
+ if(Object.hasOwn(overEvents,k))return finish(true,yes(overStat(k,balls)>=t))
  if(k==='odd')return finish(true,yes(runs%2===1))
  if(k==='boundaries')return finish(true,yes(balls.filter(x=>x.extra!=='wide'&&[4,6].includes(x.runs)).length>=t))
  return finish(true,yes(runs>=t))
@@ -95,11 +109,21 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
  }
  route('get','/matches',async(c,req,res,u)=>{
   // A single read snapshot prevents a score from racing its corresponding results.
+  if(!admin&&req.query.featured==='1'&&!req.query.id){
+   const m=await one(c,`SELECT m.*,COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls
+    FROM matches m ORDER BY (status='live' AND NOT interrupted) DESC,(status='scheduled') DESC,
+    (status='live') DESC,CASE WHEN status='scheduled' THEN starts END,starts DESC LIMIT 1`)
+   if(!m)return []
+   const {id,home,away,home_logo,away_logo,format,competition,status,interrupted,starts,winner}=m
+   return [{id,home,away,home_logo,away_logo,format,competition,status,interrupted,starts,winner,
+    scores:scoreboard(m,m.balls).scores,balls:m.balls.slice(-6),challenges:[]}]
+  }
   const id=req.query.id?uuid(req.query.id):null
   const rows=(await c.query(`SELECT m.*,EXISTS(SELECT 1 FROM match_favorites f WHERE f.match=m.id AND f.player=$1) favorite,
    COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls,
    COALESCE((SELECT json_agg(row_to_json(y) ORDER BY y.at,y.id) FROM (
-    SELECT q.*,CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10) END mine
+    SELECT q.*,${admin?"(SELECT json_build_object('entries',count(*),'points',coalesce(sum(stake),0)) FROM cricket_picks WHERE challenge=q.id) totals,":""}
+    CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10) END mine
     FROM challenges q LEFT JOIN cricket_picks p ON p.challenge=q.id AND p.player=$1
     WHERE q.match=m.id) y),'[]') challenges
    FROM matches m WHERE ($2::uuid IS NULL OR m.id=$2)
@@ -107,7 +131,13 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
   for(const m of rows){
    Object.assign(m,scoreboard(m,m.balls))
    if(!admin)m.challenges=m.challenges.filter(q=>!q.replaced_by||q.mine)
-   for(const q of m.challenges)Object.assign(q,{title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
+   for(const q of m.challenges){
+    Object.assign(q,{title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
+    if(q.kind==='exact'||Object.hasOwn(overEvents,q.kind)){
+     const balls=m.balls.filter(x=>x.innings===q.innings&&x.over===q.over_no)
+     if(balls.length)q.measured=overStat(q.kind,balls)
+    }
+   }
   }
   return rows
  },admin?'games':false)
@@ -132,6 +162,7 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
    if(state(q,m)!=='open')fail('Predictions are closed.',409)
    if((b.gate??0)!==m.gate||(b.marketGate??0)!==q.gate)fail('Market changed. Reopen the slip.',409)
    if(prior?.id===id||prior?.side===b.side)return prior
+   await publish(c,'player:'+u.id)
    if(prior){
     if(prior.version!==b.version)fail('Your pick changed. Refresh and try again.',409)
     await audit(c,u,'cricket.switch',{challenge:q.id,from:prior.side,to:b.side})
@@ -142,6 +173,7 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
    if((b.rate10??20)!==q.rate10)fail('Rate changed. Reopen the slip.',409)
    if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request ID already used.',409)
    await change(c,id,u.id,-stake,'Cricket · '+title(q))
+   await publish(c,'cricket-entries')
    return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake,rate10) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[id,q.id,u.id,b.side,stake,q.rate10])
   }),true)
   return
@@ -226,11 +258,12 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
   const {kind}=b
   const fullMatch=['match_runs','match_bounds'].includes(kind)
   const global=fullMatch||kind==='toss'||kind==='tie'
-  if(!global&&!['over','total','odd','boundaries','ball','fall','runs','fours','pair','caught'].includes(kind))fail('Invalid challenge type.')
+  if(!global&&!['over','total','odd','boundaries','ball','fall','runs','fours','pair','caught','exact',...Object.keys(overEvents)].includes(kind))fail('Invalid challenge type.')
+  const max={ov_dots:6,ov_wickets:10}[kind]||5000
   const q={id:randomUUID(),match:m.id,kind,innings:global?0:amount(b.innings,2),
    over_no:global||['fall','runs','fours','pair','caught'].includes(kind)?0:amount(b.over,m.overs),
    ball_no:['ball','fall','pair'].includes(kind)?amount(b.ball,kind==='ball'?6:10):0,
-   target:(global&&!fullMatch)||kind==='odd'?0:amount(b.target,5000),
+   target:(global&&!fullMatch)||kind==='odd'||(kind==='exact'&&b.target===0)?0:amount(b.target,max),
    cutoff:b.cutoff?iso(b.cutoff):global?m.starts:null,batter:['runs','fours'].includes(kind)?label(b.batter,50):'',rate10:rate(b.rate10??20)}
   if(kind==='toss'&&+new Date(q.cutoff)>+new Date(m.starts))fail('Close toss predictions by match start.')
   if(m.winner||evaluate(q,m).closed)fail('This interval has started or the cutoff has passed. Choose a future interval.',409)

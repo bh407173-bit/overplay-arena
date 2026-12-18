@@ -1,17 +1,17 @@
 const express=require('express')
 const {Pool}=require('pg')
-const {PGlite}=require('@electric-sql/pglite')
 const bcrypt=require('bcryptjs')
 const {createServer}=require('node:http')
 const {randomUUID,randomBytes,createHash}=require('node:crypto')
 const {readFileSync}=require('node:fs')
 const {Server}=require('socket.io')
 const {games,init,view,step}=require('./games.cjs')
+const scores=require('./feed.cjs').provider(process.env)
 const cricket=require('./cricket.cjs')
 const production=process.env.NODE_ENV==='production'
 if(production&&!process.env.DATABASE_URL)throw new Error('DATABASE_URL is required in production.')
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL}):null
-const embedded=pool?null:new PGlite(process.env.LOCAL_DB||'./.data')
+const embedded=pool?null:new (require('@electric-sql/pglite').PGlite)(process.env.LOCAL_DB||'./.data')
 let queue=Promise.resolve()
 function db(fn){
  if(pool)return (async()=>{const c=await pool.connect();try{return await fn(c)}finally{c.release()}})()
@@ -76,10 +76,27 @@ async function publish(c,event){
  if(pool)await c.query("SELECT pg_notify('overplay_refresh',$1)",[event])
  else pendingEvents.set(c,[...(pendingEvents.get(c)||[]),event])
 }
+// Serve one compressed bundle per resource type, retaining separate editable files.
+function playerBundles(app){
+ const {gzipSync}=require('node:zlib')
+ const bundle=(ext,files)=>{
+  const raw=Buffer.from(files.split(' ').map(file=>readFileSync(`public/${file}.${ext}`,'utf8')).join(ext==='js'?'\n;\n':'\n'))
+  const zipped=gzipSync(raw)
+  app.get('/assets/player.'+ext,(req,res)=>{
+   res.vary('Accept-Encoding').type(ext).set('Cache-Control','public, max-age=0, must-revalidate')
+   if(req.acceptsEncodings('gzip','identity')==='gzip')res.set('Content-Encoding','gzip').send(zipped)
+   else res.send(raw)
+  })
+ }
+ bundle('css','style exchange pack cricket premium arena pro v5 play picks')
+ bundle('js','arena pack studio effects quality ground sport play picks member player')
+}
 function appFor(surface,port){
  const app=express()
  const server=createServer(app)
- const io=new Server(server)
+ const configuredOrigin=process.env[surface==='admin'?'ADMIN_ORIGIN':'PLAYER_ORIGIN']||process.env.RENDER_EXTERNAL_URL
+ const allowedOrigin=req=>!req.headers.origin||req.headers.origin===configuredOrigin||(!production&&req.headers.origin==='http://'+req.headers.host)
+ const io=new Server(server,{allowRequest:(req,done)=>done(null,allowedOrigin(req)),maxHttpBufferSize:65536})
  feeds.push(io)
  const limits=new Map()
  if(process.env.RENDER)app.set('trust proxy',1)
@@ -89,12 +106,13 @@ function appFor(surface,port){
  }
  app.use('/api',(req,res,next)=>{
   if(req.method!=='POST')return next()
-  const key=req.ip+':'+(req.path==='/register'?'register':'write')
+  const sensitive=['/register','/recover','/recovery-key','/password','/login'].includes(req.path)
+  const key=req.ip+':'+(sensitive?req.path:'write')
   const now=Date.now()
   if(limits.size>5000)for(const [k,v] of limits)if(v.end<now)limits.delete(k)
   let slot=limits.get(key)
   if(!slot||slot.end<now)limits.set(key,slot={end:now+60000,n:0})
-  const cap=req.path==='/register'?6:360
+  const cap=sensitive?(req.path==='/login'?45:10):360
   if(++slot.n>cap){
    if(slot.n===cap+1)incident('rate_limit',surface)
    return res.status(429).json({error:'Too many requests. Try again in a minute.'})
@@ -103,15 +121,11 @@ function appFor(surface,port){
  })
  app.disable('x-powered-by')
  app.use((req,res,next)=>{
-  res.set({'X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self' ws: wss:; object-src 'none'; base-uri 'none'; form-action 'self'"})
+  if(production)res.set('Strict-Transport-Security','max-age=31536000')
+  res.set({'Permissions-Policy':'camera=(), microphone=(), geolocation=(), payment=()','Cross-Origin-Opener-Policy':'same-origin','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin','X-Frame-Options':'DENY','Content-Security-Policy':"default-src 'self'; img-src 'self' data: https:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"})
   if(req.path.startsWith('/api/'))res.set('Cache-Control','no-store')
   if(!['GET','HEAD','OPTIONS'].includes(req.method)){
-   const origin=req.get('origin')
-   if(origin){
-    const configured=process.env[surface==='admin'?'ADMIN_ORIGIN':'PLAYER_ORIGIN']||process.env.RENDER_EXTERNAL_URL
-    const allowed=production?[configured]:[configured,`http://${req.get('host')}`]
-    if(!allowed.includes(origin))return res.status(403).json({error:'Invalid origin.'})
-   }
+   if(!allowedOrigin(req)||req.get('Sec-Fetch-Site')==='cross-site')return res.status(403).json({error:'Invalid origin.'})
    if(!req.is('application/json'))return res.status(415).json({error:'Expected JSON.'})
   }
   next()
@@ -152,7 +166,7 @@ function appFor(surface,port){
   if(signupAttempts.size>10000)for(const [id,value] of signupAttempts)if(value.until<=now)signupAttempts.delete(id)
   const prior=signupAttempts.get(key)
   const record=prior?.until>now?prior:{count:0,until:now+900000}
-  if(record.count===6)incident('repeated_login_failure',name)
+  if(record.count===6)incident('repeated_login_failure','Account '+digest(name).slice(0,10))
   if(record.count>=12)fail('Too many attempts. Try again later.',429)
   record.count++
   signupAttempts.set(key,record)
@@ -179,13 +193,47 @@ function appFor(surface,port){
   await transaction(c,async()=>{
    if(!(await one(c,'UPDATE players SET hash=$2 WHERE id=$1 AND hash=$3 RETURNING id',[u.id,digestNew,p.hash])))fail('Account changed.',409)
    await c.query('DELETE FROM sessions WHERE player=$1',[u.id])
+   await c.query('DELETE FROM player_keys WHERE player=$1',[u.id])
+   await publish(c,'player:'+u.id)
   })
  },true)
  app.get('/media/:id',async(q,r,next)=>{
   try{const m=await db(c=>one(c,'SELECT mime,data FROM media WHERE id=$1',[uuid(q.params.id)]));if(!m)return r.sendStatus(404);r.set('Cache-Control','public,max-age=31536000,immutable');r.type(m.mime).send(Buffer.from(m.data))}catch(e){next(e)}
  })
  if(surface==='player'){
-  route('post','/register',()=>fail('Only authorized staff can create player accounts.',403))
+// Registration activates an existing staff allocation, never creates points.
+  for(const [path,purpose] of [['/register','invite'],['/recover','recovery']]){
+   route('post',path,async(c,q)=>transaction(c,async()=>{
+    const {code}=q.body
+    const denied=()=>fail('This code is invalid or expired. Ask your admin for help.',403)
+    if(typeof code!=='string'||!/^[a-f0-9]{32}$/.test(code))denied()
+    const name=username(q.body.username)
+    const row=await one(c,"SELECT id FROM players WHERE username=$1 AND role='player' AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE",[name])
+    if(!row)denied()
+    const valid=await one(c,'DELETE FROM player_keys WHERE player=$1 AND purpose=$2 AND digest=$3 AND expires>now() RETURNING player',[row.id,purpose,digest(code)])
+    if(!valid)denied()
+    const hash=await bcrypt.hash(password(q.body.password),12)
+    await c.query('UPDATE players SET hash=$2 WHERE id=$1',[row.id,hash])
+    await c.query('DELETE FROM sessions WHERE player=$1',[row.id])
+    await c.query('DELETE FROM player_keys WHERE player=$1',[row.id])
+    await audit(c,row,'player.'+purpose+'.used',{})
+    await publish(c,'player:'+row.id)
+   }))
+  }
+  route('post','/recovery-key',async(c,q,r,u)=>transaction(c,async()=>{
+   const p=await one(c,'SELECT hash FROM players WHERE id=$1 AND NOT arena_blocked(suspended,suspended_until) FOR UPDATE',[u.id])
+   if(!p||!await bcrypt.compare(password(q.body.password),p.hash))fail('Current password is incorrect.',403)
+   const code=randomBytes(16).toString('hex')
+   await c.query("INSERT INTO player_keys(player,purpose,digest,expires) VALUES($1,'recovery',$2,now()+interval '90 days') ON CONFLICT(player,purpose) DO UPDATE SET digest=excluded.digest,expires=excluded.expires",[u.id,digest(code)])
+   await audit(c,u,'player.recovery.created',{})
+   return {code}
+  }),true)
+  route('post','/signout-others',async(c,q,r,u,t)=>transaction(c,async()=>{
+   await c.query('DELETE FROM sessions WHERE player=$1 AND token<>$2',[u.id,digest(t)])
+   await audit(c,u,'player.sessions.revoked',{})
+   await publish(c,'player:'+u.id)
+  }),true)
+
   route('post','/refill',async(c,q,r,u)=>transaction(c,async()=>{
    if(u.managed_pts)fail('Ask your admin for practice points.',403)
    const row=await one(c,'SELECT pts FROM players WHERE id=$1 FOR UPDATE',[u.id])
@@ -273,10 +321,12 @@ function appFor(surface,port){
    }
    return reply(row)
   })
+  playerBundles(app)
+  if(scores)app.get('/api/scores',async(req,res)=>res.json(await scores()))
   route('get','/lobby',async(c)=>{
    const list=(await c.query('SELECT * FROM catalog WHERE '+active+' ORDER BY position,id')).rows
    const settings=Object.fromEntries((await c.query('SELECT * FROM settings')).rows.map(x=>[x.key,x.value]))
-   return {games:list.map(x=>({...games[x.template],...x,category:x.category||games[x.template].category,help:x.description||games[x.template].help,art:x.art||games[x.template].art})),settings}
+   return {scoreFeed:!!scores,games:list.map(x=>({...games[x.template],...x,category:x.category||games[x.template].category,help:x.description||games[x.template].help,art:x.art||games[x.template].art})),settings}
   })
   const expireFlights=async c=>{
    const due=await c.query(`UPDATE rounds SET done=true,won=CASE WHEN reward=stake THEN NULL ELSE reward>stake END,version=version+1,
@@ -342,8 +392,16 @@ function appFor(surface,port){
    }
    return result
   },true)
+  route('get','/receipt/:id',async(c,req,res,u)=>{
+   const row=await one(c,'SELECT id,game,template,at,stake,reward,won,events,corrected FROM rounds WHERE id=$1 AND player=$2 AND done',[uuid(req.params.id),u.id])
+   if(!row)fail('Completed round unavailable.',404)
+   const record=json(row)
+   return {record,checksum:digest(record)}
+  },true)
   route('get','/profile',async(c,q,r,u)=>({
    user:u,
+   logins:(await c.query("SELECT at FROM login_history WHERE player=$1 AND surface='player' ORDER BY at DESC LIMIT 10",[u.id])).rows,
+   sessions:(await one(c,'SELECT count(*)::int n FROM sessions WHERE player=$1 AND expires>now()',[u.id])).n,
    cricket:await cricket.history(c,u.id),
    history:(await c.query('SELECT id,game,stake,reward,won,done,at,corrected FROM rounds WHERE player=$1 ORDER BY at DESC LIMIT 100',[u.id])).rows,
    ledger:(await c.query('SELECT delta,balance,reason,at FROM ledger WHERE player=$1 ORDER BY at DESC LIMIT 100',[u.id])).rows,
@@ -437,6 +495,8 @@ function appFor(surface,port){
      count(*) FILTER (WHERE next_tick<now()-interval '40 seconds' AND NOT interrupted AND winner IS NULL)::int stale,
      (SELECT max(at) FROM balls) latest, (SELECT count(*)::int FROM cricket_picks) picks,
      (SELECT count(*)::int FROM rounds WHERE template='scripted' AND done AND version=10) lessons FROM matches`),
+    scoreFeed:!!scores,
+    backup:u.role==='admin'?await one(c,'SELECT at,bytes,verified FROM backup_checks ORDER BY id DESC LIMIT 1'):null,
     health:await one(c,"SELECT now() db_time, (SELECT count(*)::int FROM ledger) ledger_rows"),
     uptime:Math.round(process.uptime()),memory:Math.round(process.memoryUsage().rss/1048576),
     incidents:u.role==='admin'?(await c.query('SELECT * FROM incidents ORDER BY id DESC LIMIT 50')).rows:[]
@@ -463,11 +523,16 @@ function appFor(surface,port){
    const initial=q.body.initial??(role==='player'&&u.role==='admin'?1000:0)
    if(!Number.isSafeInteger(initial)||initial<0||initial>1000000||(role==='game_change'&&initial))fail('Choose 0 to 1,000,000 practice PTS.')
    const name=username(q.body.username)
-   const created=await one(c,'INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),name,await bcrypt.hash(password(q.body.password),12),role])
+   const activation=role==='player'&&q.body.invite===true?randomBytes(16).toString('hex'):null
+   const created=await one(c,'INSERT INTO players(id,username,hash,role) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),name,await bcrypt.hash(activation?randomBytes(32).toString('hex'):password(q.body.password),12),role])
    if(!created)fail('Username already exists.',409)
    await c.query('UPDATE players SET creator=$1,managed_pts=$3 WHERE id=$2',[u.id,created.id,role==='player'&&(u.role==='operator'||q.body.initial!==undefined)])
    if(initial)await allocate(c,u,randomUUID(),created.id,initial)
-   await audit(c,u,'account.create',{name,role})
+   await audit(c,u,'account.create',{name,role,activation:!!activation})
+   if(activation){
+    await c.query("INSERT INTO player_keys(player,purpose,digest,expires) VALUES($1,'invite',$2,now()+interval '24 hours')",[created.id,digest(activation)])
+    return {activation}
+   }
   }),true)
   for(const path of ['/account/status','/account/reset'])route('post',path,async(c,q,r,u)=>transaction(c,async()=>{
    const status=path==='/account/status'
@@ -478,7 +543,10 @@ function appFor(surface,port){
    const owner=actor.role==='admin'
    const p=await one(c,"SELECT *,arena_blocked(suspended,suspended_until) AS blocked FROM players WHERE username=$1 AND role<>'admin' AND ($2 OR (role='player' AND creator=$3)) FOR UPDATE",[name,owner,u.id])
    if(!p)fail('Account outside your access.',403)
-   if(path==='/account/reset')await c.query('UPDATE players SET hash=$2 WHERE id=$1',[p.id,await bcrypt.hash(password(b.password),12)])
+   if(path==='/account/reset'){
+    await c.query('UPDATE players SET hash=$2 WHERE id=$1',[p.id,await bcrypt.hash(password(b.password),12)])
+    await c.query('DELETE FROM player_keys WHERE player=$1',[p.id])
+   }
    else{
     if(typeof b.suspended!=='boolean')fail('Choose a status.')
     if(!owner&&p.blocked&&p.suspended_by!==u.id)fail('Only the owner can change this suspension.',403)
@@ -568,12 +636,16 @@ function appFor(surface,port){
   }catch{res.status(503).json({ok:false,surface})}
  })
  app.use((req,res,next)=>{
-  if(surface==='player'&&req.path==='/staff.js')return res.sendStatus(404)
+  if(surface==='player'&&['/staff.js','/overs.js','/overs.css','/desk.css'].includes(req.path))return res.sendStatus(404)
   if(['/admin.html','/player.html','/admin.js','/player.js'].includes(req.path)&&!req.path.startsWith('/'+surface+'.'))return res.sendStatus(404)
   next()
  })
  app.get(['/card-studio','/card-studio/index.html','/card-studio/studio.js','/card-studio/studio.css'],(req,res)=>res.redirect('/#game/teen-patti'))
- app.use(express.static('public',{index:false}))
+ app.use(express.static('public',{index:false,setHeaders:(r,path)=>{
+  if(/\.(webp|svg|mp4|png|jpg|woff2)$/i.test(path))r.set('Cache-Control','public, max-age=86400, stale-while-revalidate=3600')
+  else r.set('Cache-Control','no-cache')
+ }}))
+ app.use('/api',(req,res)=>res.status(404).json({error:'Route not found.'}))
  app.get(/^(?!\/api\/).*/,(_,res)=>res.sendFile(require('node:path').resolve('public',surface+'.html')))
  app.use((e,q,r,n)=>{
   if(!e.status){incident('server_error',String(e.code||e.name));console.error(json({surface,event:'server_error',code:e.code||e.name}))}

@@ -1,4 +1,19 @@
 // Cosmetic animation uses elapsed monotonic time. The server decides every settlement.
+let mixLevel=75,masterGain
+try{const v=sessionStorage.getItem('sound-level');if(v!==null&&+v>=0&&+v<=100)mixLevel=+v}catch{}
+function setMix(value){
+ mixLevel=Math.max(0,Math.min(100,value))
+ if(masterGain)masterGain.gain.setTargetAtTime(mixLevel/100,audioCtx.currentTime,.012)
+ try{sessionStorage.setItem('sound-level',String(mixLevel))}catch{}
+}
+function audioBus(ctx){
+ if(!masterGain){
+  masterGain=ctx.createGain()
+  masterGain.gain.value=mixLevel/100
+  masterGain.connect(ctx.destination)
+ }
+ return masterGain
+}
 let sound=false,motion=!matchMedia('(prefers-reduced-motion: reduce)').matches,audioCtx
 function ping(hz=660){
  if(!sound||!window.AudioContext)return
@@ -7,7 +22,7 @@ function ping(hz=660){
  const o=audioCtx.createOscillator(),g=audioCtx.createGain()
  o.type='sine';o.frequency.value=hz;o.frequency.exponentialRampToValueAtTime(hz*1.45,audioCtx.currentTime+.11);g.gain.setValueAtTime(.05,audioCtx.currentTime)
  g.gain.exponentialRampToValueAtTime(.0001,audioCtx.currentTime+.16)
- o.connect(g).connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+.17)
+ o.connect(g).connect(audioBus(audioCtx));o.start();o.stop(audioCtx.currentTime+.17)
 }
 function toolSymbol(key,on){
  const paths={
@@ -155,7 +170,7 @@ function gameSound(id){
   for(let i=0;i<(table?2:8);i++){
    const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter()
    filter.type='bandpass';filter.frequency.value=base*(table?9:4)
-   src.buffer=noise;src.connect(filter).connect(audioCtx.destination)
+   src.buffer=noise;src.connect(filter).connect(audioBus(audioCtx))
    src.start(audioCtx.currentTime+i*.05+i*i*.006)
   }
  }else{
@@ -172,6 +187,6 @@ function flyby(size){
   gain.gain.setValueAtTime(.0001,t)
   gain.gain.exponentialRampToValueAtTime(size*.041,t+.18)
   gain.gain.exponentialRampToValueAtTime(.0001,t+1.4)
-  wave.connect(gain).connect(ctx.destination);wave.start(t);wave.stop(t+1.45)
+  wave.connect(gain).connect(audioBus(ctx));wave.start(t);wave.stop(t+1.45)
  }
 }

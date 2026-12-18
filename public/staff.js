@@ -79,6 +79,7 @@ function openAccount(staff){
  const role=staff?select('Access','role',[['operator','Admin · Manage own players'],['game_change','Game manager · Games and cricket']]):hidden('role','player')
  const initial=owner&&!staff?1000:0
  showAction(form(staff?'Create admin':'Create player','/account',role+input('Username','username')+
+ (staff?'':check('Let the player set their password with an invitation','invite',false))+
  '<label>Password<input autocomplete="new-password" required type="password" name="password" minlength="10" placeholder="At least 10 characters"></label>'+
  chip('Generate password','generate','1')+
  `<label>Starting points<input required name="initial" type="number" inputmode="numeric" min="0" max="${owner?1000000:Math.min(1000000,dashboard.user.pts)}" value="${initial}"><small>${owner?'Up to 1,000,000 free practice PTS.':'From your balance of '+fmt(dashboard.user.pts)+' PTS.'}</small></label>`,'Create account'))

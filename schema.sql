@@ -80,10 +80,11 @@ ALTER TABLE balls ADD COLUMN IF NOT EXISTS caught boolean NOT NULL DEFAULT false
 ALTER TABLE challenges ADD COLUMN IF NOT EXISTS batter text NOT NULL DEFAULT '';
 DO $markets$
 BEGIN
- IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='challenges'::regclass AND conname='arena_market_kind_v2') THEN
+ IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='challenges'::regclass AND conname='arena_market_kind_v3') THEN
+  ALTER TABLE challenges DROP CONSTRAINT IF EXISTS arena_market_kind_v2;
   ALTER TABLE challenges DROP CONSTRAINT IF EXISTS arena_market_kind;
   ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_kind_check;
-  ALTER TABLE challenges ADD CONSTRAINT arena_market_kind_v2 CHECK(kind IN ('match_runs','match_bounds','winner','toss','tie','over','total','odd','boundaries','ball','fall','runs','fours','caught','pair'));
+  ALTER TABLE challenges ADD CONSTRAINT arena_market_kind_v3 CHECK(kind IN ('match_runs','match_bounds','winner','toss','tie','over','total','odd','boundaries','ball','fall','runs','fours','caught','pair','exact','ov_fours','ov_sixes','ov_wickets','ov_dots'));
   ALTER TABLE challenges DROP CONSTRAINT IF EXISTS challenges_match_kind_innings_over_no_ball_no_target_key;
  END IF;
 END $markets$;
@@ -139,3 +140,23 @@ CREATE TABLE IF NOT EXISTS match_favorites(
  PRIMARY KEY(player,match)
 );
 INSERT INTO arena_migrations(version) VALUES('arena-v5') ON CONFLICT DO NOTHING;
+
+-- Single-use staff invitations and privately held recovery keys.
+CREATE TABLE IF NOT EXISTS player_keys(
+ player uuid REFERENCES players ON DELETE CASCADE,
+ purpose text CHECK(purpose IN ('invite','recovery')),
+ digest text NOT NULL UNIQUE, expires timestamptz NOT NULL,
+ PRIMARY KEY(player,purpose)
+);
+CREATE TABLE IF NOT EXISTS backup_checks(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(),
+ bytes bigint NOT NULL CHECK(bytes>0), checksum text NOT NULL, verified boolean NOT NULL
+);
+CREATE INDEX IF NOT EXISTS history_by_account ON login_history(player,at DESC);
+CREATE INDEX IF NOT EXISTS ledger_by_account ON ledger(player,at DESC);
+CREATE INDEX IF NOT EXISTS activity_by_player ON rounds(player,at DESC);
+CREATE INDEX IF NOT EXISTS results_by_game ON rounds(game,at DESC) WHERE done;
+CREATE INDEX IF NOT EXISTS deliveries_by_match ON balls(match,id);
+CREATE INDEX IF NOT EXISTS sessions_by_player ON sessions(player,expires);
+
+INSERT INTO arena_migrations(version) VALUES('arena-invitations-and-overs') ON CONFLICT DO NOTHING;

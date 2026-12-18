@@ -44,11 +44,11 @@ function cricket(){
  const leagues=[...new Set(['All',...fixtures.flatMap(m=>[m.competition,m.format]).filter(Boolean)])]
  if(!leagues.includes(sportType))sportType='All'
  return `<section class="compact-cricket"><div class="cricket-tools"><h1>Cricket</h1><span>Simulated & staff practice</span>${button('Refresh','data-refresh')}</div>
- <div class="match-index"><div class="tour-rail"><strong>Competitions</strong>${bar(leagues,'league',sportType)}</div>
+ ${lobby.scoreFeed?'<a class="feed-link" href="#scores">Provider scores · View scorecards ›</a>':''}<div class="match-index"><div class="tour-rail"><strong>Competitions</strong>${bar(leagues,'league',sportType)}</div>
  <div class="score-list"><div class="find-team"><input type="search" placeholder="Search teams, venue or league" aria-label="Search matches" value="${esc(sportText)}" id="find-match"></div>
  ${bar(['All','Live','Upcoming','Results','Saved','Interrupted'],'status',sportFilter)}
  <div class="match-rail" id="fixtures">${sportRows()}</div>
- <h2>Cricket practice</h2>${cards(lobby.games.filter(g=>g.category==='Cricket'))}</div></div></section>`
+ <div class="library cricket-preview"><h2>Cricket practice</h2>${cards(lobby.games.filter(g=>g.category==='Cricket'))}</div></div></div></section>`
 }
 function numbers(m,i){
  const balls=m.balls.filter(b=>b.innings===i),bat=new Map(),bowl=new Map()
@@ -323,3 +323,65 @@ function playBall(canvas,m){
  }
  canvas.frame=requestAnimationFrame(draw)
 }
+
+// Provider views never show a practice entry or use simulated fixture data.
+let scoreSearch='',scoreCompetition='',scoreSnapshot,scoreTimer,scoreEpoch=0
+function providerFrame(id){
+ const match=id.split('/')[1]
+ return `<section class="panel score-provider"><a class="breadcrumb" href="${match?'#scores':'#cricket'}">‹ ${match?'All scores':'Practice cricket'}</a>
+ <div class="score-row"><h1>Match centre</h1>${button('Refresh','data-update-scores')}</div><p role="status" id="feed-status">Checking score provider…</p>
+ ${match?'':'<div class="score-row"><input type="search" id="score-search" aria-label="Team or venue" placeholder="Search teams or venue"><select aria-label="Competition" id="score-competition"></select></div>'}
+ <div id="score-board"></div></section>`
+}
+function drawProvider(){
+ const board=document.querySelector('#score-board')
+ if(!board||!scoreSnapshot)return
+ const data=scoreSnapshot
+ document.getElementById('feed-status').textContent=data.offline?'Provider disconnected. Live scores unavailable.':`${data.source} · Checked ${date(data.received)} · Read only`
+ const match=route().split('/')[1]
+ const select=document.querySelector('#score-competition')
+ if(select){
+  select.innerHTML='<option value="">All competitions</option>'+[...new Set(data.matches.map(m=>m.competition))].map(c=>`<option>${esc(c)}</option>`).join('')
+  select.value=scoreCompetition
+  if(!select.value)scoreCompetition=''
+ }
+ const list=data.matches.filter(m=>match?m.id===match:(!scoreCompetition||m.competition===scoreCompetition)&&[m.venue,...m.teams.map(t=>t.name)].join(' ').toLowerCase().includes(scoreSearch.trim().toLowerCase()))
+ board.innerHTML=list.map(m=>{
+  const title=`<div class="score-row"><b>${esc(m.competition)}</b><span>${esc(m.status.toUpperCase())}</span></div>`
+  const sides=m.teams.map(t=>`<div class="score-row"><strong>${esc(t.name)}</strong><strong>${esc(t.score)}</strong></div>`).join('')
+  const line=`${title}${sides}<small>${esc(m.venue)} · Start ${date(m.starts)}</small><p>${esc(m.summary)}</p><small>Source update ${date(m.updated)}</small>`
+  if(!match)return `<a class="score-item" href="#scores/${esc(m.id)}">${line}</a>`
+  return `<section class="score-item">${line}</section>`+[['Scorecard',m.scorecard],['Ball by ball',m.commentary]].map(([title,rows])=>`<h2>${title}</h2>${rows.map(v=>`<div class="provider-line">${esc(v)}</div>`).join('')||'<p>No data supplied.</p>'}`).join('')
+ }).join('')||'<p>No scores available for this view.</p>'
+}
+async function syncProvider(){
+ const epoch=++scoreEpoch
+ clearTimeout(scoreTimer)
+ if(!document.querySelector('#score-board'))return
+ let data
+ try{data=await requestAPI('/scores')}catch{data={offline:true,matches:[]}}
+ if(epoch!==scoreEpoch||!document.querySelector('#score-board'))return
+ scoreSnapshot=data
+ drawProvider()
+ scoreTimer=setTimeout(syncProvider,15000)
+}
+function mountProvider(){
+ const query=document.querySelector('#score-search')
+ if(query){
+  query.value=scoreSearch
+  query.oninput=()=>{scoreSearch=query.value;drawProvider()}
+  document.querySelector('#score-competition').onchange=e=>{scoreCompetition=e.target.value;drawProvider()}
+ }
+ document.querySelector('[data-update-scores]').onclick=syncProvider
+ syncProvider()
+}
+window.addEventListener('pageshow',()=>{if(document.querySelector('#score-board'))syncProvider()})
+document.addEventListener('visibilitychange',()=>{
+ if(!document.querySelector('#score-board'))return
+ scoreEpoch++
+ clearTimeout(scoreTimer)
+ document.getElementById('score-board').replaceChildren()
+ scoreSnapshot=null
+ document.getElementById('feed-status').textContent='Refreshing scores…'
+ if(!document.hidden)syncProvider()
+})

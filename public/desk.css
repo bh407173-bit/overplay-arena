@@ -271,3 +271,8 @@ img,video{max-width:100%;border-radius:8px}
  .brand small{display:none}
  .pagination button{font-size:11px;padding:6px}
 }
+.service-health{display:flex;align-items:center;gap:10px 18px;flex-wrap:wrap;color:#4b6074;font-size:12px}
+.service-health b{color:var(--green)}
+.service-health b:before{content:"";display:inline-block;border-radius:50%;width:7px;height:7px;background:#11ac76;margin-right:6px}
+#manage input[readonly]{font:13px/1.6 monospace;letter-spacing:.02em;color:#163462;background:#eef5ff}
+#manage label:has([name=invite]){color:#115343;padding:8px;background:#e7f9ee;border-radius:7px}
