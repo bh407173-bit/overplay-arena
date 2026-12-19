@@ -73,8 +73,8 @@ body:has(.cricket-layout) :is(.exchange-nav,.breadcrumb,header .hamb){display:no
 body:has(.cricket-layout) .cricket-back{display:flex;align-items:center;color:#fff;min-height:38px}
 .arena-exchange:has(.compact-cricket) .exchange-nav{background:#282d30}
 .arena-exchange:has(.compact-cricket) .exchange-nav a[aria-current]{color:#ffdb3d;border-color:#ffdb3d}
-.arena-exchange:has(.compact-cricket) .cricket-tools h1{color:#102e29}
-.arena-exchange:has(.compact-cricket) .cricket-tools span{color:#066c52}
+#main .compact-cricket .cricket-tools h1{color:#102e29}
+#main .compact-cricket .cricket-tools span{color:#066c52}
 #main .compact-cricket .cricket-tools button{background:white;border-color:#b1cfc7;color:#134c3e}
 #main .compact-cricket .tour-rail{background:#fff;border:1px solid #d9e3e0;color:#243b37;border-radius:7px}
 #main .compact-cricket .tour-rail>strong{color:#153b31}
@@ -86,8 +86,8 @@ body:has(.cricket-layout) .cricket-back{display:flex;align-items:center;color:#f
 #main .compact-cricket .ticker-block h2{background:var(--teal);color:#fff;border:0;border-left:3px solid var(--sun)}
 #main .compact-cricket .ticker-block h2 small{color:white}
 #main .compact-cricket .ticker-grid.headings{background:#e3e6e5;color:#344441}
-#main .compact-cricket .fixture-star{color:#7d681c}
-#main .compact-cricket .fixture-star[aria-pressed=true]{color:#ab6501}
+#main .compact-cricket .trow>button.fixture-star{color:#886400}
+#main .compact-cricket .trow>button.fixture-star[aria-pressed=true]{color:#ab6501}
 #main .cricket-preview h2{color:#13261f}
 #main .compact-cricket .panel{background:white;color:#35433c}
 .arena-exchange #main .cricket-layout{color:#102e29;--half:19.5%;--rule:#e0e3e3;align-items:start}
@@ -102,6 +102,7 @@ body:has(.cricket-layout) .cricket-back{display:flex;align-items:center;color:#f
 .fixture-strip b,.fixture-strip small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:13px}
 .fixture-strip small{font-size:11px;color:#d6dedc;margin-top:2px}
 .fixture-strip .fixture-star{position:static;width:32px;flex:none;color:#ffda36;font-size:21px;justify-content:center}
+#main .cricket-layout .broadcast{color:#f8fbff}
 #main .cricket-layout .match-top{background:#173f38;padding:10px;color:white}
 #main .cricket-layout .match-top small{color:#c4e1db}
 #main .cricket-layout .match-top strong{color:white}
