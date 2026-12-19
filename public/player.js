@@ -391,22 +391,32 @@ function marketFeed(m){
  const opened=m.challenges.filter(q=>q.status==='open').length
  const types=['All',...['Match winner','Toss','Sessions','Over events','Match totals','Match tie','Ball by ball','W/P Market','Odd/Even','Extra Market'].filter(t=>m.challenges.some(q=>groups[q.kind]===t)),'Commentary']
  if(!types.includes(feedTab)&&!['Open','My picks'].includes(feedTab))feedTab='All'
- const tabs=['All','Open',...types.slice(1,-1)].map(x=>button(x==='Open'?'Open ('+opened+')':x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
+ const tabs=['All','Open',...types.slice(1,-1)].map(x=>button(x==='Open'?'Open ('+opened+')':x==='Sessions'?'Fancy · Runs':x,`data-feed="${x}" aria-pressed="${feedTab===x}"`)).join('')
  const comments=m.balls.slice().reverse().map(b=>`<article class="comment"><b>${b.over-1}.${b.ball}</b>${ballMark(b)}<div>${b.batter?esc(b.batter)+' · ':''}${esc(b.commentary)}<small>Innings ${b.innings} · ${b.score}/${b.wickets}${b.extra!=='legal'?' · '+b.extra:''}</small></div></article>`).join('')
- const shelves=types.slice(1,-1).filter(x=>['All','Open','My picks'].includes(feedTab)||feedTab===x).map(group=>{
+ const teamTabs=['Match winner','Toss']
+ const shelves=team=>types.slice(1,-1).filter(x=>teamTabs.includes(x)===team).filter(x=>['All','Open','My picks'].includes(feedTab)||feedTab===x).map(group=>{
   const rows=m.challenges.filter(q=>groups[q.kind]===group&&(feedTab!=='Open'||q.status==='open')&&(feedTab!=='My picks'||q.mine)).sort((a,b)=>Number(!!a.result)-Number(!!b.result)||a.innings-b.innings||a.over_no-b.over_no||a.ball_no-b.ball_no||a.target-b.target)
   if(!rows.length)return ''
   if(feedTab==='My picks')return `<section class="market"><h2>${group}</h2>${rows.map(q=>pickRecord(m,q)).join('')}</section>`
-  return `<section class="market"><h2>${group}<small>${rows[0].teams?(rows[0].mine?'Entry · '+pickPoints(rows[0].mine.stake):'Return per 100 PTS'):'No / Yes'}</small></h2>${rows.filter(q=>!q.result||q.mine).map(q=>pickRow(m,q)).join('')}${rows.some(q=>q.result&&!q.mine)?'<details class="settled-list"><summary>Previous results</summary>'+rows.filter(q=>q.result&&!q.mine).reverse().map(q=>pickRow(m,q)).join('')+'</details>':''}</section>`
+  const title=group==='Sessions'?'Over runs':group
+  return `<section class="market ${rows[0].teams?'team-market':'run-market'}"><h2><span>${title}</span>${rows[0].teams?'<b>Rate</b><b>Return</b>':'<b>No</b><b>Yes</b>'}</h2>${rows.filter(q=>!q.result||q.mine).map(q=>pickRow(m,q)).join('')}${rows.some(q=>q.result&&!q.mine)?'<details class="settled-list"><summary>Previous results</summary>'+rows.filter(q=>q.result&&!q.mine).reverse().map(q=>pickRow(m,q)).join('')+'</details>':''}</section>`
  }).join('')
+ const teams=shelves(true),other=shelves(false)
+ const shelfTabs=['Commentary','My picks'].includes(feedTab)?'':'<nav class="market-tabs" aria-label="Cricket markets">'+tabs+'</nav>'
  const empty=feedTab==='My picks'?'Your confirmed picks for this match will appear here.':'No open predictions right now.'
- return `<div id="market-feed">${pickNavigation(m)}${['Commentary','My picks'].includes(feedTab)?'':'<nav class="market-tabs" aria-label="Cricket markets">'+tabs+'</nav>'}
- ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:shelves||'<p class="empty-picks">'+empty+'</p>'}</div>`
+ return `<div id="market-feed">${pickNavigation(m)}
+ ${feedTab==='Commentary'?`<section class="market"><h2>Ball by ball</h2>${comments||'<p class="board-empty">No deliveries yet.</p>'}</section>`:teams+shelfTabs+other+(!teams&&!other?'<p class="empty-picks">'+empty+'</p>':'')}</div>`
 }
+let scoreExpanded=innerWidth>=900
 function matchCard(m){
- return `<div class="cricket-layout"><div>${liveCard(m)}
- <details class="pick-help"><summary>Practice rules · 100–10,000 PTS</summary>
- <p>Choose a team or Yes / No. The displayed multiplier includes your entry. Fractional PTS round down. Your accepted rate stays fixed. Switching before close is free.</p>
+ const s=m.scores[m.innings-1]
+ const state=m.interrupted?'Paused':m.status==='live'?'In-Play':m.winner?'Final':'Upcoming'
+ const score=m.balls.length?esc(m[s.team])+' '+s.runs+'/'+s.wickets+' ('+s.overs+')':esc(m.home)+' v '+esc(m.away)
+ return `<div class="cricket-layout"><div>
+ <div class="fixture-strip"><a href="#cricket">${state}</a><button type="button" data-show-score aria-label="Toggle scoreboard" aria-expanded="${scoreExpanded}"><span><b>${score}</b><small>${m.simulation?'Simulated':'Practice'} · ${esc(m.format)} · ${m.overs} overs</small></span>${uiIcon('M5 9l7 7 7-7')}</button>${favoriteMatch(m)}</div>
+ ${liveCard(m)}
+ <details class="pick-help"><summary>Practice rules</summary>
+ <p>100–10,000 PTS per pick. Choose a team or Yes / No. The displayed multiplier includes your entry. Fractional PTS round down. Your accepted rate stays fixed. Switching before close is free.</p>
  <p>8+ includes 8. Single overs count only that over. Sessions start at ball one of the innings. Both include extras and close on the first delivery of their interval or an earlier cutoff.</p>
  <p>Ball picks include any extras before that legal ball. Wides and no-balls add a penalty run. Boundary picks count fours and sixes off the bat. Wicket picks close at the previous wicket or target, whichever comes first. Wicket 1 closes when play begins.</p>
  <p>Batter runs and boundaries count deliveries credited to that striker, excluding wides. An absent batter is refunded. Partnerships are numbered from one. Catches count across the innings.</p>
@@ -459,7 +469,7 @@ async function render(){
   const match=fixtures.find(m=>m.id===id.slice(6))
   if(version!==page)return
   checkPick(match)
-  markup=`<a class="breadcrumb" href="#cricket">‹ Cricket</a>${match?matchCard(match):'<p class="panel">Match unavailable.</p>'}`
+  markup=match?matchCard(match):'<a href="#cricket">‹ Cricket</a><p class="panel">Match unavailable.</p>'
  }
  else if(id==='privacy')markup='<article class="panel privacy"><h1>Privacy & practice rules</h1><h2>Practice points</h2><p>PTS are for entertainment only. No payments, transfers, prizes or cash redemption. Confirming a pick spends the displayed points. Returns include the original entry. Open the rules in each game to see how it works.</p><h2>Simulations</h2><p>Dealer footage, sports practice, and preview rounds are simulated. Extreme 100 randomly selects five of 100 computer seats. Scripted Ten demonstrates two successes in ten rounds. Neither sets your odds in other games.</p><h2>Your account</h2><p>The service stores your username, password hash, sign-in times, play history, favourites and point ledger. Authorized staff can review account activity. An essential cookie keeps you signed in. Device preferences are saved in the current browser session.</p><p>Refreshing a guest tab removes access to its temporary progress. Server-side practice sessions expire after 30 minutes. Aggregate draw records may remain. Never share your password or recovery code.</p><a href="#profile">Account settings</a></article>'
  else if(['history','points','profile'].includes(id))markup=userSection(id)
@@ -522,6 +532,7 @@ main.addEventListener('click',e=>{
 })
 window.onhashchange=()=>{
  const next=route()
+ scoreExpanded=innerWidth>=900
  inningsFilter=0;infoTab='Scorecard';feedTab='All';dialog.close();dismissPick()
  current=null
  resetLibrary(next)
@@ -627,12 +638,19 @@ main.onclick=e=>safely(async()=>{
  if('logout' in d){await api('/logout',{});socket.disconnect().connect();await identity();profile=null;location.hash='home';await render()}
  if(d.predict)choose(d.predict,d.side)
  if(d.refresh!==undefined)await render()
+ if('showScore' in d){
+  scoreExpanded=!scoreExpanded
+  e.target.closest('[data-show-score]').setAttribute('aria-expanded',scoreExpanded)
+ }
  if(d.feed){
   if(draft?.sending)return
   dismissPick()
   feedTab=d.feed
   document.querySelector('#market-feed').outerHTML=marketFeed(fixtures.find(m=>'match/'+m.id===route()))
-  document.querySelector('.market-tabs [aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'})
+  const nav=main.querySelector('.market-tabs')
+  const tab=nav?.querySelector('[aria-pressed=true]')
+  if(tab)nav.scrollLeft=tab.offsetLeft-nav.offsetLeft-24
+  if(nav&&d.feed!=='All'&&nav.getBoundingClientRect().bottom>innerHeight-65)nav.scrollIntoView({block:'start'})
  }
 })
 main.onsubmit=e=>safely(async()=>{

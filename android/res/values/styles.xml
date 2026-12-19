@@ -1,0 +1,10 @@
+<resources>
+  <color name="green">#086653</color>
+  <style name="Arena" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:colorAccent">#FFDA38</item>
+    <item name="android:windowBackground">@color/green</item>
+    <item name="android:statusBarColor">@color/green</item>
+    <item name="android:navigationBarColor">#0D2826</item>
+    <item name="android:windowLightStatusBar">false</item>
+  </style>
+</resources>

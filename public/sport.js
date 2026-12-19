@@ -98,15 +98,15 @@ function liveCard(m){
  const scheduled=new Date(m.starts).toLocaleString('en-GB',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'})
  return `<div class="match-top"><strong>${esc(m.home)} v ${esc(m.away)}</strong><small>${esc(m.competition||'Practice')} · ${esc(scheduled)}</small></div>
  <div class="broadcast">
- <div class="on-air">${m.interrupted?'Interrupted':fixtureTabs[m.status]} · ${m.simulation?'Simulated':'Staff practice'} <span>${esc(m.format)} · Inn ${m.innings}</span>${favoriteMatch(m)}</div>
+ <div class="on-air">${m.interrupted?'Interrupted':fixtureTabs[m.status]} · ${m.simulation?'Simulated':'Staff practice'} <span>${esc(m.format)} · Inn ${m.innings}</span></div>
  <div class="boards">${side(a)}<div class="rates">CRR ${crr}<br>RRR ${rrr}<br>${a.ended?'Target '+(a.runs+1):m.overs+' overs'}</div>${side(b)}</div>
  <div class="result-line">${matchSummary(m)}</div>
  <div class="playing"><span>Partnership ${stats.pair}</span><span>Last wicket · ${stats.wicket?esc(stats.wicket.batter)+' '+stats.wicket.score+'/'+stats.wicket.wickets:'—'}</span></div>
  <div class="strip"><small>Over ${last?.over||1}</small>${over.map(ballMark).join('')||'Awaiting play'}<b>${overRuns} ${overRuns===1?'run':'runs'}</b></div>
  ${last?.commentary?'<div class="delivery-note"><b>'+ (last.over-1)+'.'+last.ball+'</b>'+esc(last.commentary)+'</div>':''}
  </div>
- <details class="watch-play"><summary>Match tracker · Simulated replay</summary>${trackerPanel(m)}${statsTable(stats,true)}</details>
- <details class="score-details"><summary>Scorecard, timeline & playing XI</summary>
+ <details class="watch-play"><summary>Match tracker</summary>${trackerPanel(m)}${statsTable(stats,true)}</details>
+ <details class="score-details"><summary>Scorecard & XI</summary>
  <nav class="quick-sports">${['Scorecard','Timeline','Playing XI','Info'].map(t=>button(t,`data-book="${t}" aria-pressed="${infoTab===t}"`)).join('')}</nav>
  <div id="match-book">${matchBook(m)}</div></details>`
 }

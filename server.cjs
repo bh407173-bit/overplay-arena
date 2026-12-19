@@ -88,8 +88,8 @@ function playerBundles(app){
    else res.send(raw)
   })
  }
- bundle('css','style exchange pack cricket premium arena pro v5 play picks')
- bundle('js','arena pack studio effects quality ground sport play picks member player')
+ bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile')
+ bundle('js','arena pack studio effects quality ground sport play picks member mobile player')
 }
 function appFor(surface,port){
  const app=express()
@@ -322,6 +322,12 @@ function appFor(surface,port){
    return reply(row)
   })
   playerBundles(app)
+  app.get('/download/OverPlay-Arena.apk',(req,res)=>{
+   res.set({'Cache-Control':'private, no-cache','Content-Type':'application/vnd.android.package-archive','Cross-Origin-Resource-Policy':'same-origin'})
+   res.download(require('node:path').join(__dirname,'downloads','OverPlay-Arena.apk'),'OverPlay-Arena.apk',err=>{
+    if(err&&!res.headersSent)res.status(503).type('text').send('The app download is unavailable. Please try again later.')
+   })
+  })
   if(scores)app.get('/api/scores',async(req,res)=>res.json(await scores()))
   route('get','/lobby',async(c)=>{
    const list=(await c.query('SELECT * FROM catalog WHERE '+active+' ORDER BY position,id')).rows

@@ -125,7 +125,7 @@ function desk(){
  <details class="panel schedule" ${!m?'open':''}><summary>${icon('plus')} New match</summary>${schedule()}</details>
  ${!m?'':`${headerPanel(m)}
  <div class="chips desk-tabs">${chip('Challenges','desk','questions',deskTab==='questions')}${chip('Over tracker','desk','tracker',deskTab==='tracker')}${chip('Toss & scoring','desk','scoring',deskTab==='scoring')}${deskTab==='questions'?chip('Manage list','jump','markets'):''}</div>
- ${m.winner||deskTab!=='questions'?'':`<div class="over-tools">${chip('Match winner','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}${chip('Multiple overs','quick','batch')}</div>`}
+ ${m.winner||deskTab!=='questions'?'':`<div class="over-tools">${chip('Over runs','quick','over')}${chip('By over','quick','total')}${chip('Match winner','quick','winner')}${chip('Toss','quick','toss')}${chip('Tie','quick','tie')}${chip('Match runs','quick','match_runs')}${chip('Match boundaries','quick','match_bounds')}${chip('Multiple overs','quick','batch')}</div>`}
  <div class="desk-columns ${deskTab==='tracker'||m.winner&&deskTab==='questions'?'final-desk':''}">${deskTab==='questions'?(m.winner?'':'<div>'+maker(m)+batch(m)+'</div>')+published(m):deskTab==='tracker'?overReport(m):scoring(m)}</div>`}`
 }
 app.oninput=e=>{
@@ -171,6 +171,8 @@ app.onclick=async e=>{
  const d=btn.dataset
  try{
   if(d.jump)return app.querySelector('.markets')?.scrollIntoView({block:'start',behavior:'smooth'})
+  if(d.tune)return tuneNumber(btn)
+  if(d.nextFree)return btn.form.querySelector('[data-period="'+d.nextFree+'"]:enabled')?.click()
   if(d.period){
    btn.form.elements.over.value=d.period
    btn.form.dataset.dirty='true'
@@ -318,7 +320,7 @@ app.onclick=async e=>{
    f.scrollIntoView({block:'start'})
    f.elements.target.focus({preventScroll:true})
   }
-  if(d.kind)changeType(d.kind)
+  if(d.kind&&d.kind!==kind)changeType(d.kind)
   if(d.interrupt){
    const m=matches.find(x=>x.id===d.interrupt)
    await api('/match/interrupt',{match:m.id,revision:m.revision,pause:!m.interrupted})

@@ -10,11 +10,11 @@ function pickThreshold(q,side){
  return q.target?(side==='yes'?'≥ '+q.target:'≤ '+(q.target-1)):''
 }
 function pickNavigation(m){
- const count=m.challenges.filter(q=>q.mine).length
+ const count=m.challenges.filter(q=>q.mine&&!q.result).length
  const mine=feedTab==='My picks',comments=feedTab==='Commentary'
  return `<nav class="market-switch" aria-label="Match views">
-  <button data-feed="All" aria-pressed="${!mine&&!comments}">${pickMark}Predictions</button>
-  <button data-feed="My picks" aria-pressed="${mine}">My picks <b>${count}</b></button>
+  <button data-feed="All" aria-pressed="${!mine&&!comments}">${pickMark}Market</button>
+  <button data-feed="My picks" aria-pressed="${mine}">My picks <b aria-label="${count} pending">(${count})</b></button>
   <button data-feed="Commentary" aria-pressed="${comments}">Commentary</button></nav>`
 }
 function pickLine(m,q){

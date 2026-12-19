@@ -77,6 +77,20 @@ document.addEventListener('click',e=>{
     <div>${result.stake} PTS in · ${result.reward} PTS out · <strong>${net>0?'+':''}${net} net</strong></div>
     <ol>${moves}</ol><a class="pill" download="round-${esc(id)}.json" href="${file}">Save round JSON</a>
     <p>SHA-256</p><code>${esc(checksum)}</code><small>Checks the saved file for changes. It cannot prove randomness.</small></section>`
+   if(installedApp){
+    const link=gameInfo.querySelector('a[download]')
+    const copy=document.createElement('button')
+    copy.type='button';copy.textContent='Copy round JSON'
+    copy.onclick=async()=>{
+     try{await navigator.clipboard.writeText(record);copy.textContent='Copied'}
+     catch{
+      const field=document.createElement('textarea')
+      field.readOnly=true;field.value=record;field.setAttribute('aria-label','Round JSON')
+      copy.replaceWith(field);field.focus();field.select()
+     }
+    }
+    link.replaceWith(copy)
+   }
    gameInfo.addEventListener('close',()=>URL.revokeObjectURL(file),{once:true})
    gameInfo.showModal()
   }finally{btn.disabled=false}
