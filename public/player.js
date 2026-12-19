@@ -151,6 +151,7 @@ function cards(list){
  return `<div class="grid">${list.map(g=>`<a href="#game/${esc(g.id)}" class="card" data-design="${esc(g.template)}"><div class="thumb">${cover(g)}<i class="enter">${uiIcon('M7 4v16l13-8Z')}</i></div><strong>${esc(g.name)}</strong><small>${collection(g)}</small></a>`).join('')}</div>`
 }
 const defaults=[
+ {title:'Cricket centre',subtitle:'Follow each ball and practise your picks.',game:'cricket',fixture:true},
  {title:'Flight Multiplier',subtitle:'Start a flight. Collect before departure.',game:'aviator-spribe'},
  {title:'Teen Patti',subtitle:'Four seats, three cards and a simulated dealer.',game:'teen-patti'},
  {title:'Super Over',subtitle:'Chase 20 runs in six deliveries.',game:'super-over'}
@@ -160,12 +161,13 @@ function hero(){
  const items=(lobby.settings.banners?.length?lobby.settings.banners:defaults).filter(b=>lobby.games.some(g=>g.id===b.game))
  if(!items.length)return ''
  const b=items[banner%items.length],game=lobby.games.find(x=>x.id===b.game)
+ const centre=defaults.includes(b)&&b.fixture
  const photo=b.art?null:({'aviator-spribe':'sky','teen-patti':'deal','super-over':'bat'})[game.template]
- const background=photo==='sky'?'<img class="splash-art" fetchpriority="high" src="/art/sky-1620.webp" srcset="/art/sky-810.webp 810w, /art/sky-1620.webp 1620w, /art/sky-2172.webp 2172w" sizes="(max-width:950px) 100vw, 70vw" width="2172" height="724" alt="">':photo?`<span class="atlas ${photo}"></span>`:`<div class="splash-alt">${cover(game,b.art)}</div>`
- const label=game.template==='teen-patti'?'Simulated table':collection(game)
+ const background=centre?'<img class="splash-art centre-shot" src="/art/arena-player.webp" alt="" width="1254" height="416" fetchpriority="high">':photo==='sky'?'<img class="splash-art" fetchpriority="high" src="/art/sky-1620.webp" srcset="/art/sky-810.webp 810w, /art/sky-1620.webp 1620w, /art/sky-2172.webp 2172w" sizes="(max-width:950px) 100vw, 70vw" width="2172" height="724" alt="">':photo?`<span class="atlas ${photo}"></span>`:`<div class="splash-alt">${cover(game,b.art)}</div>`
+ const label=centre?'Practice':game.template==='teen-patti'?'Simulated table':collection(game)
  return `<section class="showcase" aria-label="Featured games">${background}
  <div class="headline"><span>${uiIcon('M13 2 4 14h7l-1 8 10-13h-8z')} Featured <i></i> ${esc(label)}</span>
- <h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="play-link" href="#game/${esc(game.id)}">${uiIcon('M7 4v16l13-8Z')}Play now</a></div>
+ <h1>${esc(b.title)}</h1><p>${esc(b.subtitle)}</p><a class="play-link" href="${centre?'#cricket':'#game/'+esc(game.id)}">${uiIcon('M7 4v16l13-8Z')}${centre?'View matches':'Play now'}</a></div>
  ${items.length>1?`<div class="slider">${items.map((x,i)=>`<button aria-label="Show ${esc(x.title)}" type="button" data-banner="${i}" aria-pressed="${i===banner%items.length}"></button>`).join('')}<button type="button" data-rotate aria-label="${carouselPaused?'Resume banners':'Pause banners'}">${uiIcon(carouselPaused?'M7 4v16l13-8Z':'M8 5v14M16 5v14')}</button></div>`:''}</section>`
 }
 function updateBanner(){

@@ -33,24 +33,34 @@ function clubBadge(value){
 function clubLink(icon,name,url,sub=''){
  return `<a class="club-link" href="${url}"><i>${clubIcon(icon)}</i><span>${name}${sub?`<small>${sub}</small>`:''}</span>${clubIcon('arrow')}</a>`
 }
+function clubShelf(title,rows,href){
+ if(!rows.length)return ''
+ return `<section class="club-box saved-games"><h2>${esc(title)}<a href="${href}">View all ${clubIcon('arrow')}</a></h2><div>${rows.slice(0,4).map(g=>`<a href="#game/${esc(g.id)}"><span>${cover(g)}</span>${esc(g.name)}</a>`).join('')}</div></section>`
+}
+function featuredShelf(){
+ const picks=['super-over','teen-patti','ludo','k3'].map(id=>lobby.games.find(g=>g.id===id)).filter(Boolean)
+ return clubShelf('Quick play',picks,'#games')
+}
 function clubAccount(guest,balance,rounds){
  const name=guest?'Guest player':me.username
- const wins=guest?rounds.filter(x=>x.done&&x.won).length:profile.stats.wins
- const losses=guest?rounds.filter(x=>x.done&&x.won===false).length:profile.stats.losses
+ const wins=guest?0:profile.stats.wins
+ const losses=guest?0:profile.stats.losses
  const avatar=guest?`<div class="club-avatar">${clubIcon('user')}</div>`:
  `<button class="club-avatar" type="button" aria-label="Change avatar" aria-controls="avatar-list" aria-expanded="false" data-pick-avatar>${clubBadge(me.avatar)}<i>${clubIcon('edit')}</i></button>`
  const favourites=guest?[]:lobby.games.filter(g=>profile.favorites.includes(g.id))
- const card=`<section class="club-pass">
- <div class="club-id">${avatar}<div><b>${esc(name)}</b>${guest?'<small>Practice session</small>':`<button data-copy-id type="button" title="Copy full player ID" aria-label="Copy full player ID">Player ID · ${esc(me.id.slice(0,8))}${clubIcon('copy')}</button><input hidden readonly id="full-id" aria-label="Player ID" value="${esc(me.id)}">`}</div></div>
+ const card=`<section class="club-pass identity-pass">
+ <div class="club-id">${avatar}<div><b>${esc(name)}</b>${guest?'<small>Demo session</small>':`<button data-copy-id type="button" title="Copy full player ID" aria-label="Copy full player ID">ID ${esc(me.id.slice(0,8))}${clubIcon('copy')}</button><input hidden readonly id="full-id" aria-label="Player ID" value="${esc(me.id)}">`}</div></div>
  ${guest?'':`<div id="avatar-list" hidden>${clubAvatars.map(([id,label])=>`<button data-avatar="${id}" aria-label="${label}" aria-pressed="${id===me.avatar}">${clubBadge(id)}</button>`).join('')}</div>`}
- <a class="pass-balance" href="#points"><span>Available points<b>${ptsNumber(balance)} <small>PTS</small></b></span><i>View points ${clubIcon('arrow')}</i></a></section>`
- const shortcuts=`<section class="club-box club-menu">${clubLink('clock','Game history','#history','Rounds and cricket picks')}${clubLink('play',guest?'Explore games':'Recently played',guest?'#games':'#games/Recently%20Played')}${clubLink('star','Favourite games','#games/Favourite%20Games',guest?'Sign in to save games':`${favourites.length} saved`)}${clubLink('info','Privacy & practice rules','#privacy')}</section>`
- const access=`<section class="club-box enter-account"><div><i>${clubIcon('shield')}</i><h2>Player account</h2></div><p>Sign in to keep your points and history across devices.</p><button data-login class="club-primary">Use my player account</button><div class="club-secondary"><button data-access="register">Activate account</button><button data-access="recover">Forgot password?</button></div></section>`
- const progress=`<section class="club-box player-progress"><h2>Game performance</h2>
- <div><span><b>${ptsNumber(wins)}</b>Wins</span><span><b>${ptsNumber(losses)}</b>Losses</span><span><b>${wins+losses?Math.round(100*wins/(wins+losses))+'%':'—'}</b>Win rate</span></div>
- <p>${clubIcon('medal')}${wins>=10?'Ten wins earned':wins?'First win earned':rounds.some(x=>x.done)?'First round complete':'Complete a game to earn a badge'}</p></section>`
- const saved=favourites.length?`<section class="club-box saved-games"><h2>Favourites<a href="#games/Favourite%20Games">View all ${clubIcon('arrow')}</a></h2><div>${favourites.slice(0,4).map(g=>`<a href="#game/${esc(g.id)}"><span>${cover(g)}</span>${esc(g.name)}</a>`).join('')}</div></section>`:''
- return `<div class="club-columns"><div>${card}${guest?'<p class="club-note">Guest progress resets on refresh.</p>':progress}${saved}</div><div>${guest?access:''}${shortcuts}${guest?'':securityPanel()}${me?`<button class="club-exit" data-logout>${clubIcon('logout')}${guest?'Exit demo':'Log out'}</button>`:''}</div></div>`
+ <a class="pass-balance" href="#points"><span>Available points<b>${ptsNumber(balance)} <small>PTS</small></b></span><i aria-hidden="true">${clubIcon('arrow')}</i></a></section>`
+ const quick=[['clock','History','#history'],['pts','Points','#points'],['bat','Cricket','#cricket'],['play','Games','#games']]
+ const shortcuts=`<nav aria-label="Player shortcuts" class="account-jumps">${quick.map(([icon,label,link])=>`<a href="${link}"><i>${clubIcon(icon)}</i>${label}</a>`).join('')}</nav>`
+ const menu=`<section class="club-box club-menu">${guest?clubLink('bat','Cricket centre','#cricket','Matches and practice picks'):clubLink('clock','Recently played','#games/Recently%20Played')}${guest?'':clubLink('star','Favourite games','#games/Favourite%20Games',`${favourites.length} saved`)}${clubLink('info','Privacy & practice rules','#privacy')}</section>`
+ const access=`<section class="club-box enter-account"><div><i>${clubIcon('shield')}</i><h2>Keep your progress</h2></div><p>Sign in to save your points, game history and favourites. Guest activity resets on refresh.</p><button data-login class="club-primary">Use my player account ${clubIcon('arrow')}</button><div class="club-secondary"><button data-access="register">Activate account</button><button data-access="recover">Forgot password?</button></div></section>`
+ const progress=`<div class="player-progress" aria-label="Game performance"><div><span><b>${ptsNumber(wins)}</b>Wins</span><span><b>${ptsNumber(losses)}</b>Losses</span><span><b>${wins+losses?Math.round(100*wins/(wins+losses))+'%':'—'}</b>Win rate</span></div></div>`
+ const milestones=guest?'':`<a href="#history" class="club-milestone"><i>${clubIcon('medal')}</i><div><strong>${wins>=10?'Ten wins':wins?'First win':rounds.some(x=>x.done)?'First round':'First win'}</strong><small>${wins>=10?'Achievement unlocked':wins?`${10-wins} more ${wins===9?'win':'wins'} to reach ten`:rounds.some(x=>x.done)?'Achievement unlocked':'Win a game to earn this badge'}</small></div>${clubIcon('arrow')}</a>`
+ if(guest)return `<div class="club-columns guest-profile"><div class="club-feature">${card}${shortcuts}</div>${access}${featuredShelf()}${menu}${me?`<button class="club-exit" data-logout>${clubIcon('logout')}Exit demo</button>`:''}</div>`
+ const saved=clubShelf('Favourites',favourites,'#games/Favourite%20Games')
+ return `<div class="club-columns profile-columns"><div><div class="club-feature">${card}${progress}</div>${shortcuts}${milestones}${saved}</div><div>${securityPanel()}${menu}<button class="club-exit" data-logout>${clubIcon('logout')}Log out</button></div></div>`
 }
 let clubFilter
 function clubItems(id){
@@ -77,7 +87,7 @@ function movementChart(items){
  const points=amounts.map((n,i)=>[Math.round(i*300/(amounts.length-1)),Math.round(52-(n-low)*43/range)])
  const path='M'+points.map(p=>p.join(',')).join('L')
  const dots=points.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="${i===points.length-1?3.6:2.5}" fill="#05715b" stroke="white" stroke-width="1"><title>${ptsNumber(amounts[i])} PTS</title></circle>`).join('')
- return `<figure class="club-chart"><figcaption>Balance trend <small>Last ${visible.length} ${visible.length===1?'entry':'entries'}</small></figcaption>
+ return `<figure class="club-chart"><figcaption><small>Last ${visible.length} ${visible.length===1?'entry':'entries'}</small></figcaption>
  <svg viewBox="-4 0 308 60" role="img" aria-label="Balance from ${ptsNumber(amounts[0])} to ${ptsNumber(amounts.at(-1))} points">
  <defs><linearGradient id="trend-fill" x2="0" y2="1"><stop stop-color="#1ebd94" stop-opacity=".28"/><stop offset="1" stop-color="#1ebd94" stop-opacity=".02"/></linearGradient></defs>
  <path d="M0 10H300M0 31H300M0 52H300" stroke="#dfebe7" stroke-dasharray="3 3"/><path d="${path}L300 59H0Z" fill="url(#trend-fill)"/><path d="${path}" fill="none" stroke="#018062" stroke-width="2.4" stroke-linejoin="round"/>${dots}</svg>
@@ -87,15 +97,16 @@ function clubSummary(points,items,balance,guest){
  if(points){
   const total=positive=>items.reduce((sum,x)=>sum+((x.delta>0)===positive?Math.abs(x.delta):0),0)
   const refill=!guest&&balance<100?me.managed_pts?'<p class="club-note">Ask your admin for more practice PTS.</p>':button('Refill to 1,000 PTS','data-refill','club-primary'):''
-  return `<div class="points-summary"><section class="club-pass wallet-pass"><div><span>${guest?'Demo balance':'Available balance'}</span><strong>${ptsNumber(balance)} <small>PTS</small></strong><small>Practice only · No cash value</small></div><img alt="" src="/art/club-points.svg" width="146" height="112"></section>
-  ${refill}${items.length?`<section class="club-box club-trend"><div class="club-flows"><span>${clubIcon('credit')}Credits<b>+${ptsNumber(total(true))}</b></span><span>${clubIcon('debit')}Debits<b>−${ptsNumber(total(false))}</b></span></div>
-  <small>Across ${items.length} recent ${items.length===1?'entry':'entries'}</small>${movementChart(items)}</section>`:''}
-  <details class="club-box club-guide"><summary>${clubIcon('info')}How points work${clubIcon('arrow')}</summary><p>Each entry deducts the PTS shown before you play. A return includes your entry. Practice points cannot be bought, transferred or redeemed.${guest?' Refreshing resets your guest session.':''}</p></details></div>`
+  const flows=items.length?`<div class="club-flows"><span><i>${clubIcon('credit')}</i><span>Credits<b>+${ptsNumber(total(true))}</b></span></span><span><i>${clubIcon('debit')}</i><span>Debits<b>−${ptsNumber(total(false))}</b></span></span></div>`:''
+  const graph=items.length?`<details class="club-guide club-trend" ${innerWidth>=800?'open':''}><summary>${clubIcon('list')}Balance trend${clubIcon('arrow')}</summary><div><small>Totals cover ${items.length} recent ${items.length===1?'entry':'entries'}.</small>${movementChart(items)}</div></details>`:''
+  return `<div class="points-summary"><div class="club-feature"><section class="club-pass wallet-pass"><div><span>${guest?'Demo balance':'Available balance'}</span><strong>${ptsNumber(balance)} <small>PTS</small></strong><small>Practice only · No cash value</small></div></section>${flows}</div>
+  ${refill}<div class="club-box point-guides">${graph}<details class="club-guide"><summary>${clubIcon('info')}How points work${clubIcon('arrow')}</summary><p>Each entry deducts the PTS shown before you play. A return includes your entry. Practice points cannot be bought, transferred or redeemed.${guest?' Refreshing resets your guest session.':''}</p></details></div></div>`
  }
  const wins=items.filter(x=>x.status==='Won').length
  const pending=items.filter(x=>x.status==='Pending').length
- return `<div class="history-summary"><section class="club-pass history-pass"><div>${clubIcon('clock')}Recent activity</div>
- <div class="club-counts"><span><b>${items.length}</b>Entries</span><span><b>${wins}</b>Won</span><span><b>${pending}</b>Pending</span></div></section>
+ return `<div class="history-summary"><section class="club-pass history-pass">
+ <div>${clubIcon('trophy')}${items.length?'Recent activity':'Game history'}</div>
+ ${items.length?`<strong>${items.length} <small>${items.length===1?'entry':'entries'}</small></strong><div class="club-counts"><span>${wins} won</span><span>${pending} pending</span></div>`:`<strong>Start a streak</strong><small>Track rounds and cricket picks.</small>`}</section>
  ${guest?'<p class="club-note">Guest history resets on refresh.</p>':''}</div>`
 }
 function clubRow(x,points){
@@ -110,13 +121,11 @@ function clubRow(x,points){
  return `<div class="club-round${cricket?' pick-history':''}"><${href?'a href="'+href+'"':'div'} class="club-row"><i>${badge}</i>
  <div><strong>${esc(x.label)}</strong>${subtitle?`<small>${subtitle}</small>`:''}<small>${clubTime(x.at)}${more}</small>${cricket&&x.note?`<small>${esc(x.note)}</small>`:''}</div>
  <div><em class="out-${x.status}">${x.status}</em><b>${pending?ptsNumber(x.stake)+' PTS in':signedPTS(x.reward-x.stake)}</b></div></${href?'a':'div'}>
- <div class="club-meta"><span>Entry ${ptsNumber(x.stake)} PTS · ${pending?'Awaiting result':'Return '+ptsNumber(x.reward)+' PTS'}</span>${record}</div></div>`
+ <div class="club-meta"><span>Entry ${ptsNumber(x.stake)} · ${pending?'Awaiting result':'Return '+ptsNumber(x.reward)}</span>${record}</div></div>`
 }
 function clubEmpty(points){
- return `<div class="club-empty"><i>${clubIcon(points?'list':'play')}</i><h2>${points?'No transactions yet':'Ready for your first round?'}</h2>
- <p>${points?'Your entries and rewards will appear here.':'Play a game or make a cricket pick to see your results here.'}</p>
- <a class="club-primary" href="#games">${clubIcon('play')}Browse games</a>
- <a class="club-outline" href="#cricket">${clubIcon('bat')}Cricket</a></div>`
+ return `<div class="club-empty"><div><i>${clubIcon(points?'pts':'clock')}</i><span><strong>${points?'No transactions yet':'No rounds yet'}</strong><small>${points?'Entries and returns will appear here.':'Play a game or make your first pick.'}</small></span></div>
+ <div><a class="club-primary" href="#games">${clubIcon('play')}Browse games</a><a class="club-outline" href="#cricket">${clubIcon('bat')}Cricket</a></div></div>`
 }
 function clubResults(items,points){
  const {group,term,period,limit}=clubFilter
@@ -135,16 +144,17 @@ function clubResults(items,points){
  return (list||`<div class="club-empty"><p>No matching entries</p>${button('Clear filters','data-club-reset','club-outline')}</div>`)+(rows.length>limit?button(`Show more (${rows.length-limit})`,'data-club-more','club-more'):'')
 }
 function clubList(points,items,guest){
+ if(!items.length)return `<div class="guest-activity"><section class="club-box club-feed"><h2>${points?'Transactions':'Recent activity'}</h2>${clubEmpty(points)}</section>${featuredShelf()}${guest?`<button type="button" class="club-sign" data-access="login">${clubIcon('shield')}Sign in to view saved activity ${clubIcon('arrow')}</button>`:''}</div>`
  const modes=points?['All','Credits','Debits']:['All','Games','Cricket','Pending']
- return `<section class="club-box club-feed"><h2>${points?'Transactions':'Game history'}${items.length?`<small>${items.length} recent</small>`:''}</h2>
- ${items.length?`<div class="club-controls"><label>${clubIcon('search')}<input type="search" value="${esc(clubFilter.term)}" maxlength="70" placeholder="${points?'Search transactions':'Game or match'}" aria-label="Search activity" data-club-query></label>
- <select data-club-period aria-label="Activity period">${[['','All dates'],['today','Today'],['week','7 days']].map(([key,label])=>`<option value="${key}" ${clubFilter.period===(key)?'selected':''}>${label}</option>`).join('')}</select></div>
+ return `<section class="club-box club-feed"><h2>${points?'Transactions':'Game history'}<small>${items.length} recent</small></h2>
+ <div class="club-controls"><label>${clubIcon('search')}<input type="search" value="${esc(clubFilter.term)}" maxlength="70" placeholder="${points?'Search ledger':'Game or match'}" aria-label="Search activity" data-club-query></label>
+ <select data-club-period aria-label="Activity period">${[['','All dates'],['today','Today'],['week','7 days']].map(([key,label])=>`<option value="${key}" ${clubFilter.period===key?'selected':''}>${label}</option>`).join('')}</select></div>
  <div class="club-groups">${modes.map(k=>button(k,`data-club-group="${k}" aria-pressed="${clubFilter.group===k}"`)).join('')}</div>
- <div id="club-results">${clubResults(items,points)}</div>${!guest?`<p class="club-note">${points?'Latest 100 transactions':'Latest 100 rounds and 100 cricket picks'} · Local time</p>`:''}`:clubEmpty(points)}</section>`
+ <div id="club-results">${clubResults(items,points)}</div>${!guest?`<p class="club-note">${points?'Latest 100 transactions':'Latest 100 rounds and 100 cricket picks'} · Local time</p>`:''}</section>`
 }
 function userSection(id){
  const guest=!me||!!practice, balance=me?.pts??100
- const title={profile:'My profile',history:'History',points:'Practice points'}[id]
+ const title={profile:'My profile',history:'History',points:'My points'}[id]
  const filterKey=id+'/'+(me?.id||'guest')
  if(clubFilter?.key!==filterKey)clubFilter={key:filterKey,term:'',period:'',group:'All',limit:12}
  const items=clubItems(id),points=id==='points'

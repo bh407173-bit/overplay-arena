@@ -15,6 +15,8 @@ A free practice platform with 40 games, a cricket scoring desk and two separate 
 
 ## Player account views
 
+The account pages and cricket carousel use original sports illustrations in `public/art/arena-*.webp`. Manrope is bundled locally under the SIL Open Font License in `public/fonts/manrope-OFL.txt`. The Android download banner is available in the lobby. Account pages keep the download in the footer.
+
 - **Profile** shows the available PTS balance, avatar, player ID, game performance, favourites and account security. Tap the avatar to choose a badge or the player ID to copy it. The game win rate divides wins by wins plus losses. Cricket picks appear separately in History.
 - **Points** shows the latest 100 transactions and their resulting balances. Credits and debits total the displayed account window before filtering. The chart plots up to 20 recent balances. Guest activity lasts for the current demo session.
 - **History** combines the latest 100 rounds and 100 cricket picks. Search names or pick titles and filter by date, game, cricket or pending status. Times and calendar days use the browser's time zone. Net PTS equal the return minus the entry for a completed result. Pending entries have no final net result.
