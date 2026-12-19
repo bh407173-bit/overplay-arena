@@ -96,7 +96,7 @@ async function identity(){
  const u=await api('/me')
  me=u.id?u:null
  account.textContent=practice?'Demo':'Profile'
- document.querySelector('#balance span').textContent=me?me.pts.toLocaleString()+' PTS':'100 PTS demo'
+ document.querySelector('#balance span').textContent=me?ptsNumber(me.pts)+' PTS':'100 PTS demo'
 }
 function signIn(){
  if(route()!=='profile'){location.hash='profile';return}
@@ -342,23 +342,9 @@ function gamePage(){
  const [stage,choices]=special||renderBoard(game.template,state,active)
  return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-venue="${collection(game)}" data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><div class="board-tools"><div class="round-status"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}</div>${preferences(true)}</div><div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
-function userSection(id){
- if(id==='profile'&&(!me||practice))return `<section class="panel"><h1>Guest practice</h1><p>${practice?practice.user.pts:100} PTS · Refresh to reset your demo.</p><div class="actions"><a class="pill gold" href="#games">Browse games</a>${practice?button('Exit demo','data-logout'):''}</div></section><section class="panel"><h2>Player account</h2><p>Accounts are issued by your admin.</p><div class="actions">${button('Use my player account','data-login','gold')}${button('Activate account','data-access="register"')}</div></section>`
- if(!me)return `<section class="panel"><h1>${id==='history'?'Game history':'Practice points'}</h1><p>Start a game with 100 free practice PTS. Guest progress resets on refresh.</p><a href="#games" class="pill gold">Browse games</a></section>`
- if(id==='history')return `<h1>Game history</h1>${pickHistory()}<div class="panel">${profile.history.map(x=>`<div class="scoreline"><div><a href="#game/${esc(x.game)}">${esc(lobby.games.find(g=>g.id===x.game)?.name||x.game)}</a><br><small class="muted">${esc(date(x.at))}</small></div><span>${x.done?(outcome(x)):'In progress'}${x.done&&!practice?`<button type="button" class="proof-link" data-receipt="${esc(x.id)}">Round record</button>`:''}</span></div>`).join('')||'No rounds played yet.'}</div>`
- if(id==='points')return `<h1>Points</h1><p>Free practice only. No purchase, transfer or redemption.</p>${!practice&&me.pts<100?me.managed_pts?'<p>Ask your admin for more practice PTS.</p>':button('Refill to 1,000 PTS','data-refill','gold'):''}<div class="stats"><div class="panel"><strong>${me.pts} PTS</strong>Available balance</div></div><div class="panel"><h2>Transactions</h2>${profile.ledger.map(x=>`<div class="scoreline"><div>${esc(x.reason)}<br><small class="muted">${esc(date(x.at))}</small></div><div>${x.delta>0?'+':''}${x.delta} PTS<br><small>Balance ${x.balance}</small></div></div>`).join('')||'No point transactions yet.'}</div>`
- return `<div class="panel"><div class="profile-avatar">${esc(me.avatar)}</div><h1>${esc(me.username)}</h1><p class="muted">Player ID ${esc(me.id)}</p><div class="actions">${['⚡','👑','🎯','🦊','🐉','⭐'].map(i=>button(i,`data-avatar="${i}"`)).join('')}</div><div class="stats"><div class="panel"><strong>${me.pts}</strong>PTS</div><div class="panel"><strong>${profile.stats.wins}</strong>Wins</div><div class="panel"><strong>${profile.stats.losses}</strong>Losses</div></div><h2>Achievements</h2><p>${profile.stats.wins>=10?'🏆 Ten wins':profile.stats.wins?'🥇 First win':profile.history.length?'🎮 First round':'Play a round to start earning achievements.'}</p><h2>Favourite games</h2>${profile.favorites.length?cards(lobby.games.filter(g=>profile.favorites.includes(g.id))):'<p class="muted">No favourites yet.</p>'}<form data-password><h2>Change password</h2><label>Current password<input name="old" type="password" required></label><label>New password<input name="password" type="password" minlength="10" required></label><button class="gold">Change password</button></form><p>${button('Log out','data-logout')}</p></div>${securityPanel()}`
-}
 let feedTab='All'
 const groups={exact:'Sessions',ov_fours:'Over events',ov_sixes:'Over events',ov_wickets:'Over events',ov_dots:'Over events',match_runs:'Match totals',match_bounds:'Match totals',runs:'W/P Market',fours:'W/P Market',pair:'W/P Market',caught:'Extra Market',winner:'Match winner',tie:'Match tie',toss:'Toss',over:'Sessions',total:'Sessions',odd:'Odd/Even',boundaries:'Extra Market',ball:'Ball by ball',fall:'W/P Market'}
 const sideName=(m,side)=>({home:m.home,away:m.away,yes:'Yes',no:'No',refund:'Refund'})[side]
-function pickHistory(){
- if(!profile.cricket?.length)return ''
- return `<div class="panel pick-history"><h2>Cricket</h2>${profile.cricket.map(x=>`<a class="scoreline" href="#match/${x.match}">
- <div><strong>${esc(x.home)} v ${esc(x.away)}</strong><br>${esc(x.title)}<br><small>Your pick · ${esc(sideName(x,x.side))} · ${esc(date(x.at))}</small>
- ${x.note?`<small>${esc(x.note)}</small>`:''}</div>
- <b>${!x.result?'Pending':x.result==='refund'?'Refund':x.result===x.side?'Won':'Lost'}<br>${x.reward>x.stake?'+':''}${x.reward-x.stake} PTS</b></a>`).join('')}</div>`
-}
 function matchSummary(m){
  if(m.winner)return m.winner==='tie'?'Scores level · Match tied':esc(m[m.winner])+' won'
  const [a,b]=m.scores
@@ -456,7 +442,13 @@ async function render(){
  const user=me?.id
  const [personal]=await Promise.all([me&&(!profile||!sport||id==='home')?api('/profile'):null,sport?loadFixtures(version):null])
  if(page!==version||user!==me?.id)return
- if(personal)profile=personal
+ if(personal){
+  profile=personal
+  if(!practice&&personal.user.id===me.id){
+   me=personal.user
+   document.querySelector('#balance span').textContent=ptsNumber(me.pts)+' PTS'
+  }
+ }
  const allGames=id==='games'||id.startsWith('games/')
  let markup
  if(id.startsWith('game/')){
@@ -485,7 +477,24 @@ async function render(){
  if(fixtureUnavailable&&(id==='cricket'||id.startsWith('match/')))markup='<p class="notice">Feed disconnected · '+(fixtures.length?'Last known score. Entries paused.':'No recent scores.')+' '+button('Retry','data-refresh')+'</p>'+markup
  const savedPick=pickSnapshot()
  applyQuality()
+ const oldClub=main.querySelector('.club')
+ const sameSection=oldClub?.dataset.club===id&&oldClub.dataset.identity===(me?.id||'guest')
+ const query=sameSection&&document.activeElement.matches('[data-club-query]')?document.activeElement:null
+ const caret=query?[query.selectionStart,query.selectionEnd]:null
+ const security=sameSection&&id==='profile'&&main.querySelector('.access-panel:has(details[open])')
  main.innerHTML=markup
+ const nextClub=main.querySelector('.club')
+ if(nextClub)nextClub.dataset.identity=me?.id||'guest'
+ if(caret){
+  const field=main.querySelector('[data-club-query]')
+  field?.focus({preventScroll:true});field?.setSelectionRange(...caret)
+ }
+ if(security){
+  const newPanel=main.querySelector('.access-panel')
+  if(newPanel)for(const [i,detail] of [...security.querySelectorAll('details')].entries()){
+   if(detail.open&&detail.querySelector('form'))newPanel.querySelectorAll('details')[i]?.replaceWith(detail)
+  }
+ }
  if(main.querySelector("#score-board"))mountProvider()
  if(allGames||id==='home'&&libraryReturn)restoreLibrary(id)
  if(typing)document.querySelector('#find-match')?.focus({preventScroll:true})
@@ -601,7 +610,11 @@ main.onclick=e=>safely(async()=>{
  const d=target.dataset
  if('provider' in d){const field=main.querySelector('#studio');field.value=d.provider;filterGames({target:field});return}
  if('clear' in d){search=studio='';category='Popular Games';if(route().startsWith('games/'))location.hash='games';else routeRender();return}
- if('refill' in d){await api('/refill',{});await identity();await render()}
+ if('refill' in d){
+  if(target.disabled)return
+  target.disabled=true
+  try{await api('/refill',{});await identity();await render()}finally{target.disabled=false}
+ }
  if(d.banner!==undefined){banner=+d.banner;updateBanner();return}
  if('rotate' in d){carouselPaused=!carouselPaused;updateBanner();return}
  if(d.category){
@@ -705,9 +718,13 @@ socket.on('refresh',type=>{
   routeRender()
  }
  if(type==='results'&&me&&['history','profile'].includes(route()))routeRender()
- if(type==='points'&&me)identity().then(()=>{draft?.update();if(['points','history'].includes(route()))routeRender()}).catch(()=>{})
+ if(type==='points'&&me)identity().then(()=>{draft?.update();if(['points','history'].includes(route()))routeRender()
+  else if(route()==='profile'&&me){
+   const amount=main.querySelector('.pass-balance b')
+   if(amount)amount.innerHTML=ptsNumber(me.pts)+' <small>PTS</small>'
+  }}).catch(()=>{})
  if(type==='matches'&&practice&&!/^(home|cricket|match\/)/.test(route()))api('/matches').then(()=>{if(['points','history','profile'].includes(route()))routeRender()}).catch(()=>{})
- if(type==='matches'&&me&&route()==='history')routeRender()
+ if(type==='matches'&&me&&!practice&&route()==='history'&&profile?.cricket?.some(x=>!x.result))routeRender()
 })
 window.addEventListener('online',()=>{if(route()==='cricket'||route().startsWith('match/'))routeRender()})
 socket.on('disconnect',()=>{if(!navigator.onLine&&route().startsWith('match/'))routeRender()})

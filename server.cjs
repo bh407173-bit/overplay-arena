@@ -88,8 +88,8 @@ function playerBundles(app){
    else res.send(raw)
   })
  }
- bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile')
- bundle('js','arena pack studio effects quality ground sport play picks member mobile player')
+ bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile club')
+ bundle('js','arena pack studio effects quality ground sport play picks member mobile club player')
 }
 function appFor(surface,port){
  const app=express()

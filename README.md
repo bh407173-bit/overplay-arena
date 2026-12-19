@@ -13,6 +13,13 @@ A free practice platform with 40 games, a cricket scoring desk and two separate 
 - Use **Cricket desk** to select a match and innings and publish single overs, sessions or multiple overs. Review the threshold, exact runs, dot balls, boundaries, sixes or wickets and the practice return before publishing. The first relevant delivery closes entry. Changing published terms requires stopping and issuing a new version. Existing entries retain their original terms. A pick confirmation shows the total return including the entry and the net PTS on success. There is no cash equivalent.
 - The desktop and mobile client share CSS and JavaScript assembled and gzip-compressed once per player server process. Restart the local process after editing source assets. Browser caching revalidates application files and keeps image assets for one day.
 
+## Player account views
+
+- **Profile** shows the available PTS balance, avatar, player ID, game performance, favourites and account security. Tap the avatar to choose a badge or the player ID to copy it. The game win rate divides wins by wins plus losses. Cricket picks appear separately in History.
+- **Points** shows the latest 100 transactions and their resulting balances. Credits and debits total the displayed account window before filtering. The chart plots up to 20 recent balances. Guest activity lasts for the current demo session.
+- **History** combines the latest 100 rounds and 100 cricket picks. Search names or pick titles and filter by date, game, cricket or pending status. Times and calendar days use the browser's time zone. Net PTS equal the return minus the entry for a completed result. Pending entries have no final net result.
+- No database migration or Android reinstall is required. Restart the player service for changes to the bundled assets. Run `node test/club.cjs` with the same disposable local services and test environment as the mobile test below. Set `CAPTURES` to an existing directory for guest and account screenshots.
+
 ## Android and mobile cricket
 
 - The **Download APK** strip on the player site starts a download from [the player service](https://overplay-arena-player-onrw.onrender.com/download/OverPlay-Arena.apk). Android confirms installation separately. Version 1.0 is an online Android WebView client for Android 8+ with an up-to-date system WebView. It asks for Internet access only. iPhone users can open the player in Safari and choose **Share → Add to Home Screen**.

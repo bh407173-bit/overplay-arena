@@ -21,9 +21,12 @@ function accountAccess(mode='login'){
  form.elements.username.focus()
 }
 function securityPanel(){
- return `<section class="panel access-panel"><h2>Security & activity</h2><div class="session-tools"><span>${profile.sessions} active session${profile.sessions===1?'':'s'}</span>${profile.sessions>1?button('Sign out other devices','data-end-others'):''}</div>
- <details><summary>Recent sign-ins</summary>${profile.logins.map(x=>`<div class="scoreline">${esc(date(x.at))}</div>`).join('')}</details>
- <details><summary>Recovery code</summary><form data-key><p>Generate a single-use code to reset a forgotten password. A new code replaces the previous one.</p><label>Current password<input type="password" autocomplete="current-password" required name="password"></label><button type="submit">Generate recovery code</button><output role="status"></output></form></details></section>`
+ const detail=(icon,title,body)=>`<details><summary><i>${clubIcon(icon)}</i><span>${title}</span>${clubIcon('arrow')}</summary>${body}</details>`
+ return `<section class="club-box access-panel"><h2>Security & activity</h2>
+ <div class="session-tools"><span>${profile.sessions} active session${profile.sessions===1?'':'s'}</span>${profile.sessions>1?button('Sign out other devices','data-end-others'):''}</div>
+ ${detail('lock','Change password',`<form data-password><label>Current password<input name="old" type="password" autocomplete="current-password" required></label><label>New password<input name="password" type="password" autocomplete="new-password" minlength="10" required></label><small>At least 10 characters. You will need to sign in again.</small><button type="submit" class="club-primary">Change password</button></form>`)}
+ ${detail('clock','Recent sign-ins',profile.logins.map(x=>`<div class="scoreline">${esc(date(x.at))}</div>`).join(''))}
+ ${detail('shield','Recovery code',`<form data-key><p>Generate a single-use code to reset a forgotten password. A new code replaces the previous one.</p><label>Current password<input type="password" autocomplete="current-password" required name="password"></label><button class="club-primary" type="submit">Generate recovery code</button><output role="status"></output></form>`)}</section>`
 }
 document.addEventListener('click',e=>{
  const btn=e.target.closest('[data-access],[data-end-others]')
@@ -73,7 +76,7 @@ document.addEventListener('click',e=>{
    const file=URL.createObjectURL(new Blob([record],{type:'application/json'}))
    gameInfo.innerHTML=`<form method="dialog"><button aria-label="Close">×</button></form>
     <section class="proof-card"><h2>Round record</h2><b>${esc(lobby.games.find(x=>x.id===result.game)?.name||result.game)}</b>
-    <p>${esc(date(result.at))} · ${result.events.length} events</p>
+    <p>${esc(date(result.at))} · ${result.events.length} event${result.events.length===1?'':'s'}</p>
     <div>${result.stake} PTS in · ${result.reward} PTS out · <strong>${net>0?'+':''}${net} net</strong></div>
     <ol>${moves}</ol><a class="pill" download="round-${esc(id)}.json" href="${file}">Save round JSON</a>
     <p>SHA-256</p><code>${esc(checksum)}</code><small>Checks the saved file for changes. It cannot prove randomness.</small></section>`
