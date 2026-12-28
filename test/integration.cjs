@@ -46,6 +46,7 @@ async function run(){
  await test('test/smoke.cjs')
  if(process.env.BROWSER_TEST==='1')await test('test/cricket-browser.cjs')
  if(process.env.BROWSER_TEST==='1')await test('test/browser.cjs')
+ await test('test/economy.cjs')
  if(env.DATABASE_URL){
   await stop()
   await start('player',env.PORT)

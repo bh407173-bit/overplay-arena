@@ -1,5 +1,6 @@
 // Exercise one complete game per server engine, using each game's public state.
 const {games,init,view,step}=require('../games.cjs')
+const econ=require('../economy.cjs')
 const {Chess}=require('chess.js')
 const assert=require('node:assert/strict')
 function solution(board){
@@ -34,7 +35,14 @@ for(const id of Object.keys(games)){
   if(id==='memory')a=v.board.findIndex(x=>x==null)
   const r=id==='aviator-spribe'?require('../flight.cjs').step(s,'Collect',s.launch+100):step(id,s,a)
   s=r.state
-  if(r.multiple!==undefined)end=r
+  if(r.multiple!==undefined){
+   end=r
+   for(const mode of econ.targetable(id)?['target','margin']:['margin']){
+    const economy={mode,cap:221,rev:1,bps:575}
+    const res=econ.compute({state:s,template:id,stake:id==='scripted'?0:100,economy,reward:0},r,a)
+    assert.ok(res.done&&res.reward>=0&&res.reward<=221,id)
+   }
+  }
  }
  assert.ok(end&&Number.isFinite(end.multiple)&&end.multiple>=0,id)
  assert.ok([true,false,null].includes(end.win),id)

@@ -7,6 +7,7 @@ const marks={
  Graphics:'M3 3h18v18H3z M3 17l6-6 4 4 3-3 5 5 M16 7h.1',
  Results:'M4 4v16h17 M9 15v-4 M14 15V5 M19 15V9',
  Simulation:'M4 6h10m4 0h2M4 12h2m4 0h10M4 18h9m4 0h3M14 4v4M9 10v4M15 16v4',
+ Economy:'M4 18h16M4 14l5-6 4 4 7-8m-5 0h5v5',
  Ledger:'M4 7h17v13H4q-2 0-2-3V6q0-2 2-2h14v3M21 11h-6v5h6',
  Lobby:'M3 4h18v16H3z M3 9h18M9 9v11',
  Logs:'M4 10a8 8 0 1 1 1 7M4 4v6h6 M12 8v5l3 2',

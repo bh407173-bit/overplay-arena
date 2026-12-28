@@ -4,11 +4,11 @@
   "description": "Virtual-points arcade and cricket platform",
   "main": "server.cjs",
   "scripts": {
-    "test": "node test/feed.cjs && node test/tables.cjs && node test/timing.cjs && node test/integration.cjs",
+    "test": "node test/feed.cjs && node test/tables.cjs && node test/timing.cjs && node test/finish.cjs && node test/integration.cjs",
     "test:smoke": "node test/smoke.cjs",
     "start": "node server.cjs",
     "migrate": "node server.cjs --migrate",
-    "build": "node --check public/effects.js && node --check public/quality.js && node --check public/ground.js && node --check league.cjs && node --check public/sport.js && node --check server.cjs && node --check tables.cjs && node --check public/arena.js && node --check games.cjs && node --check flight.cjs && node --check cricket.cjs && node --check pack.cjs && node --check public/play.js && node --check public/picks.js && node --check public/player.js && node --check public/studio.js && node --check public/pack.js && node --check public/staff.js && node --check public/overs.js && node --check public/admin.js && node --check public/member.js && node --check scripts/backup.cjs && node --check feed.cjs && node --check public/boot.js && node --check public/mobile.js && node --check public/club.js",
+    "build": "node --check economy.cjs && node --check economy-store.cjs && node --check public/economy.js && node --check public/pricing.js && node --check public/returns.js && node --check public/effects.js && node --check public/quality.js && node --check public/ground.js && node --check league.cjs && node --check public/sport.js && node --check server.cjs && node --check tables.cjs && node --check public/arena.js && node --check games.cjs && node --check flight.cjs && node --check cricket.cjs && node --check pack.cjs && node --check public/play.js && node --check public/picks.js && node --check public/player.js && node --check public/studio.js && node --check public/pack.js && node --check public/staff.js && node --check public/overs.js && node --check public/admin.js && node --check public/member.js && node --check scripts/backup.cjs && node --check feed.cjs && node --check public/boot.js && node --check public/mobile.js && node --check public/club.js",
     "backup": "node scripts/backup.cjs"
   },
   "keywords": [],

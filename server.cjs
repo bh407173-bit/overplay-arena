@@ -7,6 +7,7 @@ const {readFileSync}=require('node:fs')
 const {Server}=require('socket.io')
 const {games,init,view,step}=require('./games.cjs')
 const scores=require('./feed.cjs').provider(process.env)
+const econ=require('./economy.cjs'),store=require('./economy-store.cjs')
 const cricket=require('./cricket.cjs')
 const production=process.env.NODE_ENV==='production'
 if(production&&!process.env.DATABASE_URL)throw new Error('DATABASE_URL is required in production.')
@@ -42,7 +43,7 @@ const digest=t=>createHash('sha256').update(t).digest('hex')
 const json=JSON.stringify
 const current=(con,id)=>one(con,'SELECT id,username,role,pts,avatar,arena_blocked(suspended,suspended_until) AS suspended FROM players WHERE id=$1',[id])
 const audit=(c,u,action,detail)=>c.query('INSERT INTO activity(actor,action,detail) VALUES($1,$2,$3)',[u.id,action,json(detail)])
-async function change(c,id,user,delta,reason){
+async function change(c,id,user,delta,reason,entryRef=null){
  const existing=await one(c,'SELECT player,delta,reason FROM ledger WHERE id=$1',[id])
  if(existing){
   if(existing.player!==user||existing.delta!==delta||existing.reason!==reason)fail('Request ID already used.',409)
@@ -50,7 +51,7 @@ async function change(c,id,user,delta,reason){
  }
  const row=await one(c,'UPDATE players SET pts=pts+$2 WHERE id=$1 AND pts+$2>=0 RETURNING pts',[user,delta])
  if(!row)fail('Insufficient points.',409)
- await c.query('INSERT INTO ledger(id,player,delta,balance,reason) VALUES($1,$2,$3,$4,$5)',[id,user,delta,row.pts,reason])
+ await c.query('INSERT INTO ledger(id,player,delta,balance,reason,entry_ref) VALUES($1,$2,$3,$4,$5,$6)',[id,user,delta,row.pts,reason,entryRef])
 }
 async function logDraw(c,id,state,guest){
  await c.query('INSERT INTO extreme_draws(id,guest,seat,winners,commitment,nonce) VALUES($1,$2,$3,$4,$5,$6)',[id,guest,state.seat,state.winners,state.commit,state.nonce])
@@ -61,7 +62,7 @@ function flightEntry(template,body,first){
  return {stake:first+body.second,state:{...init(template),positions:[{stake:first},{stake:body.second}]}}
 }
 const active='enabled AND (starts IS NULL OR starts<=now()) AND (ends IS NULL OR ends>now())'
-const roundView=r=>({id:r.id,game:r.game,template:r.template,stake:r.stake??100,state:view(r.template,r.state,r.done),done:r.done,won:r.won,corrected:r.corrected,reward:r.reward,version:r.version,expiresAt:r.state.engine?null:r.expires_at})
+const roundView=r=>({economy:r.economy||null,id:r.id,game:r.game,template:r.template,stake:r.stake??100,state:view(r.template,r.state,r.done),done:r.done,won:r.won,corrected:r.corrected,reward:r.reward,version:r.version,expiresAt:r.state.engine?null:r.expires_at})
 const signupAttempts=new Map()
 const feeds=[]
 const resetHandlers=[]
@@ -88,8 +89,8 @@ function playerBundles(app){
    else res.send(raw)
   })
  }
- bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile club')
- bundle('js','arena pack studio effects quality ground sport play picks member mobile club player')
+ bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile club pricing')
+ bundle('js','returns pricing arena pack studio effects quality ground sport play picks member mobile club player')
 }
 function appFor(surface,port){
  const app=express()
@@ -250,76 +251,90 @@ function appFor(surface,port){
    const b=q.body,now=Date.now()
    if(b.create){
     if(practice.size>=5000)fail('Practice is busy. Try again shortly.',429)
-    const token=randomUUID()
-    practice.set(token,{until:now+1800000,pts:100,rounds:new Map(),requests:new Map(),picks:new Map()})
+    const token=randomUUID(),ref=randomUUID()
+    await store.journal(c,{ref,pts:0},'create',null,null,100,{})
+    practice.set(token,{ref,until:now+1800000,pts:100,rounds:new Map(),requests:new Map(),picks:new Map()})
     return {token,pts:100}
    }
    const d=practice.get(uuid(b.token))
    if(!d||d.until<now)fail('Demo expired. Refresh to restart.',409)
-   const reply=row=>({...roundView(row),pts:d.pts})
-   if(b.game||b.pick){
-    if((await one(c,"SELECT value FROM settings WHERE key='maintenance'"))?.value)fail('Game unavailable.')
-    const id=uuid(b.request)
-    if(b.pick){
-     const m=await one(c,'SELECT * FROM matches WHERE id=$1',[uuid(b.match)])
-     const challenge=await one(c,'SELECT * FROM challenges WHERE id=$1 AND match=$2',[uuid(b.challenge),b.match])
-     if(!m||!challenge||challenge.replaced_by||m.gate!==b.gate||challenge.gate!==b.marketGate||challenge.rate10!==b.rate10)fail('Market changed.',409)
-     m.balls=(await c.query('SELECT * FROM balls WHERE match=$1 ORDER BY id',[m.id])).rows
-     Object.assign(m,cricket.scoreboard(m,m.balls))
-     if(challenge.result||challenge.paused||m.stopped||m.interrupted||cricket.evaluate(challenge,m).closed)fail('Challenge closed.',409)
-     if(!(['winner','toss'].includes(challenge.kind)?['home','away']:['yes','no']).includes(b.side))fail('Invalid selection.')
-     const previous=d.picks.get(challenge.id)
-     if(previous){previous.side=b.side;return {pts:d.pts}}
-     if(d.drawing)fail('Draw in progress.',409)
-     const n=amount(b.stake,10000)
-     if(n<100||n>d.pts)fail('Not enough demo PTS.',409)
-     d.pts-=n
-     d.picks.set(challenge.id,{side:b.side,stake:n,rate10:challenge.rate10})
-     return {pts:d.pts}
+   // Serialize moves on the ephemeral wallet across asynchronous DB calls.
+   const prior=d.lock
+   let release
+   d.lock=new Promise(resolve=>{release=resolve})
+   await prior
+   try{
+    const reply=row=>({...roundView(row),pts:d.pts})
+    if(b.game||b.pick){
+     if((await one(c,"SELECT value FROM settings WHERE key='maintenance'"))?.value)fail('Game unavailable.')
+     const id=uuid(b.request)
+     if(b.pick){
+      const m=await one(c,'SELECT * FROM matches WHERE id=$1',[uuid(b.match)])
+      const challenge=await one(c,'SELECT * FROM challenges WHERE id=$1 AND match=$2',[uuid(b.challenge),b.match])
+      if(!m||!challenge||challenge.replaced_by||m.gate!==b.gate||challenge.gate!==b.marketGate||challenge.rate10!==b.rate10)fail('Market changed.',409)
+      m.balls=(await c.query('SELECT * FROM balls WHERE match=$1 ORDER BY id',[m.id])).rows
+      Object.assign(m,cricket.scoreboard(m,m.balls))
+      if(challenge.result||challenge.paused||m.stopped||m.interrupted||cricket.evaluate(challenge,m).closed)fail('Challenge closed.',409)
+      if(!(['winner','toss'].includes(challenge.kind)?['home','away']:['yes','no']).includes(b.side))fail('Invalid selection.')
+      const previous=d.picks.get(challenge.id)
+      if(previous){
+       if(previous.side!==b.side)await store.journal(c,d,'switch',previous.id,econ.PICK,0,{side:b.side})
+       previous.side=b.side
+       return {...previous,pts:d.pts}
+      }
+      const n=amount(b.stake,10000)
+      if(n<100||n>d.pts)fail('Not enough demo PTS.',409)
+      const economy=store.accept(await store.terms(c,econ.PICK),b,n)
+      const pick={id:randomUUID(),economy,side:b.side,stake:n,rate10:challenge.rate10}
+      await store.journal(c,d,'start',pick.id,econ.PICK,-n,{challenge:challenge.id,...pick})
+      d.pts-=n
+      d.picks.set(challenge.id,pick)
+      return {...pick,pts:d.pts}
+     }
+     const g=await one(c,'SELECT template FROM catalog WHERE id=$1 AND '+active,[b.game])
+     if(!g)fail('Game unavailable.')
+     if(d.requests.has(id))return reply(d.requests.get(id))
+     const existing=[...d.rounds.values()].find(x=>x.game===b.game&&!x.done)
+     if(existing)return reply(existing)
+     if(d.requests.size>=100)fail('Refresh for a new demo.',409)
+     const {stake,state}=flightEntry(g.template,b,g.template==='aviator-spribe'?amount(b.stake??100,10000):100)
+     if(g.template!=='scripted'&&(stake<100||stake>d.pts))fail('Not enough demo PTS. Refresh for a new demo.',409)
+     const economy=store.accept(await store.terms(c,b.game),b,stake)
+     const row={economy,stake,id:randomUUID(),game:b.game,template:g.template,state,version:0,done:false,reward:0}
+     await transaction(c,async()=>{
+      if(g.template==='extreme')await logDraw(c,row.id,row.state,true)
+      await store.journal(c,d,'start',row.id,b.game,-stake,{economy,commit:state.commit})
+     })
+     d.pts-=stake
+     d.rounds.set(row.id,row);d.requests.set(id,row)
+     return reply(row)
     }
-    const g=await one(c,'SELECT template FROM catalog WHERE id=$1 AND '+active,[b.game])
-    if(!g)fail('Game unavailable.')
-    if(d.drawing)fail('Draw in progress.',409)
-    if(d.requests.has(id))return reply(d.requests.get(id))
-    const existing=[...d.rounds.values()].find(x=>x.game===b.game&&!x.done)
-    if(existing)return reply(existing)
-    if(d.requests.size>=100)fail('Refresh for a new demo.',409)
-    const {stake,state}=flightEntry(g.template,b,g.template==='aviator-spribe'?amount(b.stake??100,10000):100)
-    if(g.template!=='scripted'&&(stake<100||stake>d.pts))fail('Not enough demo PTS. Refresh for a new demo.',409)
-    const row={stake,id:randomUUID(),game:b.game,template:g.template,state,version:0,done:false,reward:0}
-    if(g.template==='extreme'){
-     if(d.drawing)fail('Draw in progress.',409)
-     d.drawing=true
-     try{await logDraw(c,row.id,row.state,true)}finally{d.drawing=false}
+    if(b.settle){
+     const pick=d.picks.get(uuid(b.settle))
+     if(!pick)fail('Invalid demo pick.')
+     const challenge=await one(c,'SELECT result FROM challenges WHERE id=$1',[b.settle])
+     if(challenge.result&&!pick.result){
+      const reward=challenge.result==='refund'?pick.stake:challenge.result===pick.side?econ.price(pick.economy,pick.stake,Math.floor(pick.stake*pick.rate10/10)):0
+      await store.journal(c,d,'settle',pick.id,econ.PICK,reward,{result:challenge.result})
+      Object.assign(pick,{result:challenge.result,reward})
+      d.pts+=pick.reward
+     }
+     return {...pick,pts:d.pts}
     }
-    d.pts-=stake
-    d.rounds.set(row.id,row);d.requests.set(id,row)
+    const row=d.rounds.get(uuid(b.id))
+    if(!row)fail('Unknown demo round.',404)
+    if(row.done||row.version!==b.version)return reply(row)
+    let result
+    try{result=step(row.template,structuredClone(row.state),b.move)}catch(err){fail(err.message)}
+    if(result.sync)return reply(row)
+    const {done,reward,base,won}=econ.compute(row,result,b.move)
+    const delta=reward-row.reward
+    if(delta<0)fail('Invalid round credit.',409)
+    await store.journal(c,d,done?'settle':'move',row.id,row.game,delta,{version:row.version,base,move:b.move,won,outcome:view(row.template,result.state,done)})
+    d.pts+=delta
+    Object.assign(row,{state:result.state,version:row.version+1,done,won,reward})
     return reply(row)
-   }
-   if(b.settle){
-    const pick=d.picks.get(uuid(b.settle))
-    if(!pick)fail('Invalid demo pick.')
-    const challenge=await one(c,'SELECT result FROM challenges WHERE id=$1',[b.settle])
-    if(challenge.result&&!pick.result){
-     pick.result=challenge.result
-     pick.reward=pick.result==='refund'?pick.stake:pick.result===pick.side?Math.floor(pick.stake*pick.rate10/10):0
-     d.pts+=pick.reward
-    }
-    return {...pick,pts:d.pts}
-   }
-   const row=d.rounds.get(uuid(b.id))
-   if(!row)fail('Unknown demo round.',404)
-   if(row.done||row.version!==b.version)return reply(row)
-   let result
-   try{result=step(row.template,structuredClone(row.state),b.move)}catch(err){fail(err.message)}
-   if(result.sync)return reply(row)
-   row.state=result.state;row.version++
-   if(result.multiple!==undefined||result.paid!=null){
-    const reward=result.paid??Math.floor(row.stake*result.multiple+1e-9)
-    d.pts+=reward-row.reward
-    row.done=result.multiple!==undefined;row.won=result.win;row.reward=reward
-   }
-   return reply(row)
+   }finally{release()}
   })
   playerBundles(app)
   app.get('/download/OverPlay-Arena.apk',(req,res)=>{
@@ -350,7 +365,8 @@ function appFor(surface,port){
    const recent=(await c.query('SELECT id,won,reward,at,state,template,corrected,stake FROM rounds WHERE game=$1 AND done ORDER BY at DESC LIMIT 8',[game.id])).rows
    const saved=u?await one(c,'SELECT * FROM rounds WHERE player=$1 AND game=$2 AND NOT done',[u.id,game.id]):null
    const last=u?await one(c,'SELECT * FROM rounds WHERE player=$1 AND game=$2 AND done ORDER BY at DESC LIMIT 1',[u.id,game.id]):null
-   return {last:last&&roundView(last),game:{...games[game.template],...game,help:game.description||games[game.template].help},recent:recent.map(x=>({...x,state:view(x.template,x.state,true)})),round:saved&&roundView(saved),demo:view(game.template,init(game.template),false)}
+   const terms=await store.terms(c,game.id)
+   return {economy:econ.rules(game.template,terms),activeEconomy:saved&&econ.rules(saved.template,saved.economy||econ.fallback),last:last&&roundView(last),game:{...games[game.template],...game,help:game.description||games[game.template].help},recent:recent.map(x=>({...x,state:view(x.template,x.state,true)})),round:saved&&roundView(saved),demo:view(game.template,init(game.template),false)}
   })
   route('post','/game/:id/start',async(c,q,r,u)=>transaction(c,async()=>{
    await one(c,'SELECT id FROM players WHERE id=$1 FOR UPDATE',[u.id])
@@ -364,10 +380,11 @@ function appFor(surface,port){
    const timed=game.template==='aviator-spribe'
    const {stake,state:initial}=flightEntry(game.template,q.body,amount(q.body.stake,timed?10000:100))
    if(game.template!=='scripted'&&stake<100)fail("Minimum 100 PTS.")
-   if(stake)await change(c,id,u.id,-stake,'Play '+game.name)
+   const policy=store.accept(await store.terms(c,game.id),q.body,stake)
+   if(stake)await change(c,id,u.id,-stake,'Play '+game.name,id)
    if(game.template==='extreme')await logDraw(c,id,initial,false)
    const expiry=['extreme','scripted'].includes(game.template)?null:timed?new Date(initial.launch+initial.lifetime):game.duration_seconds?new Date(Date.now()+game.duration_seconds*1000):null
-   const round=await one(c,"INSERT INTO rounds(id,player,game,template,stake,state,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *",[id,u.id,game.id,game.template,stake,json(initial),expiry])
+   const round=await one(c,"INSERT INTO rounds(id,player,game,template,stake,state,expires_at,economy) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *",[id,u.id,game.id,game.template,stake,json(initial),expiry,json(policy)])
    await publish(c,'player:'+u.id)
    await publish(c,'analytics')
    return roundView(round)
@@ -383,14 +400,13 @@ function appFor(surface,port){
     let result
     try{result=step(round.template,structuredClone(round.state),q.body.move)}catch(e){fail(e.message)}
     if(result.sync)return roundView(round)
-    const finished=result.multiple!==undefined
-    const payout=result.paid??(finished?Math.floor(result.multiple*round.stake+1e-9):0)
+    const {done:finished,reward:payout,base,won}=econ.compute(round,result,q.body.move)
     const credit=payout-round.reward
     if(credit<0)fail('Invalid round credit.',409)
-    if(credit)await change(c,randomUUID(),u.id,credit,'Reward '+round.game)
+    if(credit)await change(c,randomUUID(),u.id,credit,'Reward '+round.game,round.id)
     await publish(c,'player:'+u.id)
-    const event={move:q.body.move, outcome:view(round.template,result.state,finished),at:new Date().toISOString()}
-    return roundView(await one(c,'UPDATE rounds SET state=$2,events=events||$3::jsonb,version=version+1,done=$4,won=$5,reward=$6 WHERE id=$1 RETURNING *',[round.id,json(result.state),json([event]),finished,finished?result.win:null,payout]))
+    const event={base,credited:credit,paid:payout,move:q.body.move, outcome:view(round.template,result.state,finished),at:new Date().toISOString()}
+    return roundView(await one(c,'UPDATE rounds SET state=$2,events=events||$3::jsonb,version=version+1,done=$4,won=$5,reward=$6 WHERE id=$1 RETURNING *',[round.id,json(result.state),json([event]),finished,won,payout]))
    })
    if(result.done){
     if(pool)await c.query("SELECT pg_notify('overplay_refresh','results')")
@@ -399,7 +415,7 @@ function appFor(surface,port){
    return result
   },true)
   route('get','/receipt/:id',async(c,req,res,u)=>{
-   const row=await one(c,'SELECT id,game,template,at,stake,reward,won,events,corrected FROM rounds WHERE id=$1 AND player=$2 AND done',[uuid(req.params.id),u.id])
+   const row=await one(c,'SELECT id,game,template,at,stake,reward,won,events,corrected,economy FROM rounds WHERE id=$1 AND player=$2 AND done',[uuid(req.params.id),u.id])
    if(!row)fail('Completed round unavailable.',404)
    const record=json(row)
    return {record,checksum:digest(record)}
@@ -426,6 +442,7 @@ function appFor(surface,port){
  }
  cricket.register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,audit,publish,change})
  if(surface==='admin'){
+  store.register({route,transaction,one,audit,publish})
   route('post','/demo-reset',async(c,q,r,u)=>transaction(c,async()=>{
    await audit(c,u,'demo.reset',{})
    await publish(c,'demo-reset')
@@ -642,7 +659,7 @@ function appFor(surface,port){
   }catch{res.status(503).json({ok:false,surface})}
  })
  app.use((req,res,next)=>{
-  if(surface==='player'&&['/staff.js','/overs.js','/overs.css','/desk.css'].includes(req.path))return res.sendStatus(404)
+  if(surface==='player'&&['/economy.js','/economy.css','/staff.js','/overs.js','/overs.css','/desk.css'].includes(req.path))return res.sendStatus(404)
   if(['/admin.html','/player.html','/admin.js','/player.js'].includes(req.path)&&!req.path.startsWith('/'+surface+'.'))return res.sendStatus(404)
   next()
  })

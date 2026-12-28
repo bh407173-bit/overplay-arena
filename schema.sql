@@ -160,3 +160,24 @@ CREATE INDEX IF NOT EXISTS deliveries_by_match ON balls(match,id);
 CREATE INDEX IF NOT EXISTS sessions_by_player ON sessions(player,expires);
 
 INSERT INTO arena_migrations(version) VALUES('arena-invitations-and-overs') ON CONFLICT DO NOTHING;
+
+-- Economy v1. NULL terms preserve the original pricing of in-progress rounds and picks.
+ALTER TABLE rounds ADD COLUMN IF NOT EXISTS economy jsonb;
+ALTER TABLE cricket_picks ADD COLUMN IF NOT EXISTS economy jsonb;
+ALTER TABLE ledger ADD COLUMN IF NOT EXISTS entry_ref uuid;
+CREATE INDEX IF NOT EXISTS ledger_entry_ref ON ledger(entry_ref) WHERE entry_ref IS NOT NULL;
+CREATE TABLE IF NOT EXISTS economy_policy(
+ game text PRIMARY KEY, rev integer NOT NULL CHECK(rev>0),
+ mode text NOT NULL CHECK(mode IN ('margin','target')),
+ bps integer NOT NULL CHECK(bps BETWEEN 0 AND 2000),
+ cap integer NOT NULL CHECK(cap BETWEEN 100 AND 1000000)
+);
+-- Guest balances expire. Keep only an unrelated anonymous reference for reconciliation.
+CREATE TABLE IF NOT EXISTS practice_journal(
+ id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, session_ref uuid NOT NULL,
+ entry_ref uuid, game text, kind text NOT NULL, delta integer NOT NULL,
+ balance integer NOT NULL CHECK(balance>=0), detail jsonb NOT NULL,
+ at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS practice_session_log ON practice_journal(session_ref,id);
+CREATE INDEX IF NOT EXISTS practice_game_log ON practice_journal(game,kind);

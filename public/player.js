@@ -40,8 +40,9 @@ async function demoRequest(d,path,b){
  if(path.endsWith('/start')){
   if(d.user.pts<b.stake&&current.game.template!=='scripted')throw Error('Not enough demo PTS. Refresh to exit.')
   const game=path.split('/')[2]
-  const round=await requestAPI('/practice',{game,token:d.token,request:b.request,stake:b.stake,second:b.second})
-  d.rounds.set(game,round);d.history.unshift({...round,at:new Date()});update(round.pts,'Practice · '+game)
+  const acceptedTerms=current.economy
+  const round=await requestAPI('/practice',{game,token:d.token,policyRev:b.policyRev,request:b.request,stake:b.stake,second:b.second})
+  d.rounds.set(game,round);(d.terms??=new Map()).set(game,acceptedTerms);d.history.unshift({...round,at:new Date()});update(round.pts,'Practice · '+game)
   return round
  }
  if(path.startsWith('/round/')){
@@ -60,7 +61,7 @@ async function demoRequest(d,path,b){
   const entry=d.picks.get(q.id)
   if(entry){entry.side=b.side;return entry}
   if(b.stake<100||b.stake>d.user.pts)throw Error('Not enough demo PTS.')
-  const pick={...b,home:m.home,away:m.away,title:q.title,at:new Date(),reward:0}
+  const pick={...b,economy:confirmed.economy,home:m.home,away:m.away,title:q.title,at:new Date(),reward:0}
   d.picks.set(q.id,pick);d.cricket.unshift(pick);update(confirmed.pts,'Practice · '+q.title)
   return pick
  }
@@ -69,12 +70,13 @@ async function demoRequest(d,path,b){
  if(path.startsWith('/game/')){
   const round=d.rounds.get(data.game.id)
   data.round=round&&!round.done?round:null
+  if(data.round)data.activeEconomy=d.terms?.get(data.game.id)
   if(data.round?.state.engine)data.round=await demoRequest(d,'/round/'+round.id,{version:round.version,move:'Sync'})
  }
  if(path.startsWith('/matches'))for(const m of data)for(const q of m.challenges){
   const p=d.picks.get(q.id)
   if(!p)continue
-  q.mine=p
+  q.mine=p;q.economy=p.economy
   if(q.result&&!p.result){
    const paid=await requestAPI('/practice',{token:d.token,settle:q.id})
    Object.assign(p,paid)
@@ -313,7 +315,7 @@ window.addEventListener('resize',fitGame)
 document.addEventListener('fullscreenchange',()=>requestAnimationFrame(fitGame))
 function gameHeader(game){
  const fav=profile?.favorites.includes(game.id)
- return `<div class="game-title"><a href="#${esc(backRoute())}" aria-label="Back to games">${uiIcon("M14 5l-7 7 7 7")}</a><h1>${esc(game.name)}</h1>${me&&!practice?button(fav?'★':'☆','aria-label="Favourite" aria-pressed="'+fav+'" data-favorite'):''}${button('Rules','data-info="rules"')}${button('History','data-info="history"')}</div>`
+ return `<div class="game-title"><a href="#${esc(backRoute())}" aria-label="Back to games">${uiIcon("M14 5l-7 7 7 7")}</a><h1>${esc(game.name)}</h1>${me&&!practice?button(fav?'★':'☆','aria-label="Favourite" aria-pressed="'+fav+'" data-favorite'):''}${rateBadge(current)}${button('History','data-info="history"')}</div>`
 }
 const gameInfo=document.createElement('dialog')
 gameInfo.id='game-info'
@@ -327,6 +329,7 @@ main.addEventListener('click',event=>{
  gameInfo.innerHTML='<form method="dialog"><button aria-label="Close">×</button></form>'
  gameInfo.append(...items.map(el=>el.cloneNode(true)))
  if(rules){
+  gameInfo.querySelector("form").insertAdjacentHTML("afterend",rateSheet(shownTerms(current),current.game.template))
   gameInfo.insertAdjacentHTML('beforeend','<label class="volume">Effects volume <input aria-label="Effects volume" type="range" min="0" max="100" value="'+mixLevel+'"><output>'+mixLevel+'%</output></label>')
   gameInfo.querySelector('.volume input').oninput=e=>{
    setMix(+e.target.value)
@@ -342,7 +345,7 @@ function gamePage(){
  const active=round&&!round.done
  const special=packBoard(game.template,state,active,!!round)
  const [stage,choices]=special||renderBoard(game.template,state,active)
- return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-venue="${collection(game)}" data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><div class="board-tools"><div class="round-status"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}</div>${preferences(true)}</div><div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Extreme · 5% win · 95% loss</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Scripted 20% success · zero points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
+ return `${gameHeader(game)}<div class="game-layout ${game.template==='aviator-spribe'?'sky-room':''}"><div data-venue="${collection(game)}" data-board="${esc(game.template)}" class="game-area ${special?'pack-game':''} ${!round?'demo':''}"><div class="board-tools"><div class="round-status"><span class="eyebrow">${active?'Your round':round?'Round complete':'Animated demo'}</span>${active&&round.expiresAt?'<small id="clock"></small>':''}</div>${preferences(true)}</div><div class="stage" ${round?'':'inert aria-hidden="true"'}>${stage}</div>${game.template==='aviator-spribe'?pilotControls(round):active?`<div class="choices">${choices}</div>`:`<div class="actions">${game.template==='extreme'?'<b class="odds">Five winning seats out of 100</b>':''}${round?`<div class="finish-bar ${round.won?'success':''}"><strong>${outcome(round)}</strong><small>${game.template==='scripted'?'2 of 10 successful':round.stake+' in · '+round.reward+' out · '+(round.reward-round.stake>0?'+':'')+(round.reward-round.stake)+' net PTS'}</small></div>`:''}<button id="play" class="gold">${round?'Play again':'Play'} · ${game.template==='scripted'?'Free':'100 PTS'}</button></div>`}${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}</div><aside><section class="panel rules"><h2>Rules</h2><p class="muted">${esc(game.help)}</p><small>${game.template==='scripted'?'Two scripted successes in ten steps · no points used':'Use virtual points to start a round.'}</small>${['teen-patti','patti-duel','open-cards','one-day'].includes(game.template)?'<details class="rank-help"><summary>Hand strengths</summary><p>Strongest first</p><ol><li>Trail · three equal ranks</li><li>Pure sequence · consecutive cards in one suit</li><li>Sequence · consecutive ranks</li><li>Flush · all one suit</li><li>Pair · two equal ranks</li><li>High card · compare ranks from highest to lowest</li></ol><small>A-K-Q ranks highest and A-2-3 lowest among sequences. Suits never break a tie.</small></details>':''}</section><section class="panel"><h2>Your recent rounds</h2>${profile?.history.filter(x=>x.game===game.id).slice(0,5).map(x=>`<div class="scoreline"><small>${esc(date(x.at))}</small><b>${x.done?outcome(x):'Playing'}</b></div>`).join('')||'<small>Start a round to track your progress.</small>'}</section><section class="panel"><h2>Previous results</h2>${game.template==='extreme'?proofs(round,recent):''}${recent.length?recent.map(r=>`<div class="scoreline"><small>${esc(date(r.at))}</small><b>${outcome(r)}</b></div>`).join(''):'<p class="muted">No completed rounds yet.</p>'}</section></aside></div>`
 }
 let feedTab='All'
 const groups={exact:'Sessions',ov_fours:'Over events',ov_sixes:'Over events',ov_wickets:'Over events',ov_dots:'Over events',match_runs:'Match totals',match_bounds:'Match totals',runs:'W/P Market',fours:'W/P Market',pair:'W/P Market',caught:'Extra Market',winner:'Match winner',tie:'Match tie',toss:'Toss',over:'Sessions',total:'Sessions',odd:'Odd/Even',boundaries:'Extra Market',ball:'Ball by ball',fall:'W/P Market'}
@@ -370,7 +373,7 @@ function pickRow(m,q){
  const open=q.status==='open'
  const info=q.result?'Result · '+sideName(m,q.result):!open?q.status:q.cutoff?'Closes '+date(q.cutoff):['total','runs','fours','caught'].includes(q.kind)?'Closes at innings start':q.kind==='fall'?'Closes before the wicket':'Closes on first delivery'
  return `<div class="market-row" data-market="${q.kind}">
- <div class="question"><strong>${esc(label)}</strong>${context}${q.replaced_by?'<small>Original target · your pick stands</small>':q.opening_balls&&open?'<small>Updated · closes next delivery</small>':''}${progress}${open&&!q.mine?'<small class="projection">100 → '+q.rate10*10+' PTS</small>':''}
+ <div class="question"><strong>${esc(label)}</strong>${context}${q.replaced_by?'<small>Original target · your pick stands</small>':q.opening_balls&&open?'<small>Updated · closes next delivery</small>':''}${progress}${open&&!q.mine?'<small class="projection">100 → '+arenaReturn(q.economy,100,q.rate10*10)+' PTS</small>':''}
  <small class="${q.status}" title="${esc(info)}">${open?q.kind==='total'?q.target+'+ runs by '+q.over_no+(q.over_no===1?' over':' overs'):q.cutoff?'Until '+new Date(q.cutoff).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}):'':q.result?esc(info):''}</small>${q.mine?`<small class="my-pick">You · ${esc(sideName(m,q.mine.side))}${q.result?' · '+q.mine.reward+' PTS returned':''}</small>`:''}
  ${q.note?`<small>${esc(q.note)}</small>`:''}</div>
  <div class="answers ${q.status}">${sides.map(side=>`<button type="button" data-predict="${q.id}" data-side="${side}" aria-label="${esc(q.title)} · ${esc(sideName(m,side))} at ${pickRate(q)}" aria-pressed="${q.mine?.side===side}" ${!open?'disabled':''} class="${q.result===side?'correct':''}">${pickThreshold(q,side)||esc(sideName(m,side))}<small>${(pickThreshold(q,side)?(side==='yes'?'Yes ':'No '):'')+pickRate(q)}</small></button>`).join('')}${q.status==='suspended'?'<b>Suspended</b>':q.status==='locked'?'<b>Locked</b>':''}</div></div>`
@@ -465,7 +468,7 @@ async function render(){
   checkPick(match)
   markup=match?matchCard(match):'<a href="#cricket">‹ Cricket</a><p class="panel">Match unavailable.</p>'
  }
- else if(id==='privacy')markup='<article class="panel privacy"><h1>Privacy & practice rules</h1><h2>Practice points</h2><p>PTS are for entertainment only. No payments, transfers, prizes or cash redemption. Confirming a pick spends the displayed points. Returns include the original entry. Open the rules in each game to see how it works.</p><h2>Simulations</h2><p>Dealer footage, sports practice, and preview rounds are simulated. Extreme 100 randomly selects five of 100 computer seats. Scripted Ten demonstrates two successes in ten rounds. Neither sets your odds in other games.</p><h2>Your account</h2><p>The service stores your username, password hash, sign-in times, play history, favourites and point ledger. Authorized staff can review account activity. An essential cookie keeps you signed in. Device preferences are saved in the current browser session.</p><p>Refreshing a guest tab removes access to its temporary progress. Server-side practice sessions expire after 30 minutes. Aggregate draw records may remain. Never share your password or recovery code.</p><a href="#profile">Account settings</a></article>'
+ else if(id==='privacy')markup='<article class="panel privacy"><h1>Privacy & practice rules</h1><h2>Practice points</h2><p>PTS are for entertainment only. No payments, transfers, prizes or cash redemption. Confirming a pick spends the displayed points. Returns include the original entry. Open Rules before playing for the draw method, return limits and rounding. Practice points have no monetary value.</p><h2>Simulations</h2><p>Dealer footage, sports practice, and preview rounds are simulated. Extreme 100 randomly selects five of 100 computer seats. Scripted Ten demonstrates two successes in ten rounds. Neither sets your odds in other games.</p><h2>Your account</h2><p>The service stores your username, password hash, sign-in times, play history, favourites and point ledger. Authorized staff can review account activity. An essential cookie keeps you signed in. Device preferences are saved in the current browser session.</p><p>Refreshing a guest tab removes access to its temporary progress. Server-side practice sessions expire after 30 minutes. Anonymous entries, moves, point changes and results are retained for auditing. Never share your password or recovery code.</p><a href="#profile">Account settings</a></article>'
  else if(['history','points','profile'].includes(id))markup=userSection(id)
  else{
   if(allGames)category=categories.find(c=>id==='games/'+encodeURIComponent(c))||'Popular Games'
@@ -562,14 +565,21 @@ async function play(){
   if(!Number.isInteger(stake)||stake<100||stake>10000)throw Error('Choose 100–10,000 PTS.')
   const second=main.querySelector('#dual-flight')?.checked?Number(main.querySelector('#stake-b').value):undefined
   if(second!==undefined&&(!Number.isInteger(second)||second<100||second>10000))throw Error('Choose 100–10,000 PTS for position B.')
+  if(stake+(second||0)>target.economy.cap)throw Error('Total entry cannot exceed '+target.economy.cap+' PTS.')
+  if(target.economy.rev&&!await reviewRates(target,stake+(second||0)))return
+  if(target!==current)return
   if(!me&&stake!==100)throw Error('Guest practice starts with 100 PTS.')
   await beginPractice()
   if(target!==current||route()!=='game/'+target.game.id)return
-  const round=await api('/game/'+target.game.id+'/start',{stake,second,request:target.request??=crypto.randomUUID()})
+  const terms=target.economy
+  const round=await api('/game/'+target.game.id+'/start',{stake,second,policyRev:terms.rev,request:target.request??=crypto.randomUUID()})
   if(current!==target||route()!=='game/'+target.game.id)return identity()
   target.request=null
-  current.round=round
+  current.round=round;current.activeEconomy=terms
   selection=undefined;main.innerHTML=gamePage();await identity()
+ }catch(error){
+  if(error.status===409&&error.message.includes('Terms changed'))await routeRender()
+  throw error
  }finally{pending=false;start?.removeAttribute('aria-busy')}
 }
 async function makeMove(move){
@@ -684,6 +694,23 @@ setInterval(()=>{
 let skipConnect=false
 const socket=io()
 socket.on('refresh',type=>{
+ if(type==='economy'){
+  if(route().startsWith('match/'))routeRender()
+  if(current){
+   const target=current
+   api('/game/'+target.game.id).then(data=>{
+    if(current!==target)return
+    if(target.economy.rev!==data.economy.rev){
+     target.economy=data.economy
+     document.querySelector('#rate-review')?.close()
+     if(!gameInfo.querySelector('.proof-card'))gameInfo.close()
+     const badge=main.querySelector('.rate-badge')
+     if(badge)badge.outerHTML=rateBadge(target)
+     toast('Updated terms apply to new rounds only.')
+    }
+   }).catch(()=>{})
+  }
+ }
  if(type==='demo-reset'&&practice){
   practice=null;profile=null;current=null
   identity().then(routeRender).catch(()=>{})

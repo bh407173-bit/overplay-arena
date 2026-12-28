@@ -50,8 +50,8 @@ function packBoard(id,s,active,entered){
   case 'extreme':{
    const seat=entered?s.seat:0
    const board=range(100,1).map(i=>`<i class="${i===seat?'mine ':''}${s.winners?.includes(i)?'win':''}">${i}</i>`).join('')
-   return scene('draw-room',`<div class="odds-line"><b>5% win</b>100 seats<b>95% loss</b></div><div class="seats100">${board}</div>`,
-   s.winners?'Winners · '+s.winners.join(' / '):seat?'Seat '+seat+' · Draw locked':'Five winners · 20× return',move('Reveal','Reveal all five'))
+   return scene('draw-room',`<div class="odds-line"><b>100 seats</b>Simulated draw<b>5 winners</b></div><div class="seats100">${board}</div>`,
+   s.winners?'Winners · '+s.winners.join(' / '):seat?'Seat '+seat+' · Draw locked':'Random seat · 20× base return',move('Reveal','Reveal all five'))
   }
   case 'baccarat':{
    const hand=(label,cards,pts)=>`<div class="bank-hand"><b>${label} <em>${pts??'–'}</em></b>${deck(cards||[null,null])}</div>`

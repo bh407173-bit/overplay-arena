@@ -1,0 +1,70 @@
+// Only uses a newly created template clone on a disposable loopback server.
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright')
+const assert=require('node:assert/strict')
+const {randomUUID}=require('node:crypto')
+const player='http://127.0.0.1:'+process.env.PORT,admin='http://127.0.0.1:'+process.env.ADMIN_PORT
+const dir=process.env.CAPTURES
+async function run(){
+ const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']})
+ const errors=[]
+ try{
+  const owner=await browser.newPage({viewport:{width:1440,height:990}})
+  const guest=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true})
+  for(const p of [owner,guest])p.on('pageerror',err=>errors.push(err.message))
+  const send=async(path,data)=>{
+   const r=await owner.request.post(admin+'/api/'+path,{data})
+   if(!r.ok())throw Error(path+' rejected '+r.status()+' '+(await r.text()).slice(0,140))
+   return r.json()
+  }
+  assert.equal((await guest.request.get(admin+'/api/economy')).status(),401)
+  await send('login',{username:process.env.ADMIN_USERNAME,password:process.env.ADMIN_PASSWORD})
+  const game={id:'test-'+randomUUID().slice(0,8),template:'k3',name:'Atlas Dice',position:98,enabled:false}
+  await send('catalog',game)
+  await owner.goto(admin+'/#economy')
+  await owner.waitForSelector('.ec-listing[aria-pressed=true]')
+  assert.match(await owner.innerText('#ec-editor'),/Flight Multiplier/)
+  if(dir)await owner.screenshot({path:dir+'/economy.png'})
+  for(const width of [320,360,390,430,768,1024,1920]){
+   await owner.setViewportSize({width,height:850})
+   assert.ok(await owner.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Admin overflow at '+width)
+   if(dir&&width===390)await owner.screenshot({path:dir+'/economy-mobile.png'})
+  }
+  await owner.setViewportSize({width:1440,height:990})
+  await owner.fill('#econ-search','Atlas Dice')
+  await owner.click('[data-ec-game="'+game.id+'"]')
+  await owner.selectOption('.ec-config select','target')
+  await owner.fill('[name=rate]','5')
+  await owner.fill('[name=cap]','750')
+  assert.match(await owner.innerText('.ec-explain'),/95%/)
+  await owner.fill('[name=note]','Verify capped returns in the practice room')
+  await owner.click('.ec-config button')
+  await owner.waitForSelector('#ec-editor .ec-version:text("Active v1")')
+  assert.match(await owner.innerText('.ec-log'),/Verify capped/)
+  await send('catalog',{...game,enabled:true})
+  await guest.goto(player+'/#game/'+game.id)
+  await guest.click('.rate-badge')
+  await guest.click('#game-info .rate-sheet details:nth-of-type(8) summary')
+  assert.match(await guest.innerText('#game-info'),/750 PTS/)
+  assert.match(await guest.innerText('#game-info'),/93.75%/)
+  if(dir)await guest.screenshot({path:dir+'/odds-mobile.png'})
+  await guest.click('#game-info button[aria-label=Close]')
+  await guest.click('#play')
+  await guest.click('#rate-review button[value=cancel]')
+  await guest.click('#play')
+  await guest.click('#rate-review button[value=yes]')
+  await guest.waitForFunction(()=>current?.round?.economy.rev===1&&!pending)
+  await guest.click('[data-move="10"]')
+  await guest.waitForFunction(()=>current?.round?.done===true)
+  assert.ok([0,750].includes(await guest.evaluate(()=>current.round.reward)))
+  await send('catalog',game)
+  await guest.goto(player+'/#game/aviator-spribe')
+  await guest.waitForFunction(()=>current?.game.id==='aviator-spribe')
+  await guest.click('.rate-badge')
+  assert.match(await guest.innerText('#game-info'),/1\/1000/)
+  assert.equal(await guest.locator('.rate-sheet details').count(),8)
+  if(dir)await guest.screenshot({path:dir+'/flight-odds.png'})
+  assert.deepEqual(errors,[])
+  console.log('PASS economy dashboard at seven widths, search, publish, audit, odds, cancel, replay, guest result, flight odds')
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1})

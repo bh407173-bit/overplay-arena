@@ -1,0 +1,44 @@
+#economy-desk{display:grid;gap:16px;min-width:0;--ec-tint:#e9f0ff}
+#economy-desk :where(p,small,.ec-title>span){color:var(--muted);font-size:12px;line-height:1.55}
+#economy-desk h2{font-size:16px;letter-spacing:-.25px}
+#economy-desk h3{font-size:13px;margin:14px 0 5px}
+.ec-title{display:flex;gap:8px;align-items:center;justify-content:space-between}
+.ec-grid,.ec-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.ec-grid>div,.ec-card{border:1px solid var(--line);background:white;border-radius:13px;padding:16px;box-shadow:0 2px 4px #18365205;min-width:0}
+.ec-grid>div,.ec-kpis>div{display:grid;gap:4px;align-content:start;font-size:12px;color:#536782}
+.ec-grid>div:first-child{background:#153a78;color:#eaf3ff;border-color:#153a78}
+#economy-desk .ec-grid>div:first-child small{color:#cfdefc}
+.ec-grid strong{font-weight:650;font-size:clamp(18px,1.7vw,25px);color:var(--ink);letter-spacing:-.6px}
+.ec-grid>div:first-child strong{color:white}
+.ec-kpis{padding:14px 10px;border-radius:9px;background:#f6f8fc;gap:6px;margin:15px 0}
+.ec-kpis strong{font-size:16px;color:#173b74}
+#economy-desk .ec-kpis small{font-size:11px}
+.ec-split{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);align-items:start;gap:14px}
+.ec-version{border-radius:6px;background:var(--ec-tint);padding:4px 8px;font-size:11px;white-space:nowrap;color:#1e51bc}
+.ec-list{position:relative;max-height:min(57vh,615px);overflow:auto;overscroll-behavior:contain;margin-bottom:10px}
+.ec-card>input{width:100%;margin:12px 0}
+#economy-desk :is(.ec-listing,.ec-preview summary,.ec-head){display:grid;grid-template-columns:minmax(0,1fr) 16% 20% 20%;align-items:center;text-align:right;gap:3px;font-size:12px;min-height:32px;padding:5px 7px}
+#economy-desk :is(.ec-listing,.ec-preview summary,.ec-head)>span:first-child{text-align:left}
+.ec-head{background:#f0f4f9;font-weight:600;color:#4e617c;border-radius:6px}
+#economy-desk button.ec-listing{width:100%;border:0;border-bottom:1px solid #edf1f5;min-height:51px;border-radius:0;font-weight:500}
+.ec-listing b{display:block;font-weight:630}
+#economy-desk .ec-listing small{display:block;font-size:11px}
+.ec-listing[aria-pressed=true]{box-shadow:inset 3px 0 #2e63ed}
+.ec-config{display:grid;grid-template-columns:1.45fr .8fr 1fr;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.ec-config :is(input,select){width:100%;min-width:0;min-height:37px}
+.ec-config :is(.ec-title,.ec-why,.ec-explain,.form-error){grid-column:1/-1}
+.ec-config .form-error:empty{display:none}
+.ec-config .ec-explain{background:#eaf7f2;padding:10px 12px;font-size:12px;border-radius:7px;color:#17604e}
+.ec-config button{white-space:nowrap}
+.ec-preview details{border-bottom:1px solid #eff2f6}
+.ec-preview summary{cursor:pointer}
+.ec-preview summary:hover{background:#f5f8ff}
+.ec-preview summary span:first-child:before{content:'+';color:var(--blue);margin-right:5px}
+.ec-preview details[open] summary span:first-child:before{content:'−'}
+.ec-preview details p{padding:4px 8px 10px}
+.ec-log{display:grid;grid-template-columns:1fr 1.2fr 1fr;gap:10px;border-top:1px solid var(--line);padding:12px 0}
+#economy-desk .ec-card>.ec-title+.ec-log{margin-top:12px}
+#ec-editor{scroll-margin-top:110px}
+@media(min-width:901px) and (max-width:1190px){.ec-split{grid-template-columns:1fr 1.15fr}.ec-grid,.ec-split{gap:8px}.ec-card{padding:10px}.ec-config{grid-template-columns:1fr 1fr}.ec-config label:first-child{grid-column:1/-1}}
+@media(max-width:900px){.ec-split{grid-template-columns:minmax(0,1fr)}.ec-list{max-height:29vh}.ec-card,.ec-grid>div{padding:12px}.ec-grid{gap:8px}.ec-log{grid-template-columns:1fr 1fr}.ec-log>span{grid-column:1/-1}}
+@media(max-width:640px){.ec-grid,.ec-config{grid-template-columns:repeat(2,minmax(0,1fr))}.ec-config label:first-child{grid-column:1/-1}.ec-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.ec-kpis>div{gap:1px}.ec-title p{font-size:11px}#economy-desk :is(.ec-listing,.ec-preview summary,.ec-head){padding-inline:4px;font-size:11px}.ec-list{max-height:210px}.ec-card{padding:10px}.ec-title h1{font-size:18px}.ec-listing[aria-pressed=true]{box-shadow:inset 2px 0 var(--blue)}}

@@ -1,3 +1,4 @@
+const econ=require('./economy.cjs'),store=require('./economy-store.cjs')
 const {randomUUID}=require('node:crypto')
 const opposite=s=>s==='away'?'home':'away'
 const teamKinds=['toss','winner']
@@ -91,7 +92,7 @@ function evaluate(q,m){
  return finish(true,yes(runs>=t))
 }
 const state=(q,m)=>q.result==='refund'?'refunded':q.result?'settled':evaluate(q,m).closed?'locked':(q.paused||m.stopped||m.interrupted)?'suspended':'open'
-const earned=(p,result)=>result==='refund'?p.stake:p.side===result?Math.floor(p.stake*p.rate10/10):0
+const earned=(p,result)=>result==='refund'?p.stake:p.side===result?econ.price(p.economy,p.stake,Math.floor(p.stake*p.rate10/10)):0
 async function history(c,id){
  const rows=(await c.query(`SELECT p.side,p.stake,p.reward,p.at,q.*,p.rate10 AS accepted_rate,p.at AS picked_at,m.home,m.away
   FROM cricket_picks p JOIN challenges q ON q.id=p.challenge JOIN matches m ON m.id=q.match
@@ -123,16 +124,17 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
    COALESCE((SELECT json_agg(b ORDER BY b.id) FROM balls b WHERE b.match=m.id),'[]') balls,
    COALESCE((SELECT json_agg(row_to_json(y) ORDER BY y.at,y.id) FROM (
     SELECT q.*,${admin?"(SELECT json_build_object('entries',count(*),'points',coalesce(sum(stake),0)) FROM cricket_picks WHERE challenge=q.id) totals,":""}
-    CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10) END mine
+    CASE WHEN p.player IS NULL THEN NULL ELSE json_build_object('side',p.side,'stake',p.stake,'reward',p.reward,'version',p.version,'rate10',p.rate10,'economy',p.economy) END mine
     FROM challenges q LEFT JOIN cricket_picks p ON p.challenge=q.id AND p.player=$1
     WHERE q.match=m.id) y),'[]') challenges
    FROM matches m WHERE ($2::uuid IS NULL OR m.id=$2)
    ORDER BY (status='live') DESC,(status='scheduled') DESC,CASE WHEN status='scheduled' THEN starts END,starts DESC LIMIT 100`,[u?.id||null,id])).rows
+  const policy=await store.terms(c,econ.PICK)
   for(const m of rows){
    Object.assign(m,scoreboard(m,m.balls))
    if(!admin)m.challenges=m.challenges.filter(q=>!q.replaced_by||q.mine)
    for(const q of m.challenges){
-    Object.assign(q,{title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
+    Object.assign(q,{economy:q.mine?q.mine.economy||econ.fallback:policy,title:title(q),status:state(q,m),teams:teamKinds.includes(q.kind)})
     if(q.kind==='exact'||Object.hasOwn(overEvents,q.kind)){
      const balls=m.balls.filter(x=>x.innings===q.innings&&x.over===q.over_no)
      if(balls.length)q.measured=overStat(q.kind,balls)
@@ -172,9 +174,10 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
    if(stake<100)fail('Minimum entry is 100 PTS.')
    if((b.rate10??20)!==q.rate10)fail('Rate changed. Reopen the slip.',409)
    if(await one(c,'SELECT id FROM ledger WHERE id=$1',[id]))fail('Request ID already used.',409)
-   await change(c,id,u.id,-stake,'Cricket · '+title(q))
+   const economy=store.accept(await store.terms(c,econ.PICK),b,stake)
+   await change(c,id,u.id,-stake,'Cricket · '+title(q),id)
    await publish(c,'cricket-entries')
-   return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake,rate10) VALUES($1,$2,$3,$4,$5,$6) RETURNING *',[id,q.id,u.id,b.side,stake,q.rate10])
+   return one(c,'INSERT INTO cricket_picks(id,challenge,player,side,stake,rate10,economy) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[id,q.id,u.id,b.side,stake,q.rate10,JSON.stringify(economy)])
   }),true)
   return
  }
@@ -297,7 +300,7 @@ function register({db,surface,route,transaction,one,fail,amount,label,iso,uuid,a
   // Credit positive adjustments before debits within each player's settlement.
   transfers.sort((a,b)=>a.p.player.localeCompare(b.p.player)||b.delta-a.delta)
   for(const {p,q,reward,delta} of transfers){
-   await change(c,randomUUID(),p.player,delta,(q.before?'Correction':q.result==='refund'?'Refund':'Reward')+' · '+q.title)
+   await change(c,randomUUID(),p.player,delta,(q.before?'Correction':q.result==='refund'?'Refund':'Reward')+' · '+q.title,p.id)
    await c.query('UPDATE cricket_picks SET reward=$2 WHERE id=$1',[p.id,reward])
   }
   await audit(c,u,'cricket.settle',{match:m.id,changes,reason,adjustments:transfers.length})

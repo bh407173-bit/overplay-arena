@@ -71,7 +71,7 @@ function airGame(g,r,history,last){
  ${!me?'<small class="practice-note">Guest practice · 100 PTS · Resets on refresh</small>':''}
  </div><aside>
  <section class="panel"><h2>Your flights</h2>${own.map(x=>`<div class="scoreline"><span>${x.stake} PTS</span><b>${x.done?outcome(x):'In flight'}</b></div>`).join('')||'<p>Start a flight to see your history here.</p>'}</section>
- <section class="panel rules"><h2>Rules</h2><p>${esc(g.help)}</p><details><summary>Fairness & timing</summary><p>One independent draw per flight. After the 3-second countdown, the multiplier grows as exp(seconds / 6), rounded down to 2 decimals. Collect before the server deadline. Network delay counts.</p><p>Duration in ms = 1800 + floor(16000 × first 8 hexadecimal seed digits / 2³²). Verify the seed as UTF-8 with SHA-256.</p>
+ <section class="panel rules"><h2>Rules</h2><p>${esc(g.help)}</p><details><summary>Fairness & timing</summary><p>One independent draw per flight. After the 3-second countdown, the multiplier grows as exp(seconds / 6), rounded down to 2 decimals. Collect before the server deadline. Network delay counts.</p><p>${s?.draw===1?'Duration in ms = 1800 + floor(16000 × first 8 hexadecimal seed digits / 2³²).':'Read the first two 8-digit hex words A and B. Redraw if A ≥ 4294967000 or B ≥ 4294960000. When A mod 1000 is zero, duration is 24000 + B mod 1000 ms. Otherwise it is 1800 + B mod 16000 ms.'} Verify the seed as UTF-8 with SHA-256.</p>
  ${s?.commit?'<p>Commitment</p><code>'+esc(s.commit)+'</code>':''}${s?.seed?'<p>Seed · '+s.lifetime+' ms</p><code>'+esc(s.seed)+'</code>':''}</details></section></aside></div>`
 }
 let syncBusy=false
@@ -107,7 +107,7 @@ function animateAir(el){
   const demo=!r,ms=demo?(motion?(t-origin+5800)%12500:5300):r.done?s.ended-s.launch:s.serverTime-s.launch+t-s.base
   const stale=!demo&&!r.done&&t-s.base>2300
   const mode=demo?'Practice preview':r.done?s.collected?'Collected · settled':'Flight ended · settled':stale?'Reconnecting…':ms<0?'Takeoff in '+Math.ceil(-ms/1000):'Running'
-  const cents=r?.done?s.cents:Math.floor(100*Math.exp(Math.max(0,Math.min(ms,17800))/6000))
+  const cents=r?.done?s.cents:Math.floor(100*Math.exp(Math.max(0,Math.min(ms,25000))/6000))
   if(stage!==mode){stage=mode;status.textContent=mode;el.dataset.mode=mode.split(' ')[0];if(!demo){ping(ms<0?420:800);if(mode==='Running')flyby(1);if(r.done)flyby(.45)}}
   const display=stale?'—':(cents/100).toFixed(2)+'×'
   if(text.textContent!==display)text.textContent=display
@@ -115,10 +115,10 @@ function animateAir(el){
    const position=s?.positions?.[i],off=i===1&&!position
    const disabled=mode!=='Running'||pending||!!off||position?.paid!=null
    if(btn.disabled!==disabled)btn.disabled=disabled
-   const amount=position?.paid!=null?'Saved · '+position.paid+' PTS':off?(r&&!r.done?'Inactive':'Optional'):mode==='Running'?Math.floor((position?.stake||r.stake)*cents/100)+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
+   const amount=position?.paid!=null?'Saved · '+position.paid+' PTS':off?(r&&!r.done?'Inactive':'Optional'):mode==='Running'?Math.min((r.economy?.cap??1000000)-r.reward,arenaReturn.flight(r.economy,position?.stake||r.stake,Math.floor((position?.stake||r.stake)*cents/100),Math.min(24998,ms)))+' PTS':stale?'Offline':r?.done?'Settled':'After takeoff'
    if(btn.lastElementChild.textContent!==amount)btn.lastElementChild.textContent=amount
   })
-  const p=Math.min(1,Math.max(0,ms/17800)),x=36+267*p,y=190-139*p*p
+  const p=Math.min(1,Math.max(0,ms/25000)),x=36+267*p,y=190-139*p*p
   seconds.style.setProperty('--elapsed',p*100+'%')
   el.querySelector('.timer-bar').style.transform='scaleX('+Math.max(0,Math.min(1,-ms/3000))+')'
   const d='M 0 190 L 36 190 Q '+(36+(x-36)*.5)+' 190 '+x+' '+y

@@ -3,7 +3,8 @@ const f=require('../flight.cjs')
 for(let i=0;i<200;i++){
  const s=f.create(0),end=s.launch+s.lifetime
  assert.equal(s.launch,3000)
- assert.ok(s.lifetime>=1800&&s.lifetime<17800)
+ assert.ok(s.lifetime>=1800&&s.lifetime<17800||s.lifetime>=24000&&s.lifetime<25000)
+ assert.equal(s.lifetime,f.duration(s.seed))
  assert.equal(f.phase(s,2999),'WAITING')
  assert.throws(()=>f.step(s,'Collect',2999))
  assert.throws(()=>f.step(s,'Boost',3001))

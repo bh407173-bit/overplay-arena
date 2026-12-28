@@ -1,0 +1,27 @@
+#main .game-title .rate-badge{display:grid;align-content:center;gap:1px;padding:2px 8px;background:#103a37;border:1px solid #206459;color:#c6fff1;line-height:1.1;white-space:nowrap;font-size:11px}
+#main .game-title .rate-badge small{font:500 10px/1.1 system-ui;color:#9cdccf}
+#rate-review,body #game-info:has(.rate-sheet){width:min(450px,95vw);padding:15px;background:#101b25;color:white;max-height:85dvh;border:1px solid #36505b;border-radius:16px;box-shadow:0 12px 48px #0008;color-scheme:dark}
+#rate-review::backdrop,#game-info:has(.rate-sheet)::backdrop{background:#031119bb}
+#rate-review[open]{display:flex;flex-direction:column}
+#rate-review .rate-scroll{overflow:auto}
+#rate-review form{display:flex;gap:10px;padding-top:12px}
+#rate-review button{flex:auto;min-height:42px;color:#daebec;background:#213440}
+#rate-review button:last-child{background:#6ce3bf;color:#083126;font-weight:700}
+body .rate-sheet{font:500 13px/1.5 system-ui;color:#dae8f0;text-align:left;font-variant-numeric:tabular-nums;padding:6px 2px}
+body .rate-sheet .rate-head,body .rate-sheet .rate-pair{display:flex;justify-content:space-between;align-items:center}
+body .rate-sheet .rate-head{justify-content:flex-start;gap:10px;margin-bottom:10px}
+body .rate-sheet .rate-head h2{margin:0;color:#fff;font-size:18px}
+.rate-sheet .rate-head span{color:#8ee8cf;background:#214442;padding:1px 6px;border-radius:6px}
+body .rate-sheet strong{color:#80eccb}
+body .rate-sheet p{color:#b1c6d6;font-size:12px;line-height:1.55;margin:10px 0}
+body .rate-sheet details{background:#182b38;border-bottom:1px solid #2c4652;padding:0 9px}
+body .rate-sheet :is(summary,.rate-cols){display:grid;grid-template-columns:1fr 26% 26%;align-items:center;text-align:right;font-size:12px;min-height:37px;cursor:pointer}
+body .rate-sheet :is(summary,.rate-cols)>:first-child{text-align:left}
+body .rate-sheet .rate-cols{padding:0 9px;background:#29414d;color:#c7d8e1;border-radius:9px 9px 0 0;cursor:default}
+body .rate-sheet summary span:before{content:'+';color:#80eccb;margin-right:6px}
+body .rate-sheet details[open] summary span:before{content:'−'}
+.rate-sheet summary b:last-child{color:#80eccb}
+.rate-sheet .rate-pair{color:#b1c6d6;font-size:12px;padding:3px 0}
+.rate-pair:last-child{padding-bottom:10px}
+.rate-bar{display:flex;border-radius:8px;overflow:hidden;height:4px;margin:0 0 8px}
+.rate-bar .gain{background:#6ce3bf}.rate-bar .miss{background:#617589}.rate-bar .even{background:#f8c361}

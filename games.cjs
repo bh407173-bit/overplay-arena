@@ -22,7 +22,7 @@ const rows = [
  ['memory','Memory Cards','Card Games','▦','Find all six pairs within 16 flips.'],
  ['puzzle','Number Puzzle','Number Puzzles','▩','Slide tiles to restore the numbered board.'],
  ['wheel','Wheel Challenge','Arcade','✺','Pick one of six numbered wheel segments.'],
- ['aviator-spribe','Flight Multiplier','Arcade','✈','Start a timed flight. Collect after launch and before the flight ends. The server receives your action before awarding PTS. Every flight lasts 1.8 to 17.799 seconds.','aviator.png'],
+ ['aviator-spribe','Flight Multiplier','Arcade','✈','Start a timed flight. Collect after launch and before the flight ends. The server receives your action before awarding PTS. 99.9% last 1.8–17.799 seconds. 0.1% last 24–24.999 seconds and reach 50× if still running.','aviator.png'],
  ['teen-patti','Teen Patti','Card Games','♠','Play three cards against three virtual seats. Peek, then show or fold. Trail beats pure sequence, sequence, flush, pair and high card. A-K-Q is highest, A-2-3 lowest.'],
  ['limbo','Limbo','Arcade','🚀','Choose a target. If the rocket reaches it, collect the target multiplier.'],
  ['chicken-road-2','Chicken Road 2','Arcade','🐔','Cross up to ten lanes. Each has a 20% risk of collision. Collect between crossings.'],

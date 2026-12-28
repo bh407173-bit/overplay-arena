@@ -2,7 +2,7 @@
 function nightRunway(){
  return `<div class="radar"></div><div class="speedlines"></div><svg viewBox="0 0 360 230" class="night" preserveAspectRatio="none" aria-hidden="true">
  <defs><pattern id="ticks" width="30" height="25" patternUnits="userSpaceOnUse"><path d="M30 0H0V25" stroke="#fff" stroke-opacity=".09" fill="none"/><circle cx="1" cy="1" r=".65" fill="#ffffff54"/></pattern></defs>
- <rect width="360" height="230" fill="url(#ticks)"/></svg><div class="seconds">${[0,3,6,9,12,15,18].map(t=>'<i>'+t+'s</i>').join('')}</div><span class="timer-bar"></span>`
+ <rect width="360" height="230" fill="url(#ticks)"/></svg><div class="seconds">${[0,5,10,15,20,25].map(t=>'<i>'+t+'s</i>').join('')}</div><span class="timer-bar"></span>`
 }
 function redJet(){
  return `<svg viewBox="-48 0 310 139" class="airliner" aria-hidden="true">

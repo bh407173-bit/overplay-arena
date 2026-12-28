@@ -411,11 +411,13 @@ function filterList(){
 function paint(){
  logout.hidden=false
  const d=dashboard,owner=d.user.role==='admin',manager=d.user.role==='game_change'
- const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Graphics','Results','Simulation']:[]),...(owner?['Ledger','Staff','Lobby','Logs']:[])]
+ const tabs=['Dashboard',...(!manager?['Accounts']:[]),...(owner||manager?['Cricket','Games','Graphics','Results','Simulation']:[]),...(owner?['Economy','Ledger','Staff','Lobby','Logs']:[])]
  const desired=(location.hash||'#dashboard').slice(1)
  const tab=tabs.some(x=>x.toLowerCase()===desired)?desired:'dashboard'
  let content=''
- if(tab==='accounts'||tab==='staff'){
+ if(tab==='economy'){
+  content='<section id="economy-desk" aria-label="Game economy"><div class="skeleton"></div></section>'
+ }else if(tab==='accounts'||tab==='staff'){
   content=directory(d,tab==='staff')
  }else if(tab==='cricket'){
   content=desk()
@@ -465,12 +467,14 @@ function paint(){
  }
  const offset=app.querySelector('.admin-nav')?.scrollLeft||0
  app.innerHTML=navigation(tabs,tab,d.user)+content
+ if(tab==='economy')loadEconomy()
  const nav=app.querySelector('.admin-nav')
  nav.scrollLeft=offset
  const pageLink=nav.querySelector('[aria-current]')
  if(pageLink&&nav.scrollWidth>nav.clientWidth){
   const box=pageLink.getBoundingClientRect()
   if(box.left<0||box.right>innerWidth)nav.scrollLeft+=box.left-16
+  if(tab==='economy')requestAnimationFrame(()=>{nav.scrollLeft=pageLink.offsetLeft-nav.offsetLeft-12})
  }
  app.querySelectorAll('.responsive-table').forEach(t=>{
   const field=document.createElement('input')

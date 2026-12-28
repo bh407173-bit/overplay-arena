@@ -26,7 +26,7 @@ function pickLine(m,q){
   <div class="line-caption"><strong>${esc(label)}</strong><span>Rate</span><span>Return</span></div>
   ${['home','away'].map(side=>{
    const selected=q.mine?.side===side
-   const reward=Math.floor((q.mine?.stake??100)*(q.mine?.rate10??q.rate10)/10)
+   const reward=arenaReturn(q.economy,q.mine?.stake??100,Math.floor((q.mine?.stake??100)*(q.mine?.rate10??q.rate10)/10))
    const note=selected?'<small class="my-pick">Your pick · '+pickPoints(q.mine.stake)+'</small>':''
    return `<div class="team-line"><strong>${crest(m,side)}<span>${esc(m[side])}${note}</span></strong>
     <div class="answers ${q.status}"><button type="button" class="team-pick ${q.result===side?'correct':''}" data-predict="${q.id}" data-side="${side}" aria-pressed="${selected}" aria-label="Pick ${esc(m[side])} at ${rate}, ${header}" ${q.status==='open'?'':'disabled'}>
@@ -37,7 +37,7 @@ function pickLine(m,q){
 function pickRecord(m,q){
  const p=q.mine
  const status=!q.result?'Pending':q.result==='refund'?'Refunded':q.result===p.side?'Won':'Lost'
- return `<div class="pick-record"><div><strong>${esc(q.title)}</strong><small>${esc(sideName(m,p.side))} · ${pickPoints(p.stake)} at ${pickRate(q)}</small></div><span class="${status}">${status}<small>${q.result?pickPoints(p.reward):pickPoints(Math.floor(p.stake*p.rate10/10))+' if correct'}</small></span></div>`
+ return `<div class="pick-record"><div><strong>${esc(q.title)}</strong><small>${esc(sideName(m,p.side))} · ${pickPoints(p.stake)} at ${pickRate(q)}</small></div><span class="${status}">${status}<small>${q.result?pickPoints(p.reward):pickPoints(arenaReturn(q.economy,p.stake,Math.floor(p.stake*p.rate10/10)))+' if correct'}</small></span></div>`
 }
 function dismissPick(focus=false){
  const active=main.querySelector('[data-editing]')
@@ -87,7 +87,7 @@ function attachPick(previous){
 function checkPick(match){
  if(!draft)return
  const b=draft.entry,q=match?.challenges.find(x=>x.id===b.challenge)
- if(q?.status!=='open'||match.gate!==b.gate||q.gate!==b.marketGate||q.mine?.version!==b.version||q.mine?.side!==draft.original){
+ if(q?.status!=='open'||match.gate!==b.gate||q.gate!==b.marketGate||q.economy?.rev!==b.policyRev||q.mine?.version!==b.version||q.mine?.side!==draft.original){
   const sending=draft.sending
   dismissPick()
   if(!sending)toast('This selection changed. Check the latest options.')
@@ -102,7 +102,7 @@ function choose(id,side){
  if(q.mine?.side===side){dismissPick();return toast('This is your current pick.')}
  const stake=q.mine?.stake??(same?draft.entry.stake:100)
  dismissPick()
- const b={match:m.id,challenge:id,side,stake,rate10:q.mine?.rate10??q.rate10,gate:m.gate,marketGate:q.gate,request:crypto.randomUUID(),version:q.mine?.version}
+ const b={policyRev:q.economy?.rev,match:m.id,challenge:id,side,stake,rate10:q.mine?.rate10??q.rate10,gate:m.gate,marketGate:q.gate,request:crypto.randomUUID(),version:q.mine?.version}
  const guest=!me||practice,canEdit=!q.mine&&(!guest||me?.pts>100)
  const sideLabel=sideName(m,side)
  const threshold=!q.teams?' '+pickThreshold(q,side):''
@@ -126,12 +126,12 @@ function choose(id,side){
   ${input}
   <div class="pick-estimate"><div class="estimate-labels"><span>Total return</span><span>Net gain</span></div>
   <div id="return" role="status"></div></div>
-  <p class="pick-note">Return includes entry. A wrong pick returns 0 PTS.</p>
+  <p class="pick-note">Base rate · ${(q.economy?.bps||0)/100}% off profit · Max ${pickPoints(q.economy?.cap||1000000)}. Return includes entry. A miss pays 0. Match outcomes have no fixed probability.</p>
   <p class="form-error" role="alert"></p>
   <div class="pick-actions"><button id="cancelPick" type="button">Cancel</button><button class="gold" type="submit">${tick()}<span></span></button></div>
   </div></form>`
  const field=slip.querySelector('input'),submit=slip.querySelector('[type=submit]'),error=slip.querySelector('.form-error')
- const cap=()=>Math.min(10000,me?.pts??100)
+ const cap=()=>Math.min(10000,q.economy?.cap??10000,me?.pts??100)
  const ticket={entry:b,original:q.mine?.side,sending:false,update}
  draft=ticket
  function update(){
@@ -151,7 +151,7 @@ function choose(id,side){
    for(const btn of slip.querySelectorAll('[data-limit]'))btn.disabled=max<100
   }
   const valid=q.mine||Number.isSafeInteger(b.stake)&&b.stake>=100&&b.stake<=max
-  const total=Math.floor(b.stake*b.rate10/10)
+  const total=valid?arenaReturn(q.economy,b.stake,Math.floor(b.stake*b.rate10/10)):0
   slip.querySelector('#return').innerHTML='<strong>'+(valid?pickPoints(total):'—')+'</strong> · <b>'+(valid?'+'+pickPoints(total-b.stake):'—')+'</b>'
   submit.disabled=!valid
   submit.querySelector('span').textContent=q.mine?'Change pick':valid?'Confirm · '+b.stake+' PTS':'Confirm pick'
