@@ -9,6 +9,7 @@ const {games,init,view,step}=require('./games.cjs')
 const scores=require('./feed.cjs').provider(process.env)
 const econ=require('./economy.cjs'),store=require('./economy-store.cjs')
 const cricket=require('./cricket.cjs')
+const hub=require('./hub.cjs')
 const production=process.env.NODE_ENV==='production'
 if(production&&!process.env.DATABASE_URL)throw new Error('DATABASE_URL is required in production.')
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL}):null
@@ -652,6 +653,7 @@ function appFor(surface,port){
    await publish(c,'lobby')
   }),'admin')
  }
+ hub({app,surface,db,route,transaction,one,fail,audit,publish})
  app.get('/health',async(_,res)=>{
   try{
    await db(c=>c.query('SELECT 1 FROM catalog LIMIT 1'))
@@ -664,6 +666,7 @@ function appFor(surface,port){
   next()
  })
  app.get(['/card-studio','/card-studio/index.html','/card-studio/studio.js','/card-studio/studio.css'],(req,res)=>res.redirect('/#game/teen-patti'))
+ app.get(surface==='player'?['/hub','/hub/']:['/hub-admin','/hub-admin/'],(_,res)=>res.sendFile(require('node:path').resolve('public',surface==='player'?'hub.html':'hub-admin.html')))
  app.use(express.static('public',{index:false,setHeaders:(r,path)=>{
   if(/\.(webp|svg|mp4|png|jpg|woff2)$/i.test(path))r.set('Cache-Control','public, max-age=86400, stale-while-revalidate=3600')
   else r.set('Cache-Control','no-cache')
@@ -705,8 +708,9 @@ async function start(){
    await c.query('SELECT pg_advisory_xact_lock(2164561201)')
    await c.query(readFileSync('before-v5.sql','utf8'))
    await c.query(readFileSync('schema.sql','utf8'))
+   await c.query(readFileSync('hub.sql','utf8'))
   })
-  else await c.exec(readFileSync('schema.sql','utf8'))
+  else await c.exec(readFileSync('schema.sql','utf8')+'\n'+readFileSync('hub.sql','utf8'))
   await transaction(c,async()=>{
    for(const name of new Set(Object.values(games).map(g=>g.category)))await c.query('INSERT INTO categories(name) VALUES($1) ON CONFLICT DO NOTHING',[name])
    for(const [i,g] of Object.values(games).entries()){

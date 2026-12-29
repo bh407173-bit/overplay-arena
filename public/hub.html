@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FF5A3D">
+<title>Game Hub</title>
+<link rel="stylesheet" href="/hub.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar__row">
+    <a class="brand" href="/hub" id="brand">OverPlay Arena</a>
+    <div class="topbar__right">
+      <div class="balance" id="balance" hidden><span class="balance__label">Balance</span><strong id="balanceValue">0</strong></div>
+      <a class="iconbtn" href="/" aria-label="Home">⌂</a>
+    </div>
+  </div>
+  <div class="searchwrap">
+    <input id="search" type="search" placeholder="Search games or providers" autocomplete="off" aria-label="Search games">
+  </div>
+</header>
+
+<div id="notice" class="notice" hidden></div>
+
+<nav class="chips" id="categories" aria-label="Game categories"></nav>
+
+<section class="banner">
+  <div class="banner__text">
+    <span class="banner__kicker" id="bannerKicker">MOST POPULAR GAMES</span>
+    <h1 id="headline">Game Hub</h1>
+    <p id="subheading">Slots, live tables, fish games and mini games in one place.</p>
+  </div>
+  <div class="banner__badge" id="bannerBadge">2,000+</div>
+</section>
+
+<div class="filters">
+  <label class="select">
+    <span>Provider</span>
+    <select id="vendor"><option value="">All providers</option></select>
+  </label>
+  <div class="sorttabs" id="sorttabs">
+    <button data-sort="popular" class="active" type="button">Popular</button>
+    <button data-sort="az" type="button">A–Z</button>
+  </div>
+</div>
+
+<main>
+  <div class="grid" id="grid"></div>
+  <div id="empty" class="empty" hidden>No games match that search.</div>
+  <button id="more" class="more" type="button" hidden>Show more games</button>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet__card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <button class="sheet__close" id="sheetClose" type="button" aria-label="Close">✕</button>
+    <div class="sheet__media"><img id="sheetImg" alt=""></div>
+    <div class="sheet__meta">
+      <span class="tag" id="sheetVendor"></span>
+      <span class="tag tag--soft" id="sheetCategory"></span>
+    </div>
+    <h2 id="sheetTitle"></h2>
+    <p class="sheet__note" id="sheetNote"></p>
+    <button class="sheet__play" id="sheetPlay" type="button">Open game</button>
+    <p class="sheet__message" id="sheetMessage" hidden></p>
+  </div>
+</div>
+
+<nav class="bottomnav">
+  <a href="/" class="bottomnav__item">Home</a>
+  <a href="/hub" class="bottomnav__item active">Games</a>
+  <a href="/#wallet" class="bottomnav__item">Wallet</a>
+  <a href="/#profile" class="bottomnav__item">Account</a>
+</nav>
+
+<script src="/hub.js" defer></script>
+</body>
+</html>

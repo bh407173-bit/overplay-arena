@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Game Hub Control</title>
+<link rel="stylesheet" href="/hub-admin.css">
+</head>
+<body>
+<header class="bar">
+  <div class="bar__title">Game Hub Control</div>
+  <div class="bar__right"><span id="who"></span><button id="logout" class="btn btn--ghost" type="button" hidden>Sign out</button></div>
+</header>
+
+<main>
+  <section id="loginBox" class="panel panel--narrow">
+    <h1>Admin sign in</h1>
+    <p class="muted">Use an administrator or game-management account.</p>
+    <form id="loginForm">
+      <label>Username<input id="loginUser" autocomplete="username" required></label>
+      <label>Password<input id="loginPass" type="password" autocomplete="current-password" required></label>
+      <button class="btn" type="submit">Sign in</button>
+      <p class="error" id="loginError" hidden></p>
+    </form>
+  </section>
+
+  <div id="app" hidden>
+    <section class="stats" id="stats"></section>
+
+    <section class="panel">
+      <h2>Hub settings</h2>
+      <div class="grid2">
+        <label>Brand<input id="sBrand"></label>
+        <label>Headline<input id="sHeadline"></label>
+        <label>Subheading<input id="sSub"></label>
+        <label>Announcement<input id="sAnnounce"></label>
+        <label>Accent colour<input id="sAccent" placeholder="#FF5A3D"></label>
+        <label class="check"><input id="sSports" type="checkbox"> Show Sports category</label>
+      </div>
+      <div class="row">
+        <button class="btn" id="saveSettings" type="button">Save settings</button>
+        <span class="ok" id="settingsMsg" hidden></span>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Games</h2>
+      <div class="filters">
+        <input id="q" type="search" placeholder="Search name or provider">
+        <select id="fCategory"><option value="">All categories</option></select>
+        <select id="fVendor"><option value="">All providers</option></select>
+        <select id="fStatus">
+          <option value="">All statuses</option>
+          <option value="on">Enabled</option>
+          <option value="off">Disabled</option>
+          <option value="hot">Featured</option>
+        </select>
+        <button id="refresh" class="btn btn--ghost" type="button">Refresh</button>
+      </div>
+
+      <div class="bulk">
+        <span>Apply to the current filter:</span>
+        <button class="btn btn--small" data-bulk="enable" type="button">Enable all</button>
+        <button class="btn btn--small btn--ghost" data-bulk="disable" type="button">Disable all</button>
+        <button class="btn btn--small btn--ghost" data-bulk="feature" type="button">Feature all</button>
+        <button class="btn btn--small btn--ghost" data-bulk="unfeature" type="button">Unfeature all</button>
+        <button class="btn btn--small btn--danger" id="resetAll" type="button">Reset all overrides</button>
+        <span id="bulkMsg" class="muted"></span>
+      </div>
+
+      <div class="tablewrap">
+        <table>
+          <thead>
+            <tr><th>Game</th><th>Provider</th><th>Category</th><th>On</th><th>Hot</th><th>Order</th><th>Title</th><th>Plays</th><th></th></tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="prev" class="btn btn--small btn--ghost" type="button">Previous</button>
+        <span id="pageInfo" class="muted"></span>
+        <button id="next" class="btn btn--small btn--ghost" type="button">Next</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="/hub-admin.js" defer></script>
+</body>
+</html>
