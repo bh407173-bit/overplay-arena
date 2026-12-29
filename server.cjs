@@ -2,6 +2,7 @@ const express=require('express')
 const {Pool}=require('pg')
 const bcrypt=require('bcryptjs')
 const {createServer}=require('node:http')
+const gzip=require('node:util').promisify(require('node:zlib').gzip)
 const {randomUUID,randomBytes,createHash}=require('node:crypto')
 const {readFileSync}=require('node:fs')
 const {Server}=require('socket.io')
@@ -90,8 +91,8 @@ function playerBundles(app){
    else res.send(raw)
   })
  }
- bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile club pricing')
- bundle('js','returns pricing arena pack studio effects quality ground sport play picks member mobile club player')
+ bundle('css','style exchange pack cricket premium arena pro v5 play picks mobile club pricing hub')
+ bundle('js','returns pricing arena pack studio effects quality ground sport play picks member mobile club hub player')
 }
 function appFor(surface,port){
  const app=express()
@@ -155,6 +156,13 @@ function appFor(surface,port){
      if(role==='games'&&!['admin','game_change'].includes(user.role))fail('Game management permission required.',403)
      return fn(c,req,res,user,cookie)
     })
+    if(req.method==='GET'&&req.path==='/api/hub'){
+     res.vary('Accept-Encoding')
+     if(req.acceptsEncodings('gzip','identity')==='gzip'){
+      const compressed=await gzip(JSON.stringify(result),{level:3})
+      return res.type('json').set('Content-Encoding','gzip').send(compressed)
+     }
+    }
     res.json(result??{ok:true})
    }catch(e){next(e)}
   }
@@ -653,7 +661,7 @@ function appFor(surface,port){
    await publish(c,'lobby')
   }),'admin')
  }
- hub({app,surface,db,route,transaction,one,fail,audit,publish})
+ hub({app,surface,db,route,transaction,one,fail,audit,publish,active})
  app.get('/health',async(_,res)=>{
   try{
    await db(c=>c.query('SELECT 1 FROM catalog LIMIT 1'))
@@ -666,7 +674,8 @@ function appFor(surface,port){
   next()
  })
  app.get(['/card-studio','/card-studio/index.html','/card-studio/studio.js','/card-studio/studio.css'],(req,res)=>res.redirect('/#game/teen-patti'))
- app.get(surface==='player'?['/hub','/hub/']:['/hub-admin','/hub-admin/'],(_,res)=>res.sendFile(require('node:path').resolve('public',surface==='player'?'hub.html':'hub-admin.html')))
+ if(surface==='player')app.get(['/hub','/hub/','/hub.html'],(_,res)=>res.redirect('/#hub'))
+ else app.get(['/hub-admin','/hub-admin/'],(_,res)=>res.sendFile(require('node:path').resolve('public','hub-admin.html')))
  app.use(express.static('public',{index:false,setHeaders:(r,path)=>{
   if(/\.(webp|svg|mp4|png|jpg|woff2)$/i.test(path))r.set('Cache-Control','public, max-age=86400, stale-while-revalidate=3600')
   else r.set('Cache-Control','no-cache')

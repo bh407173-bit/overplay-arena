@@ -43,6 +43,7 @@ async function run(){
   }finally{await c.end()}
   await Promise.all([start('player',env.PORT),start('admin',env.ADMIN_PORT)])
  }else await start('',env.PORT)
+ await test('test/hub.cjs')
  await test('test/smoke.cjs')
  if(process.env.BROWSER_TEST==='1')await test('test/cricket-browser.cjs')
  if(process.env.BROWSER_TEST==='1')await test('test/browser.cjs')

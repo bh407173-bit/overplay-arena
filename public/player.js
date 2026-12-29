@@ -217,7 +217,7 @@ function home(all){
  if(prefs.brand&&prefs.brand!=='OverPlay Arena')document.querySelector('.brand span:last-child').textContent=prefs.brand
  const notices=(prefs.maintenance?'<p class="notice">Maintenance in progress. You can still preview games.</p>':'')+(prefs.announcement?`<p class="notice">${esc(prefs.announcement)}</p>`:'')
  const studios=['',...new Set(lobby.games.map(collection))]
- return `<div class="library ${all?'all-titles':''}">${notices}${all?'':highlights()}
+ return `<div class="library ${all?'all-titles':''}">${notices}${all?'':highlights()+'<arena-hub></arena-hub><h2 class="originals-label">OverPlay originals</h2>'}
  <div class="browse-tools">
  <nav class="providers" aria-label="Studios">${studios.map(v=>button(v||'All studios',`data-provider="${esc(v)}" aria-pressed="${v===studio}"`)).join('')}</nav>
  <select hidden aria-label="Filter by studio" id="studio">${studios.map(v=>`<option value="${esc(v)}" ${studio===v?'selected':''}>${v||'All studios'}</option>`).join('')}</select>
@@ -461,6 +461,7 @@ async function render(){
   if(version!==page)return
   current=game;selection=undefined;markup=gamePage()
  }else if(lobby.scoreFeed&&(id==='scores'||id.startsWith('scores/')))markup=providerFrame(id)
+ else if(id==='hub')markup='<div class="library"><arena-hub expanded></arena-hub></div>'
  else if(id==='cricket')markup=cricket()
  else if(id.startsWith('match/')){
   const match=fixtures.find(m=>m.id===id.slice(6))
@@ -501,7 +502,7 @@ async function render(){
   }
  }
  if(main.querySelector("#score-board"))mountProvider()
- if(allGames||id==='home'&&libraryReturn)restoreLibrary(id)
+ if(allGames||['home','hub'].includes(id)&&libraryReturn)restoreLibrary(id)
  if(typing)document.querySelector('#find-match')?.focus({preventScroll:true})
  const canvas=main.querySelector('.replay canvas')
  if(canvas){
@@ -694,6 +695,7 @@ setInterval(()=>{
 let skipConnect=false
 const socket=io()
 socket.on('refresh',type=>{
+ if(type==='hub'||type==='lobby')customElements.get('arena-hub').refresh(type==='hub')
  if(type==='economy'){
   if(route().startsWith('match/'))routeRender()
   if(current){

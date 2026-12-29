@@ -2,17 +2,18 @@
 // Catalogue data (2,880+ games) is shipped in hub-games.json; per-game overrides live in hub_games.
 const {readFileSync}=require('node:fs')
 const path=require('node:path')
+const {challenges,matchPractice,challengeStore}=require('./hub-practice.cjs')
 
 const CATEGORY_ORDER=['Slots','Live Casino','Mini Games','Table Games','Fish Games','Sports']
 const CATEGORIES=new Set(CATEGORY_ORDER)
 
-module.exports=function hub({app,surface,db,route,transaction,one,fail,audit,publish}){
+module.exports=function hub({app,surface,db,route,transaction,one,fail,audit,publish,active}){
  const base=JSON.parse(readFileSync(path.join(__dirname,'hub-games.json'),'utf8'))
  const baseById=new Map(base.map(g=>[g.id,g]))
  const DEFAULT_SETTINGS={
   brand:'OverPlay Arena',
   headline:'Game Hub',
-  subheading:'Slots, live tables, fish games and mini games in one place.',
+  subheading:'',
   announcement:'',
   accent:'#FF5A3D',
   showSports:true,
@@ -75,35 +76,61 @@ module.exports=function hub({app,surface,db,route,transaction,one,fail,audit,pub
   }
  }
 
+ const matches=new Map(base.map(g=>[g.id,matchPractice(g)]))
  if(surface==='player'){
+  const rooms=challengeStore(fail)
+  async function ready(c,id) {
+   const game=baseById.get(id)
+   if(!game)fail('That listing is not in the hub.',404)
+   const row=await one(c,'SELECT * FROM hub_games WHERE id=$1',[id])
+   if(row?.enabled===false||((row?.category||game.category)==='Sports'&&!(await loadSettings(c)).showSports))
+    fail('This listing is unavailable.',404)
+   if((await one(c,"SELECT value FROM settings WHERE key='maintenance'"))?.value)
+    fail('Practice is paused for maintenance.',409)
+   const key=matches.get(game.id)
+   if(!challenges.has(key)&&!await one(c,'SELECT id FROM catalog WHERE id=$1 AND '+active,[key]))
+    fail('This practice game is paused.',409)
+   return {game,key}
+  }
   route('get','/hub',async(c)=>{
    const [list,settings]=await Promise.all([merged(c),loadSettings(c)])
    const visible=list.filter(g=>g.enabled&&(settings.showSports||g.category!=='Sports'))
+   const available=new Map((await c.query('SELECT id,name FROM catalog WHERE '+active)).rows.map(r=>[r.id,r.name]))
+   const practice=Object.fromEntries([...new Set(matches.values())].map(key=>[key,challenges.get(key)||available.get(key)||null]))
    const counts={};for(const g of visible)counts[g.category]=(counts[g.category]||0)+1
    return {
-    settings:publicSettings(settings),
+    settings:publicSettings(settings),practice,free:[...challenges.keys()],
     categories:CATEGORY_ORDER.filter(k=>counts[k]).map(k=>({id:k,name:k,count:counts[k]})),
     vendors:[...new Set(visible.map(g=>g.vendor))].map(code=>({code,name:visible.find(g=>g.vendor===code).vendorName})),
-    games:visible.map(g=>({id:g.id,name:g.name,vendor:g.vendor,vendorName:g.vendorName,category:g.category,image:g.image,featured:g.featured})),
+    games:visible.map(g=>({id:g.id,name:g.name,vendor:g.vendor,vendorName:g.vendorName,category:g.category,image:g.image,featured:g.featured,practice:matches.get(g.id)})),
     total:visible.length,
    }
   })
 
   route('post','/hub/play',async(c,q)=>transaction(c,async()=>{
-   const game=baseById.get(String(q.body.id||''))
-   if(!game)fail('That game is not in the hub.',404)
-   const row=await one(c,`INSERT INTO hub_games(id,plays) VALUES($1,1)
-    ON CONFLICT(id) DO UPDATE SET plays=hub_games.plays+1 RETURNING plays`, [game.id])
-   await publish(c,'hub')
-   return {ok:true,game:{id:game.id,name:game.name,vendor:game.vendorName,category:game.category},plays:row.plays,
-    message:'This title is provided by '+game.vendorName+'. Connect your provider account in Game Hub settings to launch it.'}
+   const {game,key}=await ready(c,String(q.body?.id||''))
+   const row=await one(c,`INSERT INTO hub_games(id,featured,plays) VALUES($1,$2,1)
+    ON CONFLICT(id) DO UPDATE SET plays=hub_games.plays+1 WHERE hub_games.enabled RETURNING plays`,
+    [game.id,!!game.popular])
+   if(!row)fail('This listing is unavailable.',404)
+   return {ok:true,practice:key,...(challenges.has(key)?rooms.open(game.id,key):{})}
   }))
+  route('post','/hub/move',async(c,q)=>{
+   const room=rooms.lookup(q.body?.token)
+   await ready(c,room.id)
+   return {state:rooms.move(room,q.body)}
+  })
  }
 
  if(surface==='admin'){
   route('get','/hub-admin',async(c)=>{
    const [list,settings]=await Promise.all([merged(c),loadSettings(c)])
    const {categories,vendors}=summarize(list)
+   const names=new Map((await c.query('SELECT id,name FROM catalog WHERE '+active)).rows.map(r=>[r.id,r.name]))
+   for(const item of list){
+    const key=matches.get(item.id)
+    item.practice=challenges.get(key)||names.get(key)||'Paused'
+   }
    return {settings,categories,vendors,total:list.length,games:list}
   },'games')
 

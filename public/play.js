@@ -33,9 +33,12 @@ history.scrollRestoration='manual'
 document.addEventListener('click',event=>{
  const link=event.target.closest('.library a[href^="#game/"]')
  if(!link||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||event.button)return
- libraryReturn={game:link.hash.slice(1),route:route(),search,studio,category,y:scrollY,
-  rails:[...main.querySelectorAll('.providers,.categories')].map(rail=>rail.scrollLeft)}
+ rememberLibrary(link.hash.slice(1))
 },true)
+function rememberLibrary(game){
+ libraryReturn={game,route:route(),search,studio,category,y:scrollY,
+  rails:[...main.querySelectorAll('.providers,.categories')].map(rail=>rail.scrollLeft)}
+}
 function backRoute(){
  return libraryReturn?.game===route()?libraryReturn.route:'games'
 }

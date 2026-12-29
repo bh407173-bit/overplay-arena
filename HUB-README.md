@@ -1,4 +1,4 @@
-# Game Hub (added module)
+# Game Hub practice catalogue
 
 This release adds a DmPlay-style game hub to OverPlay Arena. The catalogue is a snapshot
 taken from the dmplay20.com game library, with the lottery section removed.
@@ -9,19 +9,19 @@ taken from the dmplay20.com game library, with the lottery section removed.
   75 Table Games, 30 Fish Games and 5 Sports providers. Each entry stores name, provider,
   category, game code and cover image URL.
 - `hub.sql` — two small tables (`hub_games`, `hub_settings`). They store overrides only:
-  enabled/disabled, featured, position, custom title, custom category and play counts.
+  enabled/disabled, featured, position, custom title, custom category and opening counts.
   Defaults come from `hub-games.json`, so no bulk import is needed.
 - `hub.cjs` — API routes.
-  - Player surface: `GET /api/hub`, `POST /api/hub/play`
+  - Player surface: `GET /api/hub`, `POST /api/hub/play`, `POST /api/hub/move`
   - Admin surface: `GET /api/hub-admin`, `POST /api/hub-admin/game`,
     `POST /api/hub-admin/bulk`, `POST /api/hub-admin/settings`, `POST /api/hub-admin/reset`
-- `public/hub.html`, `public/hub.css`, `public/hub.js` — the public hub page at `/hub`.
+- `public/hub.css`, `public/hub.js` — the shared lobby component at `/` and `/#hub`. The `/hub` link redirects to the expanded catalogue.
 - `public/hub-admin.html`, `public/hub-admin.css`, `public/hub-admin.js` — owner control
   panel at `/hub-admin` on the admin service.
 
 ## Running it
 
-1. Run `npm ci` in `website/` (or install dependencies) as usual.
+1. Run `npm ci` in the repository root.
 2. Start both services the same way you already do (`SURFACE=player` and `SURFACE=admin`).
    Startup runs `schema.sql` then `hub.sql`, both idempotent.
 3. Open `https://<player-service>/hub` for the hub.
@@ -39,14 +39,15 @@ No existing table, account, balance or game is changed.
 - Hub settings: brand name, headline, subheading, announcement strip, accent colour and
   a switch for the Sports category.
 
-## Provider note
+## Practice and provider access
 
-The hub ships the catalogue, artwork links, categories, search, provider filters and the
-game sheet. Actually launching a title needs the provider's own account and launch API
-(for example JILI, PG, MG, EVO, CQ9, JDB, BGAMING, Turbo, NG, G9, Spribe, TB_Chess and the
-table/sports providers). The play button calls `POST /api/hub/play` and returns the
-provider message until you connect that provider account inside your own service.
-`hub.cjs` is the single place where a provider launch URL can be added.
+The shipped catalogue contains metadata only. It does not include game executables or an authorized provider launch service. Cards explicitly show the OverPlay practice game they open. Multiple listings point to each of the 31 practice experiences. These are alternatives and can have completely different rules from the named catalogue titles. The practice selector filters by the actual game. All other OverPlay games are still under Originals.
+
+- 28 targets open native OverPlay games. Their existing server-side game states and virtual PTS rules apply. Opening a card never debits a player. Guest progress is temporary.
+- Gem Circuit, Number Constellation and High or Low are new free games. They never read or change an account balance. Their independent server draws use Node crypto.randomInt. The listing selects a theme and target, never the random results. Sessions are ephemeral, bounded to 5,000 per process, and expire after 30 minutes or a restart. Use a single player instance for these sessions or add shared session storage before scaling horizontally.
+- In hub-practice.cjs, the practice mapping uses the original name and category. Admin changes to listing labels cannot change the engine. Visibility and native availability are rechecked by the server. Opens count successful launch requests, including restarts, rather than completed games.
+- The standard npm test suite includes test/hub.cjs and uses disposable data. No new database migration is required.
+- Official launches require a provider or aggregator agreement, approved titles and territories, official IDs, integration docs and secure server-side credentials. No licensed provider integration or artwork rights are implied by catalogue inclusion.
 
 ## Images
 

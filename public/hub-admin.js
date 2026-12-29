@@ -111,6 +111,7 @@
     var c1=makeElement('td');var wrap=makeElement('div','gcell');
     var img=document.createElement('img');img.loading='lazy';img.src=g.image||'';img.alt='';
     var nm=makeElement('div');nm.appendChild(makeElement('div','gname',g.name));nm.appendChild(makeElement('div','muted',g.id));
+    nm.appendChild(makeElement('div','muted','Practice · '+g.practice));
     wrap.appendChild(img);wrap.appendChild(nm);c1.appendChild(wrap);tr.appendChild(c1);
 
     tr.appendChild(makeElement('td','',g.vendorName||g.vendor));
@@ -119,7 +120,7 @@
     ['', ...data.categories.map(function(c){return c.name})].forEach(function(name){
       selCat.appendChild(new Option(name===''?'(default '+g.category+')':name,name));
     });
-    selCat.value='';cCat.appendChild(selCat);tr.appendChild(cCat);
+    selCat.value=g.category;cCat.appendChild(selCat);tr.appendChild(cCat);
 
     var cOn=makeElement('td');var onEl=document.createElement('input');onEl.type='checkbox';onEl.checked=!!g.enabled;cOn.appendChild(onEl);tr.appendChild(cOn);
     var cHot=makeElement('td');var hotEl=document.createElement('input');hotEl.type='checkbox';hotEl.checked=!!g.featured;cHot.appendChild(hotEl);tr.appendChild(cHot);
